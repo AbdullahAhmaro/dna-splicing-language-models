@@ -1,7 +1,7 @@
 # Meeting Mon 2026-11-23: what to show, in order
 
-Every file here is a **copy**. The originals stay in `../../02_dna-splicing-pipeline/results/`
-(or `../../01_proposal/`), under their original names, which are given in brackets. Every number
+Every file here is a **copy**. The originals stay in `../../02_dna-splicing-pipeline/results/`,
+under their original names, which are given in brackets. Every number
 below was read from those result files after the 2026-11-22 rerun. "NT-v2" is
 nucleotide-transformer-v2-50M and "DNABERT-2" is DNABERT-2-117M. Both are frozen, and only
 a small MLP head is trained.
@@ -18,7 +18,7 @@ a small MLP head is trained.
 | 07 | `07_gene-scan_MMP9_scores-along-gene.png` [`scan_MMP9.png`] | MMP9 (chr20, + strand, 13 exons, 12 donors / 12 acceptors): donor and acceptor scores at every base, for the four headline tracks | Every one of the 12 true donors scores ≥ 0.86 on the NT-v2 window head, yet top-k is only **2/12**, because the true sites are buried in false positives. With the hard-negative head this rises to **4/12** donors and **7/12** acceptors (from 4/12), the largest per-gene acceptor gain on that track. ⚠ See note 1. |
 | 08 | `08_gene-scan_PCNA_scores-along-gene.png` [`scan_PCNA.png`] | PCNA (chr20, − strand, 6 exons, 5 donors / 5 acceptors), same four tracks; the top strip also draws the exons of PCNA's other transcripts | Donor top-k is **3/5** on all four tracks. The other transcripts add an exon at 0–1.1 kb, upstream of the canonical transcript and outside the scored span. The DNABERT-2 long-context track scores that region high. ⚠ See note 2. |
 | 09 | `09_chart_hard-negatives_false-positives-exon-vs-intron.png` [`scan_hardneg_fp.png`] | False positives at matched recall, current vs hard-negative head, split into exons and introns | NT-v2 donors at the 0.9 operating point: exonic false positives **1,005 → 655**, but total only **3,773 → 3,153**. 2,768 of the 3,773 were intronic from the start, so retraining on exon negatives cannot fix most of them. |
-| 10 | `10_proposal_hebrew_splice-sites_2026-11-17.docx` [`01_proposal/הצעת_פרויקט_שחבור_DNA.docx`] | The current Hebrew proposal (saved 2026-11-17) | The proposal set its own test: if the model does not clearly beat a GT/AG-only baseline, the language model adds nothing. Phase 1 passes it, 0.941 vs 0.888 (row 02). |
+| 10 | `../../01_proposal/הצעת_פרויקט_שחבור_DNA.docx` (on the laptop only, not in the repo) | The current Hebrew proposal | The proposal set its own test: if the model does not clearly beat a GT/AG-only baseline, the language model adds nothing. Phase 1 passes it, 0.941 vs 0.888 (row 02). |
 
 ## Notes
 

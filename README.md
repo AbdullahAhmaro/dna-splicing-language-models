@@ -36,7 +36,7 @@ Numbers are from `02_dna-splicing-pipeline/results/`.
 | Folder | What is in it |
 |---|---|
 | `01_proposal/` | The current Hebrew proposal `.docx` (saved 17 Nov) and the department's blank template |
-| `02_dna-splicing-pipeline/` | The live work: `scripts/` (numbered steps 01–14 plus `run_all.sh`), `kaggle/` (notebooks run on a Kaggle GPU: the two fine-tuning ones and `compare_models.ipynb`, which compares frozen models of different sizes), `results/` (reports, figures, JSON, logs), and `requirements-frozen.txt` (exact package versions). On the laptop it also holds `data/` (dataset and embedding caches, about 2 GB), `dna-venv/`, and the transcripts of meetings 1 and 3; these are not in the repo. |
+| `02_dna-splicing-pipeline/` | The live work: `scripts/` (numbered steps 01–14 plus `run_all.sh`), `kaggle/` (notebooks run on a Kaggle GPU: the two fine-tuning ones and `compare_models.ipynb`, which compares frozen models of different sizes), `results/` (reports, figures, JSON, logs), and `requirements-frozen.txt` (exact package versions). On the laptop it also holds `data/` (dataset and embedding caches, about 2 GB) and `dna-venv/`; these are not in the repo. |
 | `03_meetings/` | Material shown at advisor meetings, one dated folder per meeting. `2026-11-23/` has copies of what was shown on Mon 23 Nov, in showing order; start with its `INDEX.md`. |
 
 ## How to reproduce
@@ -84,7 +84,7 @@ bash scripts/run_all.sh           # the one command: reruns every step; log in r
   two commands above.
 - Model weights and saved tensors (`.pt`, `.bin`, `.safetensors`, `.ckpt`), including the
   small embedding files `results/dnabert1_embeddings.pt` and `results/nt50_embeddings.pt`.
-- Meeting recordings and transcripts (`meetings/` folders, `*transcript*.md`). `LOGBOOK.md`
-  is the record of the meetings.
-- The draft email to Effi (`02_dna-splicing-pipeline/email_to_effi.md`).
+- Meeting recordings, transcripts and email drafts (`meetings/` folders, `*transcript*.md`,
+  `email_to_*.md`). `LOGBOOK.md` is the record of the meetings.
+- The proposal `.docx` files in `01_proposal/` (they carry personal details).
 - Python caches (`__pycache__/`), and any single file over 5 MB.
