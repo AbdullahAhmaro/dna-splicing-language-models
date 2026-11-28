@@ -1,11 +1,8 @@
-> **Note added 2026-11-22:** these are the week-1 setup notes (written 2026-11-15). This folder
-> was called `dna-phase/` until 2026-11-22. The current overview, status and the one-command
-> rerun are in `../README.md`; the results are in `results/` (start with `results/phase1_summary.md`).
+> **Note added 2026-11-22:** these are the week-1 setup notes (written 2026-11-15). The current
+> overview, status and the one-command rerun are in `../README.md`; the results are in
+> `results/` (start with `results/phase1_summary.md`).
 
-# DNA phase — start here
-
-The project moved from peptides to **DNA**. The advisor confirmed Josh and Tala are
-on the DNA project while other students do peptides.
+# DNA splicing pipeline — start here
 
 **The task:** given a DNA sequence, predict **where it should be cut** — the
 boundaries between introns (cut out) and exons (kept). This is called *splicing*.
@@ -42,18 +39,13 @@ It tries four small DNA models in order, prints which ones loaded and how long
 each took, saves the embeddings of the first one that worked into `results/`, and
 writes `results/model_report.json`.
 
-Expect some of them to fail — that is the point of trying several. If all four
-fail, send `results/model_report.json` to Claude.
+Expect some of them to fail — that is the point of trying several.
 
 To try just one:
 
     python scripts/try_dna_models.py --only nt50
 
-### 3. Email Effi
-
-The text is in `email_to_effi.md`. Fill in both college addresses and send.
-
-### 4. Optional, for next week: look at the splice data
+### 3. Optional, for next week: look at the splice data
 
     python scripts/get_splice_data.py
 
@@ -72,8 +64,7 @@ each labelled donor site / acceptor site / not a splice site.
 A note on sizes: the advisor suggested ~1B parameters. These are all 50–120M,
 which is 10–20× smaller. That is good news, not a problem — DNA models are small
 compared to text models, and these are the standard ones in the splicing
-literature. A 1B DNA model (Evo) exists but would be slow on a CPU. Worth
-mentioning at the next meeting.
+literature. A 1B DNA model (Evo) exists but would be slow on a CPU.
 
 ## What is still open
 
@@ -81,5 +72,5 @@ mentioning at the next meeting.
 - [ ] Which exact framing of the task: classify a short window as donor /
       acceptor / neither, or predict a cut position inside a long sequence.
       The advisor described the second ("output a number 0 to 8000"); the ready
-      -made datasets use the first. Worth asking him.
-- [ ] Proposal, due the 18th (confirm the date in the JCE system)
+      -made datasets use the first.
+- [ ] Proposal, due the 18th

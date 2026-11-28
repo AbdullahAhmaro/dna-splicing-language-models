@@ -52,8 +52,6 @@ wandb/
 
 # --- Meeting recordings and transcripts (LOGBOOK.md is the shareable record) ---
 **/meetings/
-05_meeting-*_recording-transcript/*
-!05_meeting-*_recording-transcript/scripts/
 *transcript*.md
 *recording*.md
 
@@ -81,7 +79,7 @@ kaggle.json
 
 # --- Proposal documents: kept on the laptop only (they carry personal details) ---
 01_proposal/*.docx
-03_for-meeting-2026-11-23/10_proposal_hebrew_splice-sites_2026-11-17.docx
+03_meetings/2026-11-23/10_proposal_hebrew_splice-sites_2026-11-17.docx
 
 # --- Kaggle model comparison (02_dna-splicing-pipeline/results/compare_models/) ---
 # Keep the small test-prediction files; never the trained heads (model weights).

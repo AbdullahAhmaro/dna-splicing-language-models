@@ -18,7 +18,7 @@
 # reused, and an interrupted embedding resumes from its last checkpoint.
 set -u -o pipefail
 
-cd "$(dirname "$0")/.." || exit 1          # -> the pipeline folder (was dna-phase/)
+cd "$(dirname "$0")/.." || exit 1          # -> the pipeline folder
 mkdir -p results data
 LOG=results/run.log
 STEPS=results/run_steps.tsv

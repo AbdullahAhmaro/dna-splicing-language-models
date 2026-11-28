@@ -1,7 +1,7 @@
 # Meeting Mon 2026-11-23: what to show, in order
 
-Every file here is a **copy**. The originals stay in `../02_dna-splicing-pipeline/results/`
-(or `../01_proposal/`), under their original names, which are given in brackets. Every number
+Every file here is a **copy**. The originals stay in `../../02_dna-splicing-pipeline/results/`
+(or `../../01_proposal/`), under their original names, which are given in brackets. Every number
 below was read from those result files after the 2026-11-22 rerun. "NT-v2" is
 nucleotide-transformer-v2-50M and "DNABERT-2" is DNABERT-2-117M. Both are frozen, and only
 a small MLP head is trained.
@@ -20,7 +20,7 @@ a small MLP head is trained.
 | 09 | `09_chart_hard-negatives_false-positives-exon-vs-intron.png` [`scan_hardneg_fp.png`] | False positives at matched recall, current vs hard-negative head, split into exons and introns | NT-v2 donors at the 0.9 operating point: exonic false positives **1,005 → 655**, but total only **3,773 → 3,153**. 2,768 of the 3,773 were intronic from the start, so retraining on exon negatives cannot fix most of them. |
 | 10 | `10_proposal_hebrew_splice-sites_2026-11-17.docx` [`01_proposal/הצעת_פרויקט_שחבור_DNA.docx`] | The current Hebrew proposal (saved 2026-11-17) | The proposal set its own test: if the model does not clearly beat a GT/AG-only baseline, the language model adds nothing. Phase 1 passes it, 0.941 vs 0.888 (row 02). |
 
-## Notes: check these before you say them
+## Notes
 
 1. **MMP9 is not the best donor result in the current files.** On the headline track
    in this figure (NT-v2, 600-nt windows) it gets 2/12 donors, joint last of the 15 genes

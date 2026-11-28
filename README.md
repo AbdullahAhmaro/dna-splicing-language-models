@@ -5,15 +5,11 @@ JCE Software Engineering final project (תשפ"ו). We take a pre-trained DNA la
 position in human DNA is a splice **donor** (exon→intron), an **acceptor** (intron→exon),
 or neither.
 
-- **Students:** Abdullah Ahmaro and Tala Harbawi. Older notes call Abdullah "Josh".
+- **Students:** Abdullah Ahmaro and Tala Harbawi.
 - **Advisor:** Dr. Yehuda Hassin. Weekly meeting: Mondays 11:30.
-  GPU-cluster access goes through Effi (the request email is drafted on the laptop, not in
-  this repo).
+  GPU-cluster access goes through Effi.
 - **Logbook:** [LOGBOOK.md](LOGBOOK.md) has one entry per advisor meeting, newest first:
   what we presented, what the advisor said, and the tasks for the next week.
-- **History:** the project began on protein structure (AlphaFold/ESMFold on ubiquitin,
-  alanine scanning). The advisor then moved us to DNA, between 9 and 15 Nov 2026
-  (see `04_archive_protein-structure/README.md`).
 
 ## Current state (phase 1 done, last full run 2026-11-22)
 
@@ -32,18 +28,16 @@ Numbers are from `02_dna-splicing-pipeline/results/`.
 - NT 2.5B on the genome dataset (120k train): macro-F1 0.979 vs 0.956 for NT-v2 50M,
   +0.022 [+0.019, +0.026] (genes resampled). Beats NT-v2 50M trained on all 529k windows (0.966).
 - **Open:** which phase-2 direction to take (fine-tuning, longer context, per-position
-  labels; see `03_for-meeting-2026-11-23/00_results_summary.pdf`). Also open: GPU-cluster
-  access, and the proposal due date (the 8 Nov placeholder says "the 18th, confirm").
+  labels; see `03_meetings/2026-11-23/00_results_summary.pdf`). Also open: GPU-cluster
+  access, and the proposal due date.
 
 ## Folders
 
 | Folder | What is in it |
 |---|---|
 | `01_proposal/` | The current Hebrew proposal `.docx` (saved 17 Nov) and the department's blank template |
-| `02_dna-splicing-pipeline/` | The live work: `scripts/` (numbered steps 01–14 plus `run_all.sh`), `kaggle/` (notebooks run on a Kaggle GPU: the two fine-tuning ones and `compare_models.ipynb`, which compares frozen models of different sizes), `results/` (reports, figures, JSON, logs), and `requirements-frozen.txt` (exact package versions). On the laptop it also holds `data/` (dataset and embedding caches, about 2 GB), `dna-venv/`, and the transcripts of meetings 1 and 3; these are not in the repo. It was named `dna-phase/` until 2026-11-22, and older logs still use that name. |
-| `03_for-meeting-2026-11-23/` | Renamed copies of what to show on Mon 23 Nov, in showing order. Start with `INDEX.md`. |
-| `04_archive_protein-structure/` | The finished protein phase (AlphaFold, ESMFold, alanine scan, ESM-2, study notes, the 9 Nov meeting folder). Kept as a record, not live work. |
-| `05_meeting-2026-11-23_recording-transcript/` | In the repo: only `scripts/`, the two scripts that transcribed the 23 Nov meeting. The recording and the transcripts stay on the laptop. |
+| `02_dna-splicing-pipeline/` | The live work: `scripts/` (numbered steps 01–14 plus `run_all.sh`), `kaggle/` (notebooks run on a Kaggle GPU: the two fine-tuning ones and `compare_models.ipynb`, which compares frozen models of different sizes), `results/` (reports, figures, JSON, logs), and `requirements-frozen.txt` (exact package versions). On the laptop it also holds `data/` (dataset and embedding caches, about 2 GB), `dna-venv/`, and the transcripts of meetings 1 and 3; these are not in the repo. |
+| `03_meetings/` | Material shown at advisor meetings, one dated folder per meeting. `2026-11-23/` has copies of what was shown on Mon 23 Nov, in showing order; start with its `INDEX.md`. |
 
 ## How to reproduce
 
@@ -89,11 +83,8 @@ bash scripts/run_all.sh           # the one command: reruns every step; log in r
   (2.3 GB: dataset, embedding caches, gene scans, trained heads). Both are rebuilt by the
   two commands above.
 - Model weights and saved tensors (`.pt`, `.bin`, `.safetensors`, `.ckpt`), including the
-  small embedding files `results/dnabert1_embeddings.pt`, `results/nt50_embeddings.pt`
-  and the archived `ubiquitin_esm2_650M_embeddings.pt`.
-- The meeting recording and all meeting transcripts (`meetings/` folders and everything in
-  `05_meeting-2026-11-23_recording-transcript/` except its scripts). `LOGBOOK.md` is the
-  record of the meetings. Some older notes in this repo still point at those transcript
-  files.
+  small embedding files `results/dnabert1_embeddings.pt` and `results/nt50_embeddings.pt`.
+- Meeting recordings and transcripts (`meetings/` folders, `*transcript*.md`). `LOGBOOK.md`
+  is the record of the meetings.
 - The draft email to Effi (`02_dna-splicing-pipeline/email_to_effi.md`).
 - Python caches (`__pycache__/`), and any single file over 5 MB.

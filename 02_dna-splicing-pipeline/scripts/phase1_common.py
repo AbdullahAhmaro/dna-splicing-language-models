@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
-ROOT = SCRIPTS_DIR.parent                      # dna-phase/
+ROOT = SCRIPTS_DIR.parent                      # 02_dna-splicing-pipeline/
 DATA_DIR = ROOT / "data"
 RESULTS_DIR = ROOT / "results"
 EMB_DIR = DATA_DIR / "emb"

@@ -231,7 +231,7 @@ def main():
         mark = "ok    " if r["status"] == "ok" else "FAILED"
         print(f"  {mark}  {r['key']:10s} {r['repo']}")
     if not ok:
-        print("\nNothing ran. Send the report file to Claude and it will sort it out.")
+        print("\nNothing ran. The report file has the error of each model.")
     return 0 if ok else 1
 
 
