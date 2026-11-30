@@ -1,0 +1,15 @@
+# What hpc/genome_nt2500m.py needs on the cluster (Python 3.11), installed by hpc/setup_env.sh.
+# Versions follow requirements-frozen.txt (the laptop venv, Python 3.14), except numpy and scipy:
+# their laptop versions (numpy 2.5.4, scipy 1.18.1) need Python 3.12+, so these are the newest for 3.11.
+# torch is not here: setup_env.sh installs the CUDA build from the PyTorch index.
+transformers==4.49.0
+tokenizers==0.21.4
+huggingface_hub==0.36.2
+safetensors==0.8.0
+numpy==2.4.6
+pandas==3.1.1
+pyarrow==26.0.1
+scikit-learn==1.9.1
+scipy==1.17.1
+matplotlib==3.11.2
+einops==0.8.2

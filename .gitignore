@@ -92,3 +92,8 @@ kaggle.json
 # Keep the small test-prediction files; never the trained heads (model weights).
 02_dna-splicing-pipeline/results/genome_nt2500m/heads/
 !02_dna-splicing-pipeline/results/genome_nt2500m/predictions/*.npz
+
+# --- College HPC cluster: the server address and username stay on the laptop ---
+# 02_dna-splicing-pipeline/hpc/config.local (copy hpc/config.local.example). SLURM logs stay on the cluster.
+config.local
+job-*.out

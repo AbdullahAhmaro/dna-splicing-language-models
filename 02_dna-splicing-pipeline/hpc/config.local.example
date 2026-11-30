@@ -1,0 +1,7 @@
+# Copy to hpc/config.local (git-ignored) and fill in. Read by hpc/sync_to_hpc.sh (laptop) and
+# hpc/submit.sh (cluster; the sync copies this file there).
+HPC_HOST=server.address.here      # cluster login node (reached through the college VPN)
+HPC_USER=your-cluster-username
+HPC_SSH=jce-hpc                   # the Host entry in ~/.ssh/config with the same host and user
+HPC_DIR=dna-splicing              # folder on the cluster, relative to your home there
+HPC_MAIL=                         # college email for SLURM "job ended / failed" mails (hpc/submit.sh)
