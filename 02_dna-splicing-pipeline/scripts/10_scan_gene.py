@@ -491,9 +491,9 @@ def window_pairs(texts, tok, model, torch, batch=32):
     for b in range(0, len(texts), batch):
         tx = texts[b:b + batch]
         enc = tok(tx, return_tensors="pt", padding=True, return_offsets_mapping=tok.is_fast)
-        inputs = {k: v for k, v in enc.items() if k != "offset_mapping"}
+        inputs = {k: v.to(model.device) for k, v in enc.items() if k != "offset_mapping"}
         with torch.no_grad():
-            hid = get_hidden(model, inputs, torch).float().numpy()
+            hid = get_hidden(model, inputs, torch).float().cpu().numpy()
         for i in range(len(tx)):
             ids = enc["input_ids"][i].numpy()
             body = (enc["attention_mask"][i].numpy() == 1) & ~np.isin(ids, special)

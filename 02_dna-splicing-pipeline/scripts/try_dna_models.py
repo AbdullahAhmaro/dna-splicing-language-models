@@ -75,21 +75,23 @@ def to_kmers(seq, k=6):
     return " ".join(seq[i:i + k] for i in range(len(seq) - k + 1))
 
 
-def load_model(repo):
+def load_model(repo, revision=None):
     """
     Load a model, trying each of the Auto classes in turn.
 
     Why: a model on the Hub only registers the Auto classes its authors chose.
     The Nucleotide Transformer registers AutoModelForMaskedLM but not AutoModel,
     so asking for AutoModel gives "Unrecognized configuration class". Trying
-    both covers either case. Returns (model, which_class_worked).
+    both covers either case. Returns (model, which_class_worked). revision pins a
+    Hub commit (default: whatever the cache or the Hub has).
     """
     from transformers import AutoModel, AutoModelForMaskedLM
 
     errors = []
     for cls in (AutoModel, AutoModelForMaskedLM):
         try:
-            model = cls.from_pretrained(repo, trust_remote_code=True)
+            kw = {"revision": revision} if revision else {}
+            model = cls.from_pretrained(repo, trust_remote_code=True, **kw)
             return model, cls.__name__
         except Exception as exc:                # noqa: BLE001
             errors.append(f"{cls.__name__}: {type(exc).__name__}: {exc}")

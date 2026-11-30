@@ -5,6 +5,8 @@ splice_sites_all, built with the window code of 13_hard_negatives.py.
 
     python scripts/16_genome_dataset.py             # download (once), build, check
     python scripts/16_genome_dataset.py --rebuild   # rebuild the parquet files from the sources
+    python scripts/16_genome_dataset.py --name splice_sites_genome_80_20 \
+        --test-chroms chr1,chr3,chr20,chr21 --val-chroms chr2      # another split, new folder
 
 Why. splice_sites_all has 33,000 windows; the advisor asked for 70,000-100,000+.
 
@@ -32,6 +34,14 @@ splice_sites_all. Labels as data/label_info.json: 0 none, 1 acceptor, 2 donor.
 
 Split by chromosome as splice_sites_all: test = chr20 + chr21, train = every other
 chromosome. The script stops if a train window comes from chr20/21.
+
+Other splits (--name with --test-chroms, optionally --val-chroms): the same build with those
+chromosomes as test (and validation), every other chromosome as train, written to
+data/genome/<name>/{train,val,test}.parquet and *_meta.parquet (every window of each split, no
+120,000 sample), with counts and checks in results/genome_dataset_<name>.{json,md}. The default
+files above are not touched. Negatives are drawn per split exactly as for train/test, so the
+none class of each split is again in thirds and as large as the mean of its donor and acceptor
+classes.
 
 Outputs (data/ is git-ignored):
   data/genome/grch38/chr*.seq                         primary chromosomes, upper case, one line
@@ -100,6 +110,8 @@ SOURCES = {
 }
 CHROMS = [f"chr{c}" for c in [*range(1, 23), "X", "Y"]]
 TEST_CHROMS = {"chr20", "chr21"}
+SPLITS = ("train", "val", "test")
+SPLIT_ID = {"train": 0, "test": 1, "val": 2}      # seeds per split; train/test as in the first build
 TASK = "splice_sites_genome"
 DEFAULT_PER_CLASS = 40_000
 OVERSAMPLE = 1.10            # negatives drawn per gene before the per-split cut to thirds
@@ -307,7 +319,12 @@ def quotas(genes, per_group):
     return q
 
 
-def build():
+def build(layout=None):
+    """Every window, split by chromosome. layout = {split: chromosomes} for test (and val);
+    every other chromosome is train. Default: test = chr20 + chr21."""
+    layout = layout or {"test": TEST_CHROMS}
+    chrom_split = {c: sp for sp, cs in layout.items() for c in cs}
+    splits_used = [sp for sp in SPLITS if sp == "train" or sp in layout]
     info = load_label_info()
     lab = {"none": info["none_label"], "acceptor": info["acceptor_label"],
            "donor": info["donor_label"]}
@@ -333,10 +350,9 @@ def build():
     print(f"  {gc_info['transcripts']:,} GENCODE transcripts; "
           f"{sum(len(v) for v in sites.values()):,} distinct annotated splice sites")
 
-    split_of = {t["transcript_id"]: "test" if t["chrom"] in TEST_CHROMS else "train"
-                for t in genes}
+    split_of = {t["transcript_id"]: chrom_split.get(t["chrom"], "train") for t in genes}
     q = np.zeros(len(genes), int)
-    for sp in ("train", "test"):
+    for sp in splits_used:
         idx = [i for i, t in enumerate(genes) if split_of[t["transcript_id"]] == sp]
         introns = sum(len(genes[i]["exons"]) - 1 for i in idx)
         q[idx] = quotas([genes[i] for i in idx], introns / 3)
@@ -401,7 +417,7 @@ def build():
 
     # per split: none = mean of donors and acceptors, in equal thirds (decoys half GT, half AG)
     splits, cut = {}, {}
-    for sp in ("train", "test"):
+    for sp in splits_used:
         P = [r for r in pos_rows if r["split"] == sp]
         nd = sum(r["kind"] == "donor" for r in P)
         na = sum(r["kind"] == "acceptor" for r in P)
@@ -413,7 +429,7 @@ def build():
                  for k in NEG_KINDS if len(pools[k]) < need[k]}
         if short:
             raise SystemExit(f"{sp}: not enough negatives {short}; raise OVERSAMPLE")
-        rng = np.random.default_rng([SEED, 7, int(sp == "test")])
+        rng = np.random.default_rng([SEED, 7, SPLIT_ID[sp]])
         N = []
         for k in NEG_KINDS:
             pick = np.sort(rng.choice(len(pools[k]), need[k], replace=False))
@@ -421,10 +437,9 @@ def build():
         cut[sp] = {"drawn": {f"{k[0]} {k[1]}".strip(): len(pools[k]) for k in NEG_KINDS},
                    "kept": {f"{k[0]} {k[1]}".strip(): need[k] for k in NEG_KINDS}}
         rows = P + N
-        perm = np.random.default_rng([SEED, int(sp == "test")]).permutation(len(rows))
+        perm = np.random.default_rng([SEED, SPLIT_ID[sp]]).permutation(len(rows))
         splits[sp] = [rows[i] for i in perm]
-    bad = [r for r in splits["train"] if r["chrom"] in TEST_CHROMS]
-    if bad or any(r["chrom"] not in TEST_CHROMS for r in splits["test"]):
+    if any(chrom_split.get(r["chrom"], "train") != sp for sp in splits for r in splits[sp]):
         raise SystemExit("chromosome split violated")
     return splits, {
         "mane_select_transcripts": n_mane, "mane_on_primary_chromosomes": len(on_primary),
@@ -783,10 +798,208 @@ def write_reports(res):
     OUT_MD.write_text("\n".join(md))
 
 
+# ----------------------------------------------------------------------------- other splits
+def checks_split(out_dir, name, layout, build_info, sources, man, offset):
+    """Counts and checks of a --name split: per split and per chromosome, chromosome sets,
+    genome spot check, sequence overlap between splits, motif check, old test windows."""
+    sp_list = [sp for sp in SPLITS if (out_dir / f"{sp}.parquet").exists()]
+    full = {sp: read_split(out_dir / f"{sp}.parquet") for sp in sp_list}
+    meta = {sp: read_split(out_dir / f"{sp}_meta.parquet") for sp in sp_list}
+    names = {0: "none", 1: "acceptor", 2: "donor"}
+    total = sum(len(full[sp]["label"]) for sp in sp_list)
+    counts = {}
+    for sp in sp_list:
+        c = Counter(full[sp]["label"])
+        counts[sp] = {**{names[k]: c[k] for k in sorted(names)}, "total": len(full[sp]["label"]),
+                      "share_of_all_windows": round(len(full[sp]["label"]) / total, 4)}
+    per_chrom = {}
+    for sp in sp_list:
+        cc = defaultdict(Counter)
+        for ch, y in zip(full[sp]["chrom"], full[sp]["label"]):
+            cc[ch][names[y]] += 1
+        per_chrom[sp] = {ch: {**{k: cc[ch][k] for k in ("none", "acceptor", "donor")},
+                              "total": sum(cc[ch].values())}
+                         for ch in sorted(cc, key=CHROMS.index)}
+    groups = {sp: dict(sorted(Counter(f"{g} {s}".strip() for g, s, k in zip(
+        meta[sp]["group"], meta[sp]["subtype"], meta[sp]["kind"]) if k == "none").items()))
+        for sp in sp_list}
+    genes = {sp: len(set(meta[sp]["gene_id"])) for sp in sp_list}
+    chroms = {sp: sorted(set(full[sp]["chrom"]), key=CHROMS.index) for sp in sp_list}
+    for sp in sp_list:
+        want = layout.get(sp) or (set(CHROMS) - set().union(*layout.values()))
+        if not set(chroms[sp]) <= set(want):
+            raise SystemExit(f"{sp} has windows from {sorted(set(chroms[sp]) - set(want))}")
+    for a in sp_list:
+        for b in sp_list:
+            if a < b and set(chroms[a]) & set(chroms[b]):
+                raise SystemExit(f"{a} and {b} share chromosomes")
+    # every window really is the genome at its name, and position is base 300
+    spot = {}
+    for sp in sp_list:
+        rng = np.random.default_rng([SEED, 3, SPLIT_ID[sp]])
+        idx = rng.choice(len(full[sp]["name"]), min(2000, len(full[sp]["name"])), replace=False)
+        by_c = defaultdict(list)
+        for i in idx:
+            by_c[full[sp]["chrom"][i]].append(i)
+        ok = 0
+        for c, ii in by_c.items():
+            seq = load_chrom(c)
+            for i in ii:
+                n = full[sp]["name"][i]
+                a, b = map(int, n.split("|")[0].split(":")[1].split("-"))
+                ok += (seq[a - offset:b - offset] == full[sp]["sequence"][i]
+                       and full[sp]["sequence"][i][300] == seq[full[sp]["position"][i] - 1]
+                       and int(n.split("|")[1]) == full[sp]["label"][i])
+        spot[sp] = {"checked": int(len(idx)), "match": int(ok)}
+    seqs = {sp: set(full[sp]["sequence"]) for sp in sp_list}
+    overlap = {f"{a}_and_{b}": len(seqs[a] & seqs[b])
+               for i, a in enumerate(sp_list) for b in sp_list[i + 1:]}
+    motif = {sp: motif_check(full[sp]["sequence"], full[sp]["label"]) for sp in sp_list}
+    # the first build's test windows (chr20/21): same name and label in this split's test?
+    old = read_split(FULL_DIR / "test.parquet") if (FULL_DIR / "test.parquet").exists() else None
+    reuse = None
+    if old is not None and "test" in full:
+        new = set(zip(full["test"]["name"], full["test"]["label"]))
+        reuse = {"old_test_rows": len(old["name"]), "by_class": {}}
+        for n, y in zip(old["name"], old["label"]):
+            r = reuse["by_class"].setdefault(names[y], {"old": 0, "same_name_and_label": 0})
+            r["old"] += 1
+            r["same_name_and_label"] += (n, y) in new
+    res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+           "name": name, "folder": str(out_dir.relative_to(DATA_DIR.parent)),
+           "layout": {sp: sorted(cs, key=CHROMS.index) for sp, cs in layout.items()},
+           "sources": sources, "chromosomes": man, "build": build_info,
+           "counts": counts, "total_windows": total, "per_chromosome": per_chrom,
+           "none_groups": groups, "genes": genes, "split_chromosomes": chroms,
+           "genome_spot_check": spot, "sequence_overlap_between_splits": overlap,
+           "motif_check": motif, "first_build_test_in_this_test": reuse,
+           "files": {p.name: p.stat().st_size for p in sorted(out_dir.glob("*.parquet"))}}
+    write_json_atomic(RESULTS_DIR / f"genome_dataset_{name}.json", res)
+    return res
+
+
+def write_split_reports(res, out_dir):
+    name, cnt, pc = res["name"], res["counts"], res["per_chromosome"]
+    sp_list = list(cnt)
+    md = [f"# Genome dataset, split `{name}`: counts and checks", "",
+          f"_Generated by `scripts/16_genome_dataset.py --name {name}` on "
+          f"{res['generated_utc'][:16]} UTC; numbers in `results/genome_dataset_{name}.json`. "
+          f"Files: `{res['folder']}/` (git-ignored)._", "",
+          "The splice-site windows of the first build (`genome_dataset.md`), with the none "
+          "windows drawn again per split in the same way (thirds, as many as the mean of the "
+          "donor and acceptor classes), split by "
+          "chromosome so that no window of a test (or validation) chromosome is in training: "
+          "windows next to each other overlap, and a split by chromosome keeps those overlaps "
+          "inside one split.", "",
+          "| split | chromosomes | none | acceptor | donor | total | share of all windows | genes |",
+          "|---|---|---:|---:|---:|---:|---:|---:|"]
+    for sp in sp_list:
+        c = cnt[sp]
+        md.append(f"| {sp} | {', '.join(res['split_chromosomes'][sp])} | {c['none']:,} | "
+                  f"{c['acceptor']:,} | {c['donor']:,} | {c['total']:,} | "
+                  f"{100 * c['share_of_all_windows']:.1f}% | {res['genes'][sp]:,} |")
+    md += [f"| all | | {sum(cnt[s]['none'] for s in sp_list):,} | "
+           f"{sum(cnt[s]['acceptor'] for s in sp_list):,} | "
+           f"{sum(cnt[s]['donor'] for s in sp_list):,} | {res['total_windows']:,} | 100% | |", "",
+           "## Windows per chromosome", "",
+           "| chromosome | split | none | acceptor | donor | total |", "|---|---|---:|---:|---:|---:|"]
+    rows = [(ch, sp, v) for sp in sp_list for ch, v in pc[sp].items()]
+    for ch, sp, v in sorted(rows, key=lambda r: CHROMS.index(r[0])):
+        md.append(f"| {ch} | {sp} | {v['none']:,} | {v['acceptor']:,} | {v['donor']:,} | "
+                  f"{v['total']:,} |")
+    md += ["", "None class by group: " + "; ".join(
+        f"{sp}: " + ", ".join(f"{g} {n:,}" for g, n in res["none_groups"][sp].items())
+        for sp in sp_list) + ".", "", "## Checks", "",
+        "- No chromosome is in two splits; every window's chromosome belongs to its split.",
+        "- Every window equals the genome at its `name`, and `position` is base 300: " + ", ".join(
+            f"{sp} {v['match']:,}/{v['checked']:,}" for sp, v in res["genome_spot_check"].items())
+        + " sampled rows.",
+        "- Identical 600-nt sequences in two splits (repeats on different chromosomes): " + ", ".join(
+            f"{k.replace('_and_', ' and ')} {v:,}" for k, v in
+            res["sequence_overlap_between_splits"].items()) + "."]
+    for sp in sp_list:
+        md.append(f"- Motif check of `01_get_data.py`, {sp}: " + motif_lines(res["motif_check"][sp])
+                  + f"; labels re-inferred from motifs alone: {res['motif_check'][sp]['status']}.")
+    ru = res["first_build_test_in_this_test"]
+    if ru:
+        md.append("- The first build's test windows (chr20/21) with the same name and label in "
+                  "this test split: " + ", ".join(
+                      f"{k} {v['same_name_and_label']:,}/{v['old']:,}" for k, v in
+                      ru["by_class"].items()) + ". Splice sites are the same windows; the none "
+                  "windows were drawn again for this split.")
+    md.append("")
+    (RESULTS_DIR / f"genome_dataset_{name}.md").write_text("\n".join(md))
+    (out_dir / "README.md").write_text("\n".join([
+        f"# data/genome/{name}", "",
+        f"_Written by `scripts/16_genome_dataset.py --name {name}`. Git-ignored; the script "
+        "rebuilds it. Counts and checks: "
+        f"`results/genome_dataset_{name}.md`._", "",
+        "Windows of the genome dataset (`../README.md`), split by chromosome: " + "; ".join(
+            f"{sp} = {', '.join(res['split_chromosomes'][sp])}" for sp in sp_list) + ".", "",
+        "| file | rows |", "|---|---:|"] + [
+        f"| `{sp}.parquet`, `{sp}_meta.parquet` | {cnt[sp]['total']:,} |" for sp in sp_list] + [
+        "", "Columns as `../splice_sites_genome_full/` (`*_meta.parquet`: kind, group, gene, "
+        "transcript, strand, motif per row).", ""]))
+
+
+def build_split(args):
+    """--name: build another chromosome split into data/genome/<name>/."""
+    def parse(v):
+        cs = [c.strip() for c in (v or "").split(",") if c.strip()]
+        bad = [c for c in cs if c not in CHROMS]
+        if bad:
+            raise SystemExit(f"unknown chromosomes {bad}; use chr1 ... chr22, chrX, chrY")
+        return set(cs)
+    layout = {"test": parse(args.test_chroms)}
+    if args.val_chroms:
+        layout["val"] = parse(args.val_chroms)
+        if layout["val"] & layout["test"]:
+            raise SystemExit("a chromosome cannot be in both test and val")
+    if not layout["test"]:
+        raise SystemExit("--test-chroms is empty")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.name) or args.name in (
+            DEF_DIR.name, FULL_DIR.name, CHROM_DIR.name, SRC.name):
+        raise SystemExit(f"--name {args.name!r}: pick a new folder name")
+    out_dir = GENOME_DIR / args.name
+    info_path = out_dir / "_build_info.json"
+    download()
+    sources = checksums()
+    man = extract_chromosomes()
+    offset, _ = name_convention(load_splits())
+    old_info = read_json(info_path, default=None)
+    want = {sp: sorted(cs, key=CHROMS.index) for sp, cs in layout.items()}
+    if old_info and old_info.get("layout") != want and not args.rebuild:
+        raise SystemExit(f"{out_dir} holds another split {old_info.get('layout')}; "
+                         "use a new --name (or --rebuild to replace it)")
+    if args.rebuild or not old_info:
+        splits, build_info = build(layout)
+        build_info["layout"] = want
+        for sp, rows in splits.items():
+            write_parquet(rows, out_dir / f"{sp}.parquet", COLUMNS, offset)
+            write_parquet(rows, out_dir / f"{sp}_meta.parquet", META_COLUMNS, offset)
+        write_json_atomic(info_path, build_info)
+        del splits
+    res = checks_split(out_dir, args.name, layout, read_json(info_path), sources, man, offset)
+    write_split_reports(res, out_dir)
+    for sp, c in res["counts"].items():
+        print(f"{sp:<6} {', '.join(res['split_chromosomes'][sp]):<40} " + ", ".join(
+            f"{k} {v:,}" for k, v in c.items() if k != "share_of_all_windows")
+            + f"  ({100 * c['share_of_all_windows']:.1f}% of all)")
+    print(f"wrote {out_dir}/ and results/genome_dataset_{args.name}.{{md,json}}")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="Build the genome-wide splice-site dataset.")
     ap.add_argument("--rebuild", action="store_true", help="rebuild the parquet files")
+    ap.add_argument("--name", help="build another split into data/genome/<name>/")
+    ap.add_argument("--test-chroms", help="with --name: test chromosomes, e.g. chr1,chr3")
+    ap.add_argument("--val-chroms", help="with --name: validation chromosomes (from train)")
     args = ap.parse_args()
+    if args.name or args.test_chroms or args.val_chroms:
+        if not (args.name and args.test_chroms):
+            raise SystemExit("--name and --test-chroms go together")
+        return build_split(args)
     download()
     sources = checksums()
     man = extract_chromosomes()

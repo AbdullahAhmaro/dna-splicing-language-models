@@ -47,7 +47,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from phase1_common import (EMB_DIR, RESULTS_DIR, RESULTS_JSON, SCAN_VARIANTS, label_names,
+from phase1_common import (EMB_DIR, RESULTS_DIR, RESULTS_JSON, ROOT, SCAN_VARIANTS, label_names,
                            load_hard_negatives, load_label_info, model_slug, read_json,
                            save_loss_curve, short_name, update_json)
 
@@ -156,8 +156,9 @@ def train_mlp(X_fit, y_fit, X_val, y_val, n_classes, args, curve=None):
     model.eval()
     if curve:
         path, title, subtitle = curve
-        save_loss_curve(history, path, title, subtitle, best_epoch=best["epoch"])
-        print(f"  loss curve: {path}")
+        path = save_loss_curve(history, path, title, subtitle, best_epoch=best["epoch"])
+        shown = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+        print(f"  loss curve: {shown}")
     return model, best, history
 
 

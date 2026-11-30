@@ -27,16 +27,20 @@ Numbers are from `02_dna-splicing-pipeline/results/`.
   quarter to a third.
 - NT 2.5B on the genome dataset (120k train): macro-F1 0.979 vs 0.956 for NT-v2 50M,
   +0.022 [+0.019, +0.026] (genes resampled). Beats NT-v2 50M trained on all 529k windows (0.966).
+- **~80/20 split by chromosome** (run on the college GPU cluster, 2026-11-30): test = chr1, chr3,
+  chr20, chr21 (108,458 windows, 19.8%), validation = chr2 (42,670), train = the other 19
+  chromosomes (396,711). Frozen NT-v2-50M + MLP head: test macro-F1 **0.9655 ± 0.0001** (3 seeds),
+  with loss curves and confusion matrix in `results/split_80_20/`.
 - **Open:** which phase-2 direction to take (fine-tuning, longer context, per-position
-  labels; see `03_meetings/2026-11-23/00_results_summary.pdf`). Also open: GPU-cluster
-  access, and the proposal due date.
+  labels; see `03_meetings/2026-11-23/00_results_summary.pdf`). Also open: the proposal due
+  date.
 
 ## Folders
 
 | Folder | What is in it |
 |---|---|
 | `01_proposal/` | The current Hebrew proposal `.docx` (saved 17 Nov) and the department's blank template |
-| `02_dna-splicing-pipeline/` | The live work: `scripts/` (numbered steps 01–14 plus `run_all.sh`), `kaggle/` (notebooks run on a Kaggle GPU: the two fine-tuning ones and `compare_models.ipynb`, which compares frozen models of different sizes), `results/` (reports, figures, JSON, logs), and `requirements-frozen.txt` (exact package versions). On the laptop it also holds `data/` (dataset and embedding caches, about 2 GB) and `dna-venv/`; these are not in the repo. |
+| `02_dna-splicing-pipeline/` | The live work: `scripts/` (numbered steps 01–20 plus `run_all.sh`), `docs/` (plain-words notes: what goes in and out of each step, plans), `hpc/` (jobs for the college GPU cluster), `kaggle/` (notebooks run on a Kaggle GPU: the two fine-tuning ones and `compare_models.ipynb`, which compares frozen models of different sizes), `results/` (reports, figures, JSON, logs), and `requirements-frozen.txt` (exact package versions). On the laptop it also holds `data/` (dataset and embedding caches, about 2 GB) and `dna-venv/`; these are not in the repo. |
 | `03_meetings/` | Material shown at advisor meetings, one dated folder per meeting. `2026-11-23/` has copies of what was shown on Mon 23 Nov, in showing order; start with its `INDEX.md`. |
 
 ## How to reproduce

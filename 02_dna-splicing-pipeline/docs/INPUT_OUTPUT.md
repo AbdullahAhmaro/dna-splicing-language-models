@@ -24,15 +24,15 @@ which kind?"
 | 2 | donor | base 300 is the last base of an exon (the intron after it starts with GT) |
 
 The mapping is in `data/label_info.json`, which `01_get_data.py` works out from the GT/AG
-motifs. `16_genome_dataset.py` stops if it changes (`scripts/16_genome_dataset.py:312`).
+motifs. `16_genome_dataset.py` stops if it changes (`scripts/16_genome_dataset.py:329`).
 
 ### Step by step
 
 | # | what happens | shape | where |
 |---|---|---|---|
-| 1 | **Raw input.** One window = a 600-letter string of A/C/G/T, cut from the genome so the base we ask about sits at index 300. The window is always the + strand of the genome, so on − strand genes the motifs show up reverse-complemented (a donor shows AC at 298–299 instead of GT at 301–302). | `str`, length 600 | cut by `scripts/13_hard_negatives.py:190` (`window`), called at `scripts/16_genome_dataset.py:362`; read back by `scripts/phase1_common.py:62` (`load_genome_split`) |
+| 1 | **Raw input.** One window = a 600-letter string of A/C/G/T, cut from the genome so the base we ask about sits at index 300. The window is always the + strand of the genome, so on − strand genes the motifs show up reverse-complemented (a donor shows AC at 298–299 instead of GT at 301–302). | `str`, length 600 | cut by `scripts/13_hard_negatives.py:190` (`window`), called at `scripts/16_genome_dataset.py:378`; read back by `scripts/phase1_common.py:62` (`load_genome_split`) |
 | 2 | **Tokens.** NT-v2 cuts the string into 6-letter pieces from the start (bases 0–5, 6–11, …), giving 100 tokens, and puts a `<cls>` token in front. | `input_ids` (batch, 101) | `scripts/10_scan_gene.py:493` |
-| 3 | **Frozen model.** NT-v2-50M reads all 101 tokens and gives one vector of 512 numbers per token (its last layer). It runs under `torch.no_grad()`, so it never learns. | (batch, 101, 512) | `scripts/try_dna_models.py:99` (`get_hidden`, model call at line 108), called at `scripts/10_scan_gene.py:496` |
+| 3 | **Frozen model.** NT-v2-50M reads all 101 tokens and gives one vector of 512 numbers per token (its last layer). It runs under `torch.no_grad()`, so it never learns. | (batch, 101, 512) | `scripts/try_dna_models.py:101` (`get_hidden`, model call at line 110), called at `scripts/10_scan_gene.py:496` |
 | 4 | **Keep two tokens.** C = the token that contains base 300 (input index 51, bases 300–305). P = the token just before it (input index 50, bases 294–299). The other 99 vectors are dropped. | C (batch, 512), P (batch, 512) | `scripts/10_scan_gene.py:510` (finds C), lines 515–516 (keeps C and P); saved as float16 (n, 2, 512) at `scripts/10_scan_gene.py:552` |
 | 5 | **Feature vector X** = C and P glued end to end (`center_plus_prev_concat`), rounded to float16 and back. | (batch, 1024) | `scripts/phase1_common.py:172` (`pair_features`, the glue at line 183); used at `scripts/18_learning_curve.py:150` |
 | 6 | **Standardise.** Each of the 1,024 columns: subtract its mean, divide by its spread, both measured on the training rows only. | (batch, 1024) | `scripts/18_learning_curve.py:171` (`standardise`) |
@@ -42,6 +42,10 @@ motifs. `16_genome_dataset.py` stops if it changes (`scripts/16_genome_dataset.p
 Steps 2–4 run once per window and are cached (`data/emb/…/genome/*.features.npy`). The head
 then trains on the cached vectors in seconds to minutes, so trying a new head never needs the
 big model again.
+
+`scripts/20_split_head.py` runs the same steps on the ~80/20 chromosome split, on the cluster
+GPU: steps 2–4 through the same `window_features`, the head through the same `train_mlp`, with
+the whole validation chromosome (chr2) as its validation set.
 
 ### The first training window and the first test window
 

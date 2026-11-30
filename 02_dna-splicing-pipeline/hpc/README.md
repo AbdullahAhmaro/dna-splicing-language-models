@@ -7,12 +7,14 @@ cluster everything sits in `~/dna-splicing/`.
 
 | file | what it does | where it runs |
 |---|---|---|
-| `sync_to_hpc.sh` | copies `scripts/`, `kaggle/`, `hpc/` (with `config.local`) and the genome Kaggle package to `~/dna-splicing/` (`-n` = dry run) | laptop |
+| `sync_to_hpc.sh` | copies `scripts/`, `kaggle/`, `hpc/` (with `config.local`), the genome Kaggle package and the ~80/20 split `data/genome/splice_sites_genome_80_20/` to `~/dna-splicing/` (`-n` = dry run) | laptop |
+| `fetch_results.sh` | copies one folder of `~/dna-splicing/results/` back into the laptop's `results/` | laptop |
 | `setup_env.sh` | builds the conda env `dna` (Python 3.11, torch 2.14.1 CUDA 12.6, `requirements-hpc.txt`) | cluster login node, once |
 | `submit.sh` | `sbatch` plus an email when the job ends or fails (address: `HPC_MAIL` in `config.local`) | cluster |
 | `gpu_test.sbatch` | 5-minute job: `nvidia-smi`, `torch.cuda.is_available()`, a GPU calculation, Hugging Face reachable? | GPU node |
 | `genome_nt2500m.py` | `kaggle/genome_nt2500m.ipynb` as a plain script; `--smoke` or `--full` | GPU node |
 | `genome_nt2500m.sbatch` | the SLURM job around it | GPU node |
+| `split_head.sbatch` | `scripts/20_split_head.py`: frozen NT-v2-50M + MLP head on the ~80/20 chromosome split (`--smoke` for a quick test) | GPU node |
 
 `genome_nt2500m.py` is built from the notebook's code cells; the few changes are marked `# HPC:`.
 Results go to `~/dna-splicing/results/genome_nt2500m_smoke/` (SMOKE) or `.../genome_nt2500m/`,

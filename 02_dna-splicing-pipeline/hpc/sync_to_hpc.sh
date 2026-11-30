@@ -1,9 +1,10 @@
 #!/bin/bash
-# Copies the pipeline code and the genome Kaggle package to the cluster, from the laptop:
+# Copies the pipeline code, the genome Kaggle package and the ~80/20 chromosome split (with the
+# label mapping) to the cluster, from the laptop:
 #     bash hpc/sync_to_hpc.sh          # copy
 #     bash hpc/sync_to_hpc.sh -n       # dry run: only list what would be copied
-# Only the paths listed below are sent; everything else (dna-venv/, data/ apart from the genome
-# package, results/, .docx files) stays on the laptop. Nothing on the cluster is deleted.
+# Only the paths listed below are sent; everything else (dna-venv/, the rest of data/, results/,
+# .docx files) stays on the laptop. Nothing on the cluster is deleted.
 # hpc/config.local is sent too: hpc/submit.sh on the cluster reads the email address from it.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,7 +21,9 @@ rsync -av --prune-empty-dirs "$@" \
     --include='/hpc/***' \
     --include='/requirements-frozen.txt' \
     --include='/README_START_HERE.md' \
-    --include='/data/' --include='/data/genome/' --include='/data/genome/kaggle_upload/' \
+    --include='/data/' --include='/data/label_info.json' \
+    --include='/data/genome/' --include='/data/genome/kaggle_upload/' \
     --include='/data/genome/kaggle_upload/genome-splice-sites/***' \
+    --include='/data/genome/splice_sites_genome_80_20/***' \
     --exclude='*' \
     "$PIPE/" "$TARGET:$HPC_DIR/"

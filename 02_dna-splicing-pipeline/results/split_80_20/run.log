@@ -1,0 +1,140 @@
+job 66854 on HPC-GTX1080ti-04, partition rtx1080, 2026-11-30 15:54, arguments: 
+NVIDIA GeForce GTX 1080 Ti, 11264 MiB, 550.163.01
+run split_80_20: split data/genome/splice_sites_genome_80_20
+NT-v2-50M on cuda (NVIDIA GeForce GTX 1080 Ti)
+train: embedding 396,711 windows (batch 128, checkpoint every 4,096)
+     4,096/396,711 windows  362.6 windows/s  ETA 18.0 min
+    12,288/396,711 windows  375.1 windows/s  ETA 17.1 min
+    20,480/396,711 windows  379.5 windows/s  ETA 16.5 min
+    28,672/396,711 windows  380.8 windows/s  ETA 16.1 min
+    36,864/396,711 windows  380.2 windows/s  ETA 15.8 min
+    45,056/396,711 windows  379.9 windows/s  ETA 15.4 min
+    53,248/396,711 windows  378.7 windows/s  ETA 15.1 min
+    61,440/396,711 windows  378.0 windows/s  ETA 14.8 min
+    69,632/396,711 windows  377.3 windows/s  ETA 14.4 min
+    77,824/396,711 windows  376.4 windows/s  ETA 14.1 min
+    86,016/396,711 windows  375.5 windows/s  ETA 13.8 min
+    94,208/396,711 windows  375.3 windows/s  ETA 13.4 min
+    102,400/396,711 windows  374.8 windows/s  ETA 13.1 min
+    110,592/396,711 windows  374.6 windows/s  ETA 12.7 min
+    118,784/396,711 windows  373.7 windows/s  ETA 12.4 min
+    126,976/396,711 windows  373.7 windows/s  ETA 12.0 min
+    135,168/396,711 windows  373.7 windows/s  ETA 11.7 min
+    143,360/396,711 windows  373.8 windows/s  ETA 11.3 min
+    151,552/396,711 windows  373.8 windows/s  ETA 10.9 min
+    159,744/396,711 windows  373.6 windows/s  ETA 10.6 min
+    167,936/396,711 windows  373.4 windows/s  ETA 10.2 min
+    176,128/396,711 windows  373.3 windows/s  ETA 9.8 min
+    184,320/396,711 windows  373.1 windows/s  ETA 9.5 min
+    192,512/396,711 windows  372.9 windows/s  ETA 9.1 min
+    200,704/396,711 windows  372.8 windows/s  ETA 8.8 min
+    208,896/396,711 windows  372.8 windows/s  ETA 8.4 min
+    217,088/396,711 windows  372.9 windows/s  ETA 8.0 min
+    225,280/396,711 windows  372.7 windows/s  ETA 7.7 min
+    233,472/396,711 windows  372.8 windows/s  ETA 7.3 min
+    241,664/396,711 windows  372.8 windows/s  ETA 6.9 min
+    249,856/396,711 windows  372.8 windows/s  ETA 6.6 min
+    258,048/396,711 windows  372.8 windows/s  ETA 6.2 min
+    266,240/396,711 windows  372.9 windows/s  ETA 5.8 min
+    274,432/396,711 windows  372.9 windows/s  ETA 5.5 min
+    282,624/396,711 windows  373.0 windows/s  ETA 5.1 min
+    290,816/396,711 windows  372.7 windows/s  ETA 4.7 min
+    299,008/396,711 windows  372.6 windows/s  ETA 4.4 min
+    307,200/396,711 windows  372.4 windows/s  ETA 4.0 min
+    315,392/396,711 windows  372.5 windows/s  ETA 3.6 min
+    323,584/396,711 windows  372.4 windows/s  ETA 3.3 min
+    331,776/396,711 windows  372.3 windows/s  ETA 2.9 min
+    339,968/396,711 windows  372.2 windows/s  ETA 2.5 min
+    348,160/396,711 windows  372.1 windows/s  ETA 2.2 min
+    356,352/396,711 windows  372.0 windows/s  ETA 1.8 min
+    364,544/396,711 windows  372.0 windows/s  ETA 1.4 min
+    372,736/396,711 windows  372.0 windows/s  ETA 1.1 min
+    380,928/396,711 windows  372.0 windows/s  ETA 0.7 min
+    389,120/396,711 windows  372.0 windows/s  ETA 0.3 min
+    396,711/396,711 windows  372.0 windows/s  ETA 0.0 min
+val: embedding 42,670 windows (batch 128, checkpoint every 4,096)
+     4,096/42,670 windows  373.6 windows/s  ETA 1.7 min
+    12,288/42,670 windows  374.4 windows/s  ETA 1.4 min
+    20,480/42,670 windows  374.6 windows/s  ETA 1.0 min
+    28,672/42,670 windows  374.2 windows/s  ETA 0.6 min
+    36,864/42,670 windows  373.0 windows/s  ETA 0.3 min
+    42,670/42,670 windows  373.1 windows/s  ETA 0.0 min
+test: embedding 108,458 windows (batch 128, checkpoint every 4,096)
+     4,096/108,458 windows  374.5 windows/s  ETA 4.6 min
+    12,288/108,458 windows  374.2 windows/s  ETA 4.3 min
+    20,480/108,458 windows  374.1 windows/s  ETA 3.9 min
+    28,672/108,458 windows  374.1 windows/s  ETA 3.6 min
+    36,864/108,458 windows  373.4 windows/s  ETA 3.2 min
+    45,056/108,458 windows  373.3 windows/s  ETA 2.8 min
+    53,248/108,458 windows  373.1 windows/s  ETA 2.5 min
+    61,440/108,458 windows  372.5 windows/s  ETA 2.1 min
+    69,632/108,458 windows  371.6 windows/s  ETA 1.7 min
+    77,824/108,458 windows  370.6 windows/s  ETA 1.4 min
+    86,016/108,458 windows  370.6 windows/s  ETA 1.0 min
+    94,208/108,458 windows  370.4 windows/s  ETA 0.6 min
+    102,400/108,458 windows  370.3 windows/s  ETA 0.3 min
+    108,458/108,458 windows  370.0 windows/s  ETA 0.0 min
+GPU vs CPU on 32 test windows: max |diff| 0.00098, mean 1.20e-06 (mean |value| 0.390)
+train   396,711 windows on chr4, chr5, chr6, chr7, chr8, chr9, chr10, chr11, chr12, chr13, chr14, chr15, chr16, chr17, chr18, chr19, chr22, chrX, chrY
+val      42,670 windows on chr2
+test    108,458 windows on chr1, chr3, chr20, chr21
+
+seed 0: fit on 396,711, early stopping on 42,670
+  epoch   1  train loss 0.1391  val loss 0.1088  val acc 0.9619  val macro-F1 0.9618
+  epoch  10  train loss 0.0674  val loss 0.1098  val acc 0.9649  val macro-F1 0.9649
+  epoch  20  train loss 0.0444  val loss 0.1438  val acc 0.9649  val macro-F1 0.9649
+  early stop at epoch 23 (no val-loss improvement for 20 epochs); restoring epoch 3
+  loss curve: results/split_80_20/figures/loss_curve.png
+seed 0: kept epoch 3 (ran 23), test accuracy 0.9655, macro-F1 0.9654, 167s
+
+--- seed 0, test (n=108,458) ---
+accuracy 0.9655   macro-F1 0.9654
+     class    prec  recall      f1      n
+      none   0.956   0.942   0.949  36150
+  acceptor   0.964   0.973   0.968  36158
+     donor   0.977   0.982   0.979  36150
+confusion (rows = true, cols = predicted): none acceptor donor
+      none  34046   1300    804
+  acceptor    946  35169     43
+     donor    632     18  35500
+
+seed 1: fit on 396,711, early stopping on 42,670
+  epoch   1  train loss 0.1399  val loss 0.1158  val acc 0.9596  val macro-F1 0.9594
+  epoch  10  train loss 0.0674  val loss 0.1102  val acc 0.9649  val macro-F1 0.9649
+  epoch  20  train loss 0.0443  val loss 0.1393  val acc 0.9645  val macro-F1 0.9645
+  early stop at epoch 25 (no val-loss improvement for 20 epochs); restoring epoch 5
+  loss curve: results/split_80_20/figures/loss_curve_s1.png
+seed 1: kept epoch 5 (ran 25), test accuracy 0.9656, macro-F1 0.9656, 171s
+
+--- seed 1, test (n=108,458) ---
+accuracy 0.9656   macro-F1 0.9656
+     class    prec  recall      f1      n
+      none   0.955   0.943   0.949  36150
+  acceptor   0.965   0.971   0.968  36158
+     donor   0.977   0.983   0.980  36150
+confusion (rows = true, cols = predicted): none acceptor donor
+      none  34080   1262    808
+  acceptor   1014  35113     31
+     donor    589     22  35539
+
+seed 2: fit on 396,711, early stopping on 42,670
+  epoch   1  train loss 0.1404  val loss 0.1092  val acc 0.9621  val macro-F1 0.9619
+  epoch  10  train loss 0.0680  val loss 0.1082  val acc 0.9663  val macro-F1 0.9662
+  epoch  20  train loss 0.0443  val loss 0.1393  val acc 0.9653  val macro-F1 0.9652
+  early stop at epoch 24 (no val-loss improvement for 20 epochs); restoring epoch 4
+  loss curve: results/split_80_20/figures/loss_curve_s2.png
+seed 2: kept epoch 4 (ran 24), test accuracy 0.9656, macro-F1 0.9655, 161s
+
+--- seed 2, test (n=108,458) ---
+accuracy 0.9656   macro-F1 0.9655
+     class    prec  recall      f1      n
+      none   0.958   0.940   0.949  36150
+  acceptor   0.968   0.968   0.968  36158
+     donor   0.972   0.988   0.980  36150
+confusion (rows = true, cols = predicted): none acceptor donor
+      none  33989   1156   1005
+  acceptor   1108  35008     42
+     donor    402     18  35730
+
+test macro-F1 0.9655 ± 0.0001 over seeds [0, 1, 2]; wrote results/split_80_20/
+finished 2026-11-30 16:27

@@ -192,6 +192,7 @@ def save_loss_curve(history, path, title, subtitle="", best_epoch=None) -> Path:
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import MaxNLocator
 
     surface, ink, ink_2, grid = "#fcfcfb", "#0b0b0b", "#52514e", "#e6e5e1"
     train_c, val_c = "#2a78d6", "#eb6834"      # categorical slots 1 and 2 (validated pair)
@@ -218,6 +219,7 @@ def save_loss_curve(history, path, title, subtitle="", best_epoch=None) -> Path:
             s.set_visible(False)
         ax.axvline(best_epoch, color=ink_2, lw=1, ls=(0, (3, 3)), zorder=1)
         ax.set_xlim(0.5, max(ep.max(), 2) + 0.5)
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
 
     ax = axes[0]
     style(ax, "Cross-entropy loss")
@@ -230,11 +232,15 @@ def save_loss_curve(history, path, title, subtitle="", best_epoch=None) -> Path:
                     va="center", fontsize=9, color=ink_2)
     i = int(np.flatnonzero(ep == best_epoch)[0]) if best_epoch in ep else int(np.argmin(va))
     box = {"boxstyle": "round,pad=0.25", "fc": surface, "ec": "none", "alpha": 0.9}
+    # the label of the kept epoch goes on the side of the dashed line with more room
+    right = best_epoch <= (1 + max(ep.max(), 2)) / 2
+    side = {"ha": "left" if right else "right", "dx": 5 if right else -5}
     ax.plot(ep[i], va[i], "o", ms=9, color=val_c, markeredgecolor=surface, markeredgewidth=2,
             zorder=5)
     ax.annotate(f"kept: epoch {best_epoch}, val loss {va[i]:.4f}", (best_epoch, 1),
-                xycoords=("data", "axes fraction"), textcoords="offset points", xytext=(5, -2),
-                va="top", fontsize=8.5, color=ink, bbox=box, zorder=6)
+                xycoords=("data", "axes fraction"), textcoords="offset points",
+                xytext=(side["dx"], -2), ha=side["ha"], va="top", fontsize=8.5, color=ink,
+                bbox=box, zorder=6)
     ax.legend(frameon=False, loc="lower right", bbox_to_anchor=(1, 1), ncol=2, fontsize=9,
               borderaxespad=0.2)
     ax.set_title("Loss per epoch", loc="left", fontsize=10.5, color=ink, fontweight="bold")
@@ -249,7 +255,8 @@ def save_loss_curve(history, path, title, subtitle="", best_epoch=None) -> Path:
                 markeredgewidth=2, zorder=5)
         ax.annotate(f"kept: epoch {best_epoch}, val macro-F1 {f1[i]:.4f}", (best_epoch, 0),
                     xycoords=("data", "axes fraction"), textcoords="offset points",
-                    xytext=(5, 2), va="bottom", fontsize=8.5, color=ink, bbox=box, zorder=6)
+                    xytext=(side["dx"], 2), ha=side["ha"], va="bottom", fontsize=8.5,
+                    color=ink, bbox=box, zorder=6)
         ax.set_title("Validation macro-F1 per epoch", loc="left", fontsize=10.5, color=ink,
                      fontweight="bold")
     fig.text(0.015, 0.975, title, ha="left", va="top", fontsize=12.5, fontweight="bold",
