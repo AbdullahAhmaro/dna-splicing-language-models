@@ -27,6 +27,8 @@ Writes only to results/mlp_sizes/:
     runs.csv              one row per head x seed
     runs.json             everything per run, including the epoch-by-epoch history
     confusion_<head>.png  test confusion matrix per head, mean over seeds
+    figures/loss_curve_<head>_s<seed>.png   train/validation loss and validation
+                          macro-F1 per epoch, one per run
 Nothing under data/ and no other results file is written.
 """
 
@@ -41,7 +43,8 @@ from datetime import datetime, timezone
 import numpy as np
 
 from phase1_common import (EMB_DIR, RESULTS_DIR, RESULTS_JSON, SCRIPTS_DIR, label_names,
-                           load_label_info, model_slug, read_json, write_json_atomic)
+                           load_label_info, model_slug, read_json, save_loss_curve,
+                           write_json_atomic)
 
 MODEL = "InstaDeepAI/nucleotide-transformer-v2-50m-multi-species"
 VARIANT = "center_plus_prev_concat"
@@ -87,6 +90,7 @@ def build_head(in_dim, hidden, n_classes):
 def train_head(X_fit, y_fit, X_val, y_val, hidden, n_classes, seed):
     """The training loop of 03_train_head.train_mlp, with a configurable head."""
     import torch
+    from sklearn.metrics import f1_score
     from torch import nn
 
     torch.manual_seed(seed)
@@ -119,8 +123,12 @@ def train_head(X_fit, y_fit, X_val, y_val, hidden, n_classes, seed):
             logits = model(Xv)
             val_loss = float(loss_fn(logits, yv))
             val_acc = float((logits.argmax(1) == yv).float().mean())
+            val_f1 = float(f1_score(yv.numpy(), logits.argmax(1).numpy(),
+                                    labels=list(range(n_classes)), average="macro",
+                                    zero_division=0))
         history.append({"epoch": epoch, "train_loss": round(total / len(Xf), 5),
-                        "val_loss": round(val_loss, 5), "val_acc": round(val_acc, 4)})
+                        "val_loss": round(val_loss, 5), "val_acc": round(val_acc, 4),
+                        "val_macro_f1": round(val_f1, 4)})
         if val_loss < best["val_loss"] - 1e-4:
             best = {"val_loss": val_loss, "val_acc": val_acc, "epoch": epoch,
                     "state": copy.deepcopy(model.state_dict())}
@@ -224,6 +232,10 @@ def main():
             model, best, history = train_head(Xs_fit, yi_fit, Xs_val, yi_val, hidden,
                                               len(classes), seed)
             secs = time.time() - t0
+            save_loss_curve(history, OUT / "figures" / f"loss_curve_{key}_s{seed}.png",
+                            f"Head {label}, seed {seed}: training",
+                            f"NT-v2-50M [{VARIANT}] · fit {len(X_fit):,} rows, validation "
+                            f"{len(X_val):,}", best_epoch=best["epoch"])
             with torch.no_grad():
                 y_pred = np.array(classes)[model(Xs_test).argmax(1).numpy()]
             met = m03.evaluate(y_test, y_pred, classes, names)

@@ -37,7 +37,8 @@ Outputs:
   data/emb/<model>/genome/train_rest.rows.npy   its rows in the full train parquet
   data/emb/<model>/genome/heads/head_n<size>_s<seed>.pt   every head, in 03's format
   results/learning_curve/summary.md, summary.csv, runs.csv, runs.json, learning_curve.png,
-  confusion_<size>.png for 8,000, 120,000 and the full set
+  confusion_<size>.png for 8,000, 120,000 and the full set,
+  figures/loss_curve_n<size>_s<seed>.png for every head (train/validation loss, validation macro-F1)
 """
 
 import argparse
@@ -348,9 +349,12 @@ def main():
             X_fit, X_val = gather(parts, i_fit), gather(parts, i_val)
             scaler = standardise(X_fit, X_val)
             t0 = time.time()
+            curve = (OUT / "figures" / f"loss_curve_n{n}_s{seed}.png",
+                     f"NT-v2-50M head, {n:,} genome training windows, seed {seed}: training",
+                     f"fit {len(X_fit):,}, validation {len(X_val):,} (stratified 10%)")
             mlp, best, hist = th.train_mlp(
                 X_fit, np.array([to_idx[v] for v in y_fit]),
-                X_val, np.array([to_idx[v] for v in y_val]), len(classes), a)
+                X_val, np.array([to_idx[v] for v in y_val]), len(classes), a, curve)
             secs = time.time() - t0
             n_fit, n_val = len(X_fit), len(X_val)
             del X_fit, X_val

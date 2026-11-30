@@ -19,8 +19,8 @@ Two cross-checks that need no new embedding:
   the new head on the old 2,000 splice_sites_all test windows (their saved vectors), and
   the old head (center_plus_prev_concat/head_mlp.pt) on the new 2,000 test windows.
 
-Outputs: data/emb/<model>/genome_sample/ (vectors, row indices), results/genome_head_check.json
-and results/genome_head_check.md.
+Outputs: data/emb/<model>/genome_sample/ (vectors, row indices), results/genome_head_check.json,
+results/genome_head_check.md and results/genome_head_check/figures/loss_curve.png.
 """
 
 import argparse
@@ -47,6 +47,7 @@ META_TEST = GENOME_FULL_DIR / "test_meta.parquet"
 OUT = EMB_DIR / model_slug(MODEL) / "genome_sample"
 OUT_JSON = RESULTS_DIR / "genome_head_check.json"
 OUT_MD = RESULTS_DIR / "genome_head_check.md"
+OUT_DIR = RESULTS_DIR / "genome_head_check"            # figures/loss_curve.png
 
 
 def sha1(path):
@@ -120,9 +121,13 @@ def main():
                                                   stratify=y["train"], random_state=args.seed)
     scaler = StandardScaler().fit(X_fit)
     to_idx = {c: i for i, c in enumerate(classes)}
+    curve = (OUT_DIR / "figures" / "loss_curve.png",
+             f"NT-v2-50M [{VARIANT}] head on the genome dataset: training",
+             f"fit {len(X_fit):,} windows, validation {len(X_val):,} (stratified 10% of the "
+             f"{N_TRAIN:,} train windows)")
     mlp, best, hist = th.train_mlp(scaler.transform(X_fit), np.array([to_idx[v] for v in y_fit]),
                                    scaler.transform(X_val), np.array([to_idx[v] for v in y_val]),
-                                   len(classes), args)
+                                   len(classes), args, curve)
 
     def predict(Xs):
         with torch.no_grad():

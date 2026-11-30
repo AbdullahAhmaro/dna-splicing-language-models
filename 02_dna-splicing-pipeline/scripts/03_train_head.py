@@ -11,7 +11,9 @@ and fits:
 
   * MLP head (PyTorch): input -> 256 -> ReLU -> Dropout(0.2) -> num_classes,
     Adam, early stopping on a stratified 10% validation split carved out of
-    train (best-validation-loss weights are restored).
+    train (best-validation-loss weights are restored). Its loss curve (train and
+    validation loss, validation macro-F1, per epoch) goes to
+    results/train_head/<model-slug>__<variant>[__hardneg]/figures/loss_curve.png.
   * Plain sklearn LogisticRegression on the same vectors, fit on the full train
     set, as a second reference point.
 
@@ -45,9 +47,9 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from phase1_common import (EMB_DIR, RESULTS_JSON, SCAN_VARIANTS, label_names,
+from phase1_common import (EMB_DIR, RESULTS_DIR, RESULTS_JSON, SCAN_VARIANTS, label_names,
                            load_hard_negatives, load_label_info, model_slug, read_json,
-                           short_name, update_json)
+                           save_loss_curve, short_name, update_json)
 
 FLAG_ACCURACY = 0.97
 
@@ -89,8 +91,14 @@ def print_report(title, m):
         print(f"{name:>10} " + " ".join(f"{v:6d}" for v in row))
 
 
-def train_mlp(X_fit, y_fit, X_val, y_val, n_classes, args):
+def train_mlp(X_fit, y_fit, X_val, y_val, n_classes, args, curve=None):
+    """03's MLP recipe. Returns the model with the best-validation-loss weights, that epoch's
+    numbers, and the per-epoch history (train loss, validation loss, accuracy and macro-F1).
+    curve = (png path, title, subtitle): also draw that history with
+    phase1_common.save_loss_curve. Every head-training script passes one, so every run
+    gets results/<run>/figures/loss_curve*.png."""
     import torch
+    from sklearn.metrics import f1_score
     from torch import nn
 
     torch.manual_seed(args.seed)
@@ -124,8 +132,12 @@ def train_mlp(X_fit, y_fit, X_val, y_val, n_classes, args):
             logits = model(Xv)
             val_loss = float(loss_fn(logits, yv))
             val_acc = float((logits.argmax(1) == yv).float().mean())
+            # macro-F1 is only watched; the kept epoch is still picked by validation loss
+            val_f1 = float(f1_score(yv.numpy(), logits.argmax(1).numpy(), labels=list(range(n_classes)),
+                                    average="macro", zero_division=0))
         history.append({"epoch": epoch, "train_loss": round(total / len(Xf), 5),
-                        "val_loss": round(val_loss, 5), "val_acc": round(val_acc, 4)})
+                        "val_loss": round(val_loss, 5), "val_acc": round(val_acc, 4),
+                        "val_macro_f1": round(val_f1, 4)})
         if val_loss < best["val_loss"] - 1e-4:
             best = {"val_loss": val_loss, "val_acc": val_acc, "epoch": epoch,
                     "state": copy.deepcopy(model.state_dict())}
@@ -134,7 +146,7 @@ def train_mlp(X_fit, y_fit, X_val, y_val, n_classes, args):
             since_best += 1
         if epoch == 1 or epoch % 10 == 0:
             print(f"  epoch {epoch:3d}  train loss {total / len(Xf):.4f}  "
-                  f"val loss {val_loss:.4f}  val acc {val_acc:.4f}")
+                  f"val loss {val_loss:.4f}  val acc {val_acc:.4f}  val macro-F1 {val_f1:.4f}")
         if since_best >= args.patience:
             print(f"  early stop at epoch {epoch} (no val-loss improvement for "
                   f"{args.patience} epochs); restoring epoch {best['epoch']}")
@@ -142,6 +154,10 @@ def train_mlp(X_fit, y_fit, X_val, y_val, n_classes, args):
 
     model.load_state_dict(best["state"])
     model.eval()
+    if curve:
+        path, title, subtitle = curve
+        save_loss_curve(history, path, title, subtitle, best_epoch=best["epoch"])
+        print(f"  loss curve: {path}")
     return model, best, history
 
 
@@ -249,9 +265,14 @@ def main():
     yi_val = np.array([to_idx[v] for v in y_val])
 
     print(f"\nMLP head: fit on {len(X_fit)}, early-stop on {len(X_val)} validation rows")
+    run = f"{model_slug(args.model)}__{variant}" + ("__hardneg" if hn is not None else "")
+    curve = (RESULTS_DIR / "train_head" / run / "figures" / "loss_curve.png",
+             f"{short_name(args.model)} [{variant}]{' + hard negatives' if hn else ''}: "
+             "MLP head training",
+             f"fit {len(X_fit):,} rows, validation {len(X_val):,} rows (stratified 10% of train)")
     t0 = time.time()
     mlp, best, history = train_mlp(scaler.transform(X_fit), yi_fit,
-                                   scaler.transform(X_val), yi_val, len(classes), args)
+                                   scaler.transform(X_val), yi_val, len(classes), args, curve)
     mlp_secs = time.time() - t0
     with torch.no_grad():
         logits = mlp(torch.tensor(scaler.transform(X_test), dtype=torch.float32))

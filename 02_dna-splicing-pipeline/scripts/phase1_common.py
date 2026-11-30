@@ -183,6 +183,88 @@ def pair_features(C, P, variant):
     return np.concatenate([C, P], axis=-1)
 
 
+def save_loss_curve(history, path, title, subtitle="", best_epoch=None) -> Path:
+    """Loss curve of one head training: train and validation loss per epoch (left) and
+    validation macro-F1 per epoch (right; left out for histories without it), with the
+    epoch whose weights were kept marked. `history` is train_mlp's list of
+    {"epoch", "train_loss", "val_loss", ["val_macro_f1"]}. Written as a PNG at `path`."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    surface, ink, ink_2, grid = "#fcfcfb", "#0b0b0b", "#52514e", "#e6e5e1"
+    train_c, val_c = "#2a78d6", "#eb6834"      # categorical slots 1 and 2 (validated pair)
+    ep = np.array([h["epoch"] for h in history])
+    tr = np.array([h["train_loss"] for h in history])
+    va = np.array([h["val_loss"] for h in history])
+    f1 = [h.get("val_macro_f1") for h in history]
+    has_f1 = all(v is not None for v in f1)
+    if best_epoch is None:
+        best_epoch = int(ep[np.argmin(va)])
+    plt.rcParams.update({"font.family": "DejaVu Sans", "text.color": ink,
+                         "axes.labelcolor": ink_2, "xtick.color": ink_2, "ytick.color": ink_2})
+    fig, axes = plt.subplots(1, 2 if has_f1 else 1, figsize=(10.4 if has_f1 else 6.4, 4.4),
+                             facecolor=surface, squeeze=False)
+    axes = axes[0]
+
+    def style(ax, ylabel):
+        ax.set_facecolor(surface)
+        ax.set_xlabel("Epoch")
+        ax.set_ylabel(ylabel)
+        ax.grid(axis="y", color=grid, linewidth=0.8)
+        ax.tick_params(length=0)
+        for s in ax.spines.values():
+            s.set_visible(False)
+        ax.axvline(best_epoch, color=ink_2, lw=1, ls=(0, (3, 3)), zorder=1)
+        ax.set_xlim(0.5, max(ep.max(), 2) + 0.5)
+
+    ax = axes[0]
+    style(ax, "Cross-entropy loss")
+    ax.plot(ep, tr, "-", color=train_c, lw=2, zorder=3, label="train")
+    ax.plot(ep, va, "-", color=val_c, lw=2, zorder=3, label="validation")
+    for y, c in ((tr, train_c), (va, val_c)):
+        ax.plot(ep, y, "o", ms=4, color=c, markeredgecolor=surface, markeredgewidth=1, zorder=4)
+    for y, name in ((tr, "train"), (va, "validation")):
+        ax.annotate(name, (ep[-1], y[-1]), textcoords="offset points", xytext=(6, 0),
+                    va="center", fontsize=9, color=ink_2)
+    i = int(np.flatnonzero(ep == best_epoch)[0]) if best_epoch in ep else int(np.argmin(va))
+    box = {"boxstyle": "round,pad=0.25", "fc": surface, "ec": "none", "alpha": 0.9}
+    ax.plot(ep[i], va[i], "o", ms=9, color=val_c, markeredgecolor=surface, markeredgewidth=2,
+            zorder=5)
+    ax.annotate(f"kept: epoch {best_epoch}, val loss {va[i]:.4f}", (best_epoch, 1),
+                xycoords=("data", "axes fraction"), textcoords="offset points", xytext=(5, -2),
+                va="top", fontsize=8.5, color=ink, bbox=box, zorder=6)
+    ax.legend(frameon=False, loc="lower right", bbox_to_anchor=(1, 1), ncol=2, fontsize=9,
+              borderaxespad=0.2)
+    ax.set_title("Loss per epoch", loc="left", fontsize=10.5, color=ink, fontweight="bold")
+    if has_f1:
+        ax = axes[1]
+        style(ax, "Validation macro-F1")
+        f1 = np.array(f1, float)
+        ax.plot(ep, f1, "-", color=val_c, lw=2, zorder=3)
+        ax.plot(ep, f1, "o", ms=4, color=val_c, markeredgecolor=surface, markeredgewidth=1,
+                zorder=4)
+        ax.plot(ep[i], f1[i], "o", ms=9, color=val_c, markeredgecolor=surface,
+                markeredgewidth=2, zorder=5)
+        ax.annotate(f"kept: epoch {best_epoch}, val macro-F1 {f1[i]:.4f}", (best_epoch, 0),
+                    xycoords=("data", "axes fraction"), textcoords="offset points",
+                    xytext=(5, 2), va="bottom", fontsize=8.5, color=ink, bbox=box, zorder=6)
+        ax.set_title("Validation macro-F1 per epoch", loc="left", fontsize=10.5, color=ink,
+                     fontweight="bold")
+    fig.text(0.015, 0.975, title, ha="left", va="top", fontsize=12.5, fontweight="bold",
+             color=ink)
+    sub = (subtitle + " · " if subtitle else "") + \
+        "dashed line = epoch with the lowest validation loss, whose weights were kept"
+    fig.text(0.015, 0.905, sub, ha="left", va="top", fontsize=8.5, color=ink_2)
+    fig.tight_layout(rect=(0, 0, 1, 0.86))
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150, facecolor=surface)
+    plt.close(fig)
+    return path
+
+
 HARDNEG_TSV = DATA_DIR / "hard_negatives" / "hard_negatives.tsv"
 
 
