@@ -7,6 +7,15 @@ splice_sites_all, built with the window code of 13_hard_negatives.py.
     python scripts/16_genome_dataset.py --rebuild   # rebuild the parquet files from the sources
     python scripts/16_genome_dataset.py --name splice_sites_genome_80_20 \
         --test-chroms chr1,chr3,chr20,chr21 --val-chroms chr2      # another split, new folder
+    python scripts/16_genome_dataset.py --per-position --name per_position_80_20 \
+        --test-chroms chr1,chr3,chr20,chr21 --val-chroms chr2      # the "where" model's windows
+
+--per-position (docs/PER_POSITION_PLAN.md, section 1; code in the "per-position" section below):
+600-base windows in the gene's direction, a label for every base (0 none, 1 acceptor, 2 donor,
+-100 ignore), the MANE site a window is cut for at a seeded random place, every other MANE site
+of the same strand in it labelled, other annotated sites (+-2 bases) ignored, plus some empty
+windows. Written to data/genome/<name>/{train,val,test}.parquet, with counts and checks in
+results/genome_dataset_<name>.{json,md}.
 
 Why. splice_sites_all has 33,000 windows; the advisor asked for 70,000-100,000+.
 
@@ -942,8 +951,9 @@ def write_split_reports(res, out_dir):
         "transcript, strand, motif per row).", ""]))
 
 
-def build_split(args):
-    """--name: build another chromosome split into data/genome/<name>/."""
+def build_split(args, per_position=False):
+    """--name: build another chromosome split into data/genome/<name>/ (per_position: the
+    per-position windows of build_per_position instead)."""
     def parse(v):
         cs = [c.strip() for c in (v or "").split(",") if c.strip()]
         bad = [c for c in cs if c not in CHROMS]
@@ -957,6 +967,8 @@ def build_split(args):
             raise SystemExit("a chromosome cannot be in both test and val")
     if not layout["test"]:
         raise SystemExit("--test-chroms is empty")
+    if per_position:
+        return build_per_position_split(args, layout)
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.name) or args.name in (
             DEF_DIR.name, FULL_DIR.name, CHROM_DIR.name, SRC.name):
         raise SystemExit(f"--name {args.name!r}: pick a new folder name")
@@ -989,13 +1001,337 @@ def build_split(args):
     return 0
 
 
+# ----------------------------------------------------------------------------- per-position
+# --per-position: windows for the "where" model (docs/PER_POSITION_PLAN.md, section 1).
+# Every window is 600 bases in the gene's direction (- strand genes reverse-complemented), with
+# a label for EVERY base: 0 none, 1 acceptor, 2 donor, -100 ignore.
+PP_WINDOW = 600
+PP_IGNORE = -100
+PP_IGNORE_NEAR = 2            # a non-MANE site and its neighbours within 2 bases are ignored
+PP_EMPTY_PER_INTRON = 0.25    # empty windows per MANE intron (about 1 in 9 windows is empty)
+PP_EMPTY_TRIES = 50           # random tries per empty window wanted, per gene
+PP_COMP = str.maketrans("ACGT", "TGCA")
+
+
+def pp_site_tables(genes, chrom):
+    """MANE sites of one chromosome by strand: {strand: {position: label}}, and the positions
+    where two MANE transcripts disagree (donor in one, acceptor in another)."""
+    tab, conflict = {1: {}, -1: {}}, set()
+    for t in genes:
+        if t["chrom"] != chrom:
+            continue
+        donors, acceptors = hn.canonical_sites(t)
+        for lab, ps in ((2, donors), (1, acceptors)):
+            for p in ps:
+                old = tab[t["strand"]].get(p)
+                if old is not None and old != lab:
+                    conflict.add((t["strand"], p))
+                tab[t["strand"]][p] = lab
+    return tab, conflict
+
+
+def pp_window(seq, g0, strand):
+    """The 600 bases at genome positions g0 .. g0+599 (1-based), in the gene's direction."""
+    w = seq[g0 - 1:g0 - 1 + PP_WINDOW]
+    return w if strand == 1 else w.translate(PP_COMP)[::-1]
+
+
+def pp_index(g, g0, strand):
+    """Index in the oriented window of genome position g (numpy arrays welcome)."""
+    return g - g0 if strand == 1 else g0 + PP_WINDOW - 1 - g
+
+
+def pp_labels(g0, strand, ann, mane_pos, mane_lab, conflict_pos):
+    """The 600 labels of the window starting at g0. ann = every annotated site (GENCODE + MANE,
+    both strands, sorted); mane_pos/mane_lab = MANE sites of this strand (sorted) and their
+    labels; conflict_pos = MANE positions of this strand with two labels."""
+    y = np.zeros(PP_WINDOW, np.int8)
+    g1 = g0 + PP_WINDOW - 1
+    a, b = np.searchsorted(ann, [g0 - PP_IGNORE_NEAR, g1 + PP_IGNORE_NEAR + 1])
+    m, n = np.searchsorted(mane_pos, [g0, g1 + 1])
+    labelled = set(mane_pos[m:n].tolist())
+    for s in ann[a:b]:                         # other transcripts' sites (and other strand's)
+        if s in labelled:
+            continue
+        i = pp_index(np.arange(s - PP_IGNORE_NEAR, s + PP_IGNORE_NEAR + 1), g0, strand)
+        i = i[(i >= 0) & (i < PP_WINDOW)]
+        y[i] = PP_IGNORE
+    for s, lab in zip(mane_pos[m:n], mane_lab[m:n]):
+        y[pp_index(s, g0, strand)] = PP_IGNORE if s in conflict_pos else lab
+    return y
+
+
+def build_per_position(layout):
+    """Per-position windows, split by chromosome as build(layout). Returns {split: rows} with
+    each row's labels as an int8 array, and the build info."""
+    chrom_split = {c: sp for sp, cs in layout.items() for c in cs}
+    print("Parsing MANE ...")
+    mane = parse_mane()
+    genes = sorted([t for t in mane if t["chrom"] in CHROMS and len(t["exons"]) >= 2],
+                   key=lambda t: (CHROMS.index(t["chrom"]), t["start"], t["transcript_id"]))
+    print(f"  {len(genes):,} MANE Select transcripts with at least one intron on chr1-22/X/Y")
+    print("Parsing GENCODE ...")
+    sites, _, gc_info = parse_gencode()
+    for t in genes:                                   # MANE counts as annotated too
+        ex = sorted(t["exons"])
+        sites[t["chrom"]].update(s for s, _ in ex[1:])
+        sites[t["chrom"]].update(e for _, e in ex[:-1])
+    rows = {sp: [] for sp in SPLITS}
+    info = {"skipped_anchor_off_chromosome_or_not_ACGT": 0, "skipped_anchor_conflict": 0,
+            "empty_wanted": 0, "empty_found": 0, "gencode_transcripts": gc_info["transcripts"]}
+    t0 = time.time()
+    for ci, c in enumerate(CHROMS):
+        gc = [t for t in genes if t["chrom"] == c]
+        if not gc:
+            continue
+        seq = load_chrom(c)
+        L = len(seq)
+        sp = chrom_split.get(c, "train")
+        ann = np.array(sorted(sites[c]), np.int64)
+        tab, conflict = pp_site_tables(gc, c)
+        mane_arr = {s: (np.array(sorted(tab[s]), np.int64),
+                        np.array([tab[s][p] for p in sorted(tab[s])], np.int8)) for s in (1, -1)}
+        conf = {s: {p for st, p in conflict if st == s} for s in (1, -1)}
+        rng = np.random.default_rng([SEED, 11, ci])
+        done = set()                                  # (strand, position): one window per site
+        for t in gc:
+            s = t["strand"]
+            donors, acceptors = hn.canonical_sites(t)
+            for lab, ps in ((2, donors), (1, acceptors)):
+                for p in ps:
+                    if (s, p) in done:
+                        continue
+                    done.add((s, p))
+                    off = int(rng.integers(PP_WINDOW))        # where the site sits in its window
+                    if p in conf[s]:
+                        info["skipped_anchor_conflict"] += 1
+                        continue
+                    g0 = p - off if s == 1 else p - (PP_WINDOW - 1) + off
+                    w = pp_window(seq, g0, s) if g0 >= 1 and g0 + PP_WINDOW - 1 <= L else ""
+                    if len(w) != PP_WINDOW or not set(w) <= set("ACGT"):
+                        info["skipped_anchor_off_chromosome_or_not_ACGT"] += 1
+                        continue
+                    y = pp_labels(g0, s, ann, *mane_arr[s], conf[s])
+                    assert y[off] == lab
+                    rows[sp].append({"sequence": w, "labels": y, "chrom": c, "start": g0,
+                                     "strand": "+" if s == 1 else "-", "gene": t["symbol"],
+                                     "transcript_id": t["transcript_id"], "kind": "site",
+                                     "anchor_offset": off, "anchor_label": lab})
+            # empty windows: no annotated site of any transcript, either strand, in the window
+            want = int(np.floor((len(t["exons"]) - 1) * PP_EMPTY_PER_INTRON + rng.random()))
+            info["empty_wanted"] += want
+            got = 0
+            for _ in range(want * PP_EMPTY_TRIES):
+                if got == want:
+                    break
+                g0 = int(rng.integers(t["start"], t["end"] + 1)) - PP_WINDOW // 2
+                if g0 < 1 or g0 + PP_WINDOW - 1 > L:
+                    continue
+                a, b = np.searchsorted(ann, [g0 - PP_IGNORE_NEAR, g0 + PP_WINDOW + PP_IGNORE_NEAR])
+                if b > a:
+                    continue
+                w = pp_window(seq, g0, s)
+                if not set(w) <= set("ACGT"):
+                    continue
+                got += 1
+                rows[sp].append({"sequence": w, "labels": np.zeros(PP_WINDOW, np.int8),
+                                 "chrom": c, "start": g0, "strand": "+" if s == 1 else "-",
+                                 "gene": t["symbol"], "transcript_id": t["transcript_id"],
+                                 "kind": "empty", "anchor_offset": -1, "anchor_label": 0})
+            info["empty_found"] += got
+        del seq
+        print(f"  {c:<6} {len(gc):>5} genes ({sp})  -> " + ", ".join(
+            f"{k} {len(v):,}" for k, v in rows.items() if v) + f"  ({time.time() - t0:.0f}s)",
+            flush=True)
+    for sp in SPLITS:
+        perm = np.random.default_rng([SEED, 12, SPLIT_ID[sp]]).permutation(len(rows[sp]))
+        rows[sp] = [rows[sp][i] for i in perm]
+    return {sp: r for sp, r in rows.items() if r}, info
+
+
+def write_pp_parquet(rows, path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    lab = np.stack([r["labels"] for r in rows]).reshape(-1)
+    cols = {
+        "sequence": pa.array([r["sequence"] for r in rows], pa.string()),
+        "labels": pa.FixedSizeListArray.from_arrays(pa.array(lab, pa.int8()), PP_WINDOW),
+        "name": pa.array([f"{r['chrom']}:{r['start'] - 1}-{r['start'] - 1 + PP_WINDOW}"
+                          f"({r['strand']})" for r in rows], pa.string()),
+        **{k: pa.array([r[k] for r in rows], t) for k, t in (
+            ("chrom", pa.string()), ("start", pa.int64()), ("strand", pa.string()),
+            ("gene", pa.string()), ("transcript_id", pa.string()), ("kind", pa.string()),
+            ("anchor_offset", pa.int16()), ("anchor_label", pa.int8()))}}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(pa.table(cols), path, compression="zstd")
+
+
+def read_pp(path, n=None):
+    """A per-position split: (columns as lists, labels as an (n, 600) int8 array)."""
+    import pyarrow.parquet as pq
+
+    t = pq.read_table(path)
+    if n is not None:
+        t = t.slice(0, n)
+    lab = t.column("labels").combine_chunks()
+    y = lab.flatten().to_numpy(zero_copy_only=False).astype(np.int8).reshape(-1, PP_WINDOW)
+    return t.drop(["labels"]).to_pydict(), y
+
+
+def checks_pp(out_dir, name, layout, build_info, sources, man):
+    sp_list = [sp for sp in SPLITS if (out_dir / f"{sp}.parquet").exists()]
+    res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+           "name": name, "folder": str(out_dir.relative_to(DATA_DIR.parent)),
+           "layout": {sp: sorted(cs, key=CHROMS.index) for sp, cs in layout.items()},
+           "sources": sources, "chromosomes": man, "build": build_info,
+           "settings": {"window": PP_WINDOW, "ignore_label": PP_IGNORE,
+                        "ignore_near_bases": PP_IGNORE_NEAR,
+                        "empty_windows_per_intron": PP_EMPTY_PER_INTRON},
+           "splits": {}}
+    seqs = {}
+    for sp in sp_list:
+        d, y = read_pp(out_dir / f"{sp}.parquet")
+        kind = np.array(d["kind"])
+        nsite = ((y == 1) | (y == 2)).sum(1)
+        seqs[sp] = set(d["sequence"])
+        # motif check: donor = last exon base, so GT follows; acceptor = first exon base, AG before
+        # (sites at the very edge, with no room for the two letters, are left out of this check)
+        wi, bi = np.nonzero(y[:, :PP_WINDOW - 2] == 2)
+        gt = np.mean([d["sequence"][w][b + 1:b + 3] == "GT" for w, b in zip(wi, bi)])
+        wi, bi = np.nonzero(y[:, 2:] == 1)
+        ag = np.mean([d["sequence"][w][b:b + 2] == "AG" for w, b in zip(wi, bi)])
+        off = np.array(d["anchor_offset"])[kind == "site"]
+        # spot check against the genome: 500 seeded windows
+        rng = np.random.default_rng([SEED, 13, SPLIT_ID[sp]])
+        idx = rng.choice(len(kind), min(500, len(kind)), replace=False)
+        by_c = defaultdict(list)
+        for i in idx:
+            by_c[d["chrom"][i]].append(i)
+        ok = 0
+        for c, ii in by_c.items():
+            seq = load_chrom(c)
+            for i in ii:
+                ok += pp_window(seq, d["start"][i], 1 if d["strand"][i] == "+" else -1) \
+                    == d["sequence"][i]
+        hist = Counter(np.minimum(nsite, 3).tolist())
+        res["splits"][sp] = {
+            "chromosomes": sorted(set(d["chrom"]), key=CHROMS.index),
+            "windows": int(len(kind)), "site_windows": int((kind == "site").sum()),
+            "empty_windows": int((kind == "empty").sum()),
+            "genes": len(set(d["transcript_id"])),
+            "windows_by_sites": {"0": hist[0], "1": hist[1], "2": hist[2], "3+": hist[3]},
+            "bases": {"none": int((y == 0).sum()), "acceptor": int((y == 1).sum()),
+                      "donor": int((y == 2).sum()), "ignore": int((y == PP_IGNORE).sum())},
+            "donors_with_GT_after": round(float(gt), 4),
+            "acceptors_with_AG_before": round(float(ag), 4),
+            "anchor_offset": {"min": int(off.min()), "max": int(off.max()),
+                              "mean": round(float(off.mean()), 1),
+                              "per_100_bases": np.bincount(off // 100, minlength=6).tolist()},
+            "genome_spot_check": {"checked": int(len(idx)), "match": int(ok)}}
+    for sp in sp_list:
+        want = layout.get(sp) or (set(CHROMS) - set().union(*layout.values()))
+        if not set(res["splits"][sp]["chromosomes"]) <= set(want):
+            raise SystemExit(f"{sp} has windows from chromosomes outside its split")
+    res["identical_sequences_between_splits"] = {
+        f"{a}_and_{b}": len(seqs[a] & seqs[b]) for i, a in enumerate(sp_list) for b in sp_list[i + 1:]}
+    write_json_atomic(RESULTS_DIR / f"genome_dataset_{name}.json", res)
+    return res
+
+
+def write_pp_report(res):
+    name, S = res["name"], res["splits"]
+    md = [f"# Per-position dataset `{name}`: counts and checks", "",
+          f"_Made by `scripts/16_genome_dataset.py --per-position --name {name}` on "
+          f"{res['generated_utc'][:16]} UTC; every number is in `results/genome_dataset_{name}.json`. "
+          f"Files: `{res['folder']}/` (git-ignored)._", "",
+          "**What one example is.** X = 600 letters of DNA, read in the gene's direction (genes on "
+          "the − strand are reverse-complemented). Y = 600 numbers, one per letter: 0 none, "
+          "1 acceptor (first base of an exon), 2 donor (last base of an exon), −100 ignore.", "",
+          "**How the windows were cut** (`docs/PER_POSITION_PLAN.md`, section 1):", "",
+          "- One window for every splice site of every MANE Select transcript, with the site at a "
+          "random (seeded) place in the window, not always at 300.",
+          "- Every other MANE site of the same strand inside the window is labelled too.",
+          f"- Sites of other GENCODE transcripts (and of the other strand), and their neighbours "
+          f"within {PP_IGNORE_NEAR} bases, are −100 (ignored): real sites, but not in Y.",
+          f"- Empty windows (no annotated site at all): about {PP_EMPTY_PER_INTRON} per MANE "
+          "intron, centred at random places inside the genes.",
+          "- Split by chromosome: " + "; ".join(f"{sp} = {', '.join(v['chromosomes'])}"
+                                                for sp, v in S.items()) + ".", "",
+          "| split | windows | with sites | empty | 1 site | 2 sites | 3+ sites | donor bases | "
+          "acceptor bases | ignored bases | genes |",
+          "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for sp, v in S.items():
+        h, b = v["windows_by_sites"], v["bases"]
+        md.append(f"| {sp} | {v['windows']:,} | {v['site_windows']:,} | {v['empty_windows']:,} | "
+                  f"{h['1']:,} | {h['2']:,} | {h['3+']:,} | {b['donor']:,} | {b['acceptor']:,} | "
+                  f"{b['ignore']:,} | {v['genes']:,} |")
+    tot = sum(v["windows"] for v in S.values())
+    md += ["", "Share of all windows: " + ", ".join(
+        f"{sp} {100 * v['windows'] / tot:.1f}%" for sp, v in S.items()) + ". "
+        "\"1 site\" counts windows with exactly one labelled donor or acceptor base; a window cut "
+        "for an empty region has 0.", "",
+        "## Checks", ""]
+    for sp, v in S.items():
+        o = v["anchor_offset"]
+        md.append(f"- {sp}: donors with GT after {100 * v['donors_with_GT_after']:.1f}%, acceptors "
+                  f"with AG before {100 * v['acceptors_with_AG_before']:.1f}%; the site a window was "
+                  f"cut for sits at {o['min']}–{o['max']} (mean {o['mean']}; per 100 bases "
+                  f"{o['per_100_bases']}); windows equal the genome: "
+                  f"{v['genome_spot_check']['match']}/{v['genome_spot_check']['checked']} sampled.")
+    b = res["build"]
+    md += ["- Identical 600-letter sequences in two splits: " + ", ".join(
+        f"{k.replace('_and_', ' and ')} {n:,}" for k, n in
+        res["identical_sequences_between_splits"].items()) + ".",
+        f"- Sites with no window: {b['skipped_anchor_conflict']} (a donor in one MANE transcript "
+        f"and an acceptor in another), {b['skipped_anchor_off_chromosome_or_not_ACGT']} (window "
+        f"runs off the chromosome or has a letter other than A/C/G/T). Empty windows: "
+        f"{b['empty_found']:,} found of {b['empty_wanted']:,} wanted.", ""]
+    (RESULTS_DIR / f"genome_dataset_{name}.md").write_text("\n".join(md))
+
+
+def build_per_position_split(args, layout):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.name) or args.name in (
+            DEF_DIR.name, FULL_DIR.name, CHROM_DIR.name, SRC.name):
+        raise SystemExit(f"--name {args.name!r}: pick a new folder name")
+    out_dir = GENOME_DIR / args.name
+    info_path = out_dir / "_build_info.json"
+    download()
+    sources = checksums()
+    man = extract_chromosomes()
+    want = {sp: sorted(cs, key=CHROMS.index) for sp, cs in layout.items()}
+    old = read_json(info_path, default=None)
+    if old and (old.get("layout") != want or old.get("kind") != "per_position") and not args.rebuild:
+        raise SystemExit(f"{out_dir} holds another dataset; use a new --name (or --rebuild)")
+    if args.rebuild or not old:
+        splits, info = build_per_position(layout)
+        info.update(layout=want, kind="per_position")
+        for sp, rows in splits.items():
+            write_pp_parquet(rows, out_dir / f"{sp}.parquet")
+        write_json_atomic(info_path, info)
+        del splits
+    res = checks_pp(out_dir, args.name, layout, read_json(info_path), sources, man)
+    write_pp_report(res)
+    for sp, v in res["splits"].items():
+        print(f"{sp:<6} {v['windows']:>8,} windows ({v['empty_windows']:,} empty)  "
+              f"sites per window {v['windows_by_sites']}  bases {v['bases']}")
+    print(f"wrote {out_dir}/ and results/genome_dataset_{args.name}.{{md,json}}")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="Build the genome-wide splice-site dataset.")
     ap.add_argument("--rebuild", action="store_true", help="rebuild the parquet files")
     ap.add_argument("--name", help="build another split into data/genome/<name>/")
     ap.add_argument("--test-chroms", help="with --name: test chromosomes, e.g. chr1,chr3")
     ap.add_argument("--val-chroms", help="with --name: validation chromosomes (from train)")
+    ap.add_argument("--per-position", action="store_true",
+                    help="with --name: 600-base windows with a label for every base (the 'where' model)")
     args = ap.parse_args()
+    if args.per_position:
+        if not (args.name and args.test_chroms):
+            raise SystemExit("--per-position needs --name and --test-chroms")
+        return build_split(args, per_position=True)
     if args.name or args.test_chroms or args.val_chroms:
         if not (args.name and args.test_chroms):
             raise SystemExit("--name and --test-chroms go together")
