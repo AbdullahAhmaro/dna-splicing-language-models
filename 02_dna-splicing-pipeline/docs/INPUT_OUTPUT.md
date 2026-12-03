@@ -145,6 +145,17 @@ all hits ÷ all true sites.
 
 ## 3. Fine-tuning (`kaggle/finetune_ntv2.ipynb`, Run B)
 
+**In simple words.** In every other experiment the DNA model is frozen: only the small head
+learns. In this one test (Run B) we let the **whole** NT-v2-50M learn too: all its weights, in
+every layer, change a little at each step. It is full fine-tuning, not LoRA (LoRA would train
+only small extra matrices and leave the model's own weights alone). The DNA model learned slowly
+(learning rate 2e-5), the new head 50 times faster (1e-3). It saw the 7,200 training windows twice
+(2 epochs, 16 windows per step) on one Kaggle T4 GPU. Window accuracy went from 0.9405 (frozen) to
+0.967. But on whole genes the fine-tuned model picked donors worse (top-k −0.17,
+`results/position_scan_summary.md`), and 7,200 windows is far too few for this; the advisor said
+so on 23 Nov. The experiments since then keep the backbone frozen, the design from the first
+meeting.
+
 | question | answer | where |
 |---|---|---|
 | Which backbone layers were trained? | **All of them**: every parameter of NT-v2-50M (the embeddings and all 12 transformer layers). Nothing is frozen; no `requires_grad = False` anywhere. | the optimizer gets `backbone.parameters()`: cell 13, line 5 |
