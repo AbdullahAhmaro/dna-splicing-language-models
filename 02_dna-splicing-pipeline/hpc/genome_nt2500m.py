@@ -2,7 +2,8 @@
 """NT 2.5B vs NT-v2 50M on the genome-wide splice-site dataset, as a plain script for the cluster.
 
 The code is kaggle/genome_nt2500m.ipynb (code cells 3-18, in order); the notebook's text cells explain
-each part. Changes from the notebook are marked "# HPC:". Submit it through SLURM, from ~/dna-splicing:
+each part. Changes from the notebook are marked "# HPC:". Submit it through SLURM, from
+~/dna-splicing/02_dna-splicing-pipeline:
     hpc/submit.sh --mem=8G hpc/genome_nt2500m.sbatch --smoke    400 train / 200 test windows, NT-v2 50M only
     hpc/submit.sh hpc/genome_nt2500m.sbatch --full               the real run: both models, every window
 Output: <--out>/genome_nt2500m_smoke/ (SMOKE) or <--out>/genome_nt2500m/, default ~/dna-splicing/results/.

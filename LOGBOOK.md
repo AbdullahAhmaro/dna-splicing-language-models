@@ -6,6 +6,10 @@ advisor said, the tasks for next week. Add each new meeting at the top.
 
 ---
 
+**30 Nov 2026** — Presented the bigger dataset (8k → 120k → 529k windows), the MLP-size results and NT 2.5B.
+Advisor: use an ~80/20 split; know exactly the input and output (X, Y, shapes); show loss curves; explain fine-tuning precisely; one model (NT-v2 50M) for experiments; move to the harder task, a probability for every letter (where the cut is), scored with top-k.
+Tasks: 80/20 split, INPUT_OUTPUT doc, loss curves, per-position plan, run on the college cluster.
+
 **23 Nov 2026** — Presented a frozen NT-v2-50M with a small MLP classifier for 3-class splice-site prediction (donor / acceptor / none): 94% accuracy reading the centre tokens vs 54% averaging the whole window; DNABERT-2 reached 83%; a first fine-tuning test reached 96.7%.
 Advisor: report F1 and a confusion matrix for every result, keep the stronger model, and understand the code ourselves; ~8k examples is far too few, especially for fine-tuning.
 Tasks: find or build a splicing dataset of 70k–100k+ examples; try other MLP sizes and depths; run on the college GPU server once access is granted; open the repo and logbook.
@@ -29,7 +33,7 @@ Tasks: spend the first two weeks learning the basics of DNA and DNA language mod
 
 ## Notes on the dates
 
-There have been five meetings. Only meeting 5 (23 Nov 2026) has a dated recording. The
+There have been six meetings. Only meeting 5 (23 Nov 2026) has a dated recording. The
 entry for meeting 4 (16 Nov 2026) was written by us from memory; the folders hold no notes
 or recording of that meeting. The three earlier entries were reconstructed from the meeting transcripts (kept on the laptop, not in this
 repo), and no file states their dates, so they are marked approximate. What the files do

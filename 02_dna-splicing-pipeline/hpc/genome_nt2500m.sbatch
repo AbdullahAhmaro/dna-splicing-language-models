@@ -1,6 +1,6 @@
 #!/bin/bash
 # NT 2.5B vs NT-v2 50M on the genome dataset (hpc/genome_nt2500m.py = kaggle/genome_nt2500m.ipynb).
-# From ~/dna-splicing:
+# From ~/dna-splicing/02_dna-splicing-pipeline:
 #     hpc/submit.sh --mem=8G hpc/genome_nt2500m.sbatch --smoke     quick test, a few minutes (NT-v2 50M only)
 #     hpc/submit.sh hpc/genome_nt2500m.sbatch --full                the real run (both models, every window)
 # Add -p <partition> to choose the GPU type, e.g. hpc/submit.sh -p l40s hpc/genome_nt2500m.sbatch --full
@@ -27,6 +27,6 @@ set +u; conda activate dna; set -u
 
 export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"   # the head trains on the CPU: use the cores SLURM gave
 export TOKENIZERS_PARALLELISM=false
-cd "$HOME/dna-splicing"
+cd "$HOME/dna-splicing/02_dna-splicing-pipeline"          # the git clone's pipeline folder
 python -u hpc/genome_nt2500m.py "$@"
 echo "finished $(date '+%Y-%m-%d %H:%M')"

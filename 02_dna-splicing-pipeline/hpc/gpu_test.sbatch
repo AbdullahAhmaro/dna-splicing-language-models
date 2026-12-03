@@ -1,6 +1,6 @@
 #!/bin/bash
 # GPU test: 1 GPU for at most 5 minutes. Shows the GPU, whether PyTorch can use it, and whether
-# the GPU node can reach Hugging Face (the models are downloaded from there). From ~/dna-splicing:
+# the GPU node can reach Hugging Face (the models are downloaded from there). From ~/dna-splicing/02_dna-splicing-pipeline:
 #     hpc/submit.sh hpc/gpu_test.sbatch            on rtx1080 (the default below)
 #     hpc/submit.sh -p l40s hpc/gpu_test.sbatch    on another partition
 # (hpc/submit.sh = sbatch + an email when the job ends or fails; plain sbatch works too, without it.)

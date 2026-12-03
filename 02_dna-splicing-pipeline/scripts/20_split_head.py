@@ -73,7 +73,9 @@ def sha1(path):
 
 
 def rel(p):
-    return p.relative_to(ROOT).as_posix()
+    # "results/..." also on the cluster, where RESULTS_DIR sits outside ROOT (DNA_RESULTS_DIR)
+    base = ROOT if p.is_relative_to(ROOT) else RESULTS_DIR.parent
+    return p.relative_to(base).as_posix()
 
 
 def load_split(folder, split, n=None):

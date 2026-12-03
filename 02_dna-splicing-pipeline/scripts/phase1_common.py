@@ -17,7 +17,9 @@ import numpy as np
 SCRIPTS_DIR = Path(__file__).resolve().parent
 ROOT = SCRIPTS_DIR.parent                      # 02_dna-splicing-pipeline/
 DATA_DIR = ROOT / "data"
-RESULTS_DIR = ROOT / "results"
+# On the cluster the jobs set DNA_RESULTS_DIR=~/dna-splicing/results, outside the git clone, so a
+# run never changes files that git tracks (hpc/README.md). On the laptop it is not set.
+RESULTS_DIR = Path(os.environ.get("DNA_RESULTS_DIR") or ROOT / "results")
 EMB_DIR = DATA_DIR / "emb"
 DATASET_DIR = DATA_DIR / "splice_sites_all"    # datasets.save_to_disk() cache
 LABEL_INFO_PATH = DATA_DIR / "label_info.json"

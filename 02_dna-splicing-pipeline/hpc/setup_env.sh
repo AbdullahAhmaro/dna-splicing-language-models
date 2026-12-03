@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the conda env "dna" on the cluster. Run it once, on the login node (no GPU needed):
-#     bash ~/dna-splicing/hpc/setup_env.sh
+#     bash ~/dna-splicing/02_dna-splicing-pipeline/hpc/setup_env.sh
 # Safe to run again: it only adds what is missing. Log: ~/dna-splicing/logs/setup_env.log
 set -euo pipefail
 

@@ -1,5 +1,6 @@
 #!/bin/bash
-# sbatch, plus an email when the job ends or fails. Use it in place of sbatch, from ~/dna-splicing:
+# sbatch, plus an email when the job ends or fails. Use it in place of sbatch, from
+# ~/dna-splicing/02_dna-splicing-pipeline:
 #     hpc/submit.sh hpc/gpu_test.sbatch
 #     hpc/submit.sh -p l40s hpc/genome_nt2500m.sbatch --full
 # The address is HPC_MAIL in hpc/config.local (git-ignored; hpc/sync_to_hpc.sh copies it to the
