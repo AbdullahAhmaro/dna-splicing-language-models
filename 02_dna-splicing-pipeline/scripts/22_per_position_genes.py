@@ -4,6 +4,7 @@ Step 22: score the trained per-position model (step 21) on ALL MANE genes of the
 
     python scripts/22_per_position_genes.py --smoke      # 10 chr21 genes, to test the script
     python scripts/22_per_position_genes.py              # every MANE gene on chr1, chr3, chr20, chr21
+    python scripts/22_per_position_genes.py --report-only   # rebuild report.md from genes.json
 On the cluster: hpc/submit.sh -p l40s hpc/per_position_genes.sbatch [arguments]
 
 Nothing is trained or changed. The head is the one step 21 kept (early stopping):
@@ -54,6 +55,8 @@ SMOKE_GENES = 10
 MISS_GROUPS = ["other type", "other tx", "near motif", "far motif, intron", "far motif, exon",
                "no motif"]
 PROB_GROUPS = ["below 0.01", "0.01-0.1", "0.1 and above"]
+LENGTH_BINS = [("under 4 kb", 0, 4_000), ("4-25 kb (as the 15 genes)", 4_000, 25_001),
+               ("25-100 kb", 25_001, 100_000), ("100 kb and over", 100_000, 10**12)]
 
 
 def rec_of(t, seq):
@@ -149,20 +152,41 @@ def mistakes(rows, cls):
             "missed_without_gt_ag": sum(r[cls]["missed_without_gt_ag"] for r in rows)}
 
 
+def by_length(rows, seed):
+    """Top-k by the scored length of the gene (the earlier 15 genes were picked at 4-25 kb)."""
+    rng = np.random.default_rng([seed, 1])
+    out = {}
+    for name, a, b in LENGTH_BINS:
+        rs = [r for r in rows if a <= r["scored_bases"] < b]
+        if rs:
+            out[name] = {cls: pooled(rs, cls, rng) for cls in pp.COL}
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description="Score the per-position model on all test MANE genes.")
     ap.add_argument("--data", default="per_position_80_20")
     ap.add_argument("--run", default="per_position", help="step 21's run (where head.pt is)")
     ap.add_argument("--smoke", action="store_true", help=f"{SMOKE_GENES} chr21 genes only")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--report-only", action="store_true",
+                    help="rebuild report.md (and the length table) from genes.json; no GPU, no scan")
     args = ap.parse_args()
+
+    out = RESULTS_DIR / ("per_position_genes" + ("_smoke" if args.smoke else ""))
+    if args.report_only:
+        res = json.loads((out / "genes.json").read_text())
+        res["by_length"] = by_length(res["genes"], res["bootstrap"]["seed"])
+        write_json_atomic(out / "genes.json", res)
+        write_report(out, res)
+        print(f"rewrote {pp.rel(out)}/report.md from genes.json")
+        return 0
 
     import torch
     from torch import nn
     from transformers import AutoTokenizer
 
-    out = RESULTS_DIR / ("per_position_genes" + ("_smoke" if args.smoke else ""))
-    head_path = EMB_DIR / model_slug(pp.MODEL) / args.data / args.run / "head.pt"
+    head_path =EMB_DIR / model_slug(pp.MODEL) / args.data / args.run / "head.pt"
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained(pp.MODEL, revision=pp.REVISION, trust_remote_code=True)
     bb = pp.Backbone(torch, dev)
@@ -243,7 +267,8 @@ def main():
            "genes_scored": len(rows), "skipped": skipped, "seconds": round(time.time() - t0, 1),
            "windows": int(sum(r["windows"] for r in rows)), "tolerance_bases": rep.TOL,
            "bootstrap": {"samples": N_BOOT, "seed": args.seed, "unit": "gene"},
-           "near_bases": NEAR, "summary": summary, "mistakes": mist, "old_15_genes": cross,
+           "near_bases": NEAR, "summary": summary, "by_length": by_length(rows, args.seed),
+           "mistakes": mist, "old_15_genes": cross,
            "genes": rows}
     write_json_atomic(out / "genes.json", res)
     write_report(out, res)
@@ -268,6 +293,14 @@ def write_report(out, r):
         md.append(f"| {name} | {d['genes']:,} | {d['k']:,} | {d['hits']:,} | {d['top_k']} | "
                   f"{d['ci95'][0]}–{d['ci95'][1]} | {a['k']:,} | {a['hits']:,} | {a['top_k']} | "
                   f"{a['ci95'][0]}–{a['ci95'][1]} |")
+    if r.get("by_length"):
+        md += ["", "## Top-k by gene length (all test genes; scored span = the transcript)", "",
+               "| length | genes | donors top-k | 95% interval | acceptors top-k | 95% interval |",
+               "|---|---:|---:|---|---:|---|"]
+        for name, s in r["by_length"].items():
+            d, a = s["donor"], s["acceptor"]
+            md.append(f"| {name} | {d['genes']:,} | {d['top_k']} | {d['ci95'][0]}–{d['ci95'][1]} "
+                      f"| {a['top_k']} | {a['ci95'][0]}–{a['ci95'][1]} |")
     md += ["", "## Mistakes (all genes)", "",
            "Wrong top-k picks, by what is there:", "",
            "| type | wrong picks | " + " | ".join(MISS_GROUPS) + " |",
