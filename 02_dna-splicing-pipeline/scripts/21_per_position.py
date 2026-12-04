@@ -176,7 +176,14 @@ def data_window(path):
 
 
 # ----------------------------------------------------------------------------- model
-def build_head(torch, nn):
+HEADS = {"mlp": "per token: Linear(512,256) -> ReLU -> Dropout(0.2) -> Linear(256,18)",
+         "unet": "per token Linear(512,64) -> GELU -> Dropout(0.2); 1-D U-Net over the tokens "
+                 "(64/128/256 channels, two halvings, kernel 5, skip connections); per token "
+                 "Dropout(0.2) -> Linear(64,18)"}
+UNET_CHANNELS = 64
+
+
+def build_head(torch, nn, kind="mlp"):
     class PerPositionHead(nn.Module):
         """(batch, T+1, 512) last-layer vectors -> (batch, 6T, 3) scores (T = 100 for 600 letters).
         The same weights for any T: the MLP works on one token at a time."""
@@ -193,7 +200,46 @@ def build_head(torch, nn):
             out = self.mlp(h)                                   # (B, T, 18)
             b, t = h.shape[:2]
             return out.view(b, t, K, 3).reshape(b, t * K, 3)
-    return PerPositionHead()
+
+    class UNetHead(nn.Module):
+        """Experiment E2, SegmentNT-style: (batch, T+1, 512) -> (batch, 6T, 3). Each token is
+        projected to C channels, a small 1-D U-Net runs over the tokens (two halvings, skip
+        connections, kernel 5), and each token then gives 6 letters x 3 classes, as the MLP did.
+        So every letter's score also sees the tokens around it (+-42 tokens, about +-250
+        letters; checked by changing one token). 1.37 million weights (the MLP: 136,000)."""
+
+        def __init__(self, dim=512, c=UNET_CHANNELS, k=5, p=0.2):
+            super().__init__()
+            self.register_buffer("mean", torch.zeros(dim))
+            self.register_buffer("std", torch.ones(dim))
+
+            def block(i, o):
+                return nn.Sequential(nn.Conv1d(i, o, k, padding=k // 2), nn.GELU(),
+                                     nn.Conv1d(o, o, k, padding=k // 2), nn.GELU())
+            self.inp = nn.Sequential(nn.Linear(dim, c), nn.GELU(), nn.Dropout(p))
+            self.enc1, self.enc2, self.mid = block(c, c), block(2 * c, 2 * c), block(4 * c, 4 * c)
+            self.down1 = nn.Conv1d(c, 2 * c, 2, stride=2)
+            self.down2 = nn.Conv1d(2 * c, 4 * c, 2, stride=2)
+            self.up2 = nn.ConvTranspose1d(4 * c, 2 * c, 2, stride=2)
+            self.up1 = nn.ConvTranspose1d(2 * c, c, 2, stride=2)
+            self.dec2, self.dec1 = block(4 * c, 2 * c), block(2 * c, c)
+            self.out = nn.Sequential(nn.Dropout(p), nn.Linear(c, K * 3))
+
+        def forward(self, h):
+            h = (h[:, 1:, :] - self.mean) / self.std           # drop <cls>: (B, T, 512)
+            b, t = h.shape[:2]
+            x = self.inp(h).transpose(1, 2)                     # (B, C, T)
+            x = torch.nn.functional.pad(x, (0, -(-t // 4) * 4 - t))   # T up to a multiple of 4
+            e1 = self.enc1(x)
+            e2 = self.enc2(self.down1(e1))
+            m = self.mid(self.down2(e2))
+            d2 = self.dec2(torch.cat([self.up2(m), e2], 1))
+            d1 = self.dec1(torch.cat([self.up1(d2), e1], 1))
+            out = self.out(d1[:, :, :t].transpose(1, 2))        # (B, T, 18)
+            return out.reshape(b, t, K, 3).reshape(b, t * K, 3)
+    if kind not in HEADS:
+        raise SystemExit(f"head {kind!r}: one of {', '.join(HEADS)}")
+    return UNetHead() if kind == "unet" else PerPositionHead()
 
 
 class Backbone:
@@ -497,6 +543,8 @@ def main():
                     help="letters per training batch (default 76,800 = 128 windows of 600)")
     ap.add_argument("--val-bases", type=int, help="validation letters (default: all val windows; "
                     "less: a seeded subset of whole data windows)")
+    ap.add_argument("--head", default="mlp", choices=sorted(HEADS),
+                    help="mlp: per-token MLP (first run); unet: 1-D U-Net over the tokens (E2)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--score-only", action="store_true", help="score the saved head again")
     args = ap.parse_args()
@@ -564,7 +612,7 @@ def main():
 
     torch.manual_seed(args.seed)
     bb = Backbone(torch, dev)
-    head = build_head(torch, nn).to(dev)
+    head = build_head(torch, nn, args.head).to(dev)
     n_params = sum(p.numel() for p in head.parameters())
     head_path = store / "head.pt"
     hist, best, train_secs = [], None, None
@@ -581,8 +629,8 @@ def main():
           f"({y['val'].size:,} letters), min delta {args.min_delta}", flush=True)
     if args.score_only:
         ck = torch.load(head_path, map_location=dev)
-        if ck.get("window", WINDOW) != W:
-            raise SystemExit(f"{rel(head_path)} was trained on {ck.get('window', WINDOW)}-letter windows")
+        if ck.get("window", WINDOW) != W or ck.get("head", "mlp") != args.head:
+            raise SystemExit(f"{rel(head_path)} was trained with another window or head")
         head.load_state_dict(ck["state_dict"])
         hist, best = ck["history"], ck["best"]
         print(f"loaded {rel(head_path)} (epoch {best['epoch']})")
@@ -637,7 +685,7 @@ def main():
                 best = {"val_loss": vl, "epoch": ep, "val_top_k": vt}
                 torch.save({"state_dict": head.state_dict(), "model": MODEL, "revision": REVISION,
                             "data": args.data, "class_weight": w, "epoch": ep, "window": W,
-                            "data_window": D}, head_path)
+                            "data_window": D, "head": args.head}, head_path)
                 since = 0
             else:
                 since += 1
@@ -653,7 +701,8 @@ def main():
         ck.update(history=hist, best=best)
         torch.save(ck, head_path)
     fig = out / "figures" / "loss_curve.png"
-    save_loss_curve(hist, fig, "Per-position model (NT-v2-50M frozen + per-token MLP)"
+    save_loss_curve(hist, fig, "Per-position model (NT-v2-50M frozen + "
+                    + ("per-token MLP)" if args.head == "mlp" else "1-D U-Net head)")
                     + (" (SMOKE)" if args.smoke else ""),
                     f"{W:,}-letter windows · {per_epoch:,} train windows per epoch · validation = "
                     f"chr2, {len(y['val']):,} windows · cross-entropy per base, class weights {w}",
@@ -692,7 +741,7 @@ def main():
            "smoke": args.smoke, "run": run, "data": args.data, "test_data": args.test_data,
            "model": MODEL, "revision": REVISION,
            "backbone": "frozen (no_grad in every step, weights unchanged)",
-           "head": f"per token: Linear(512,256) -> ReLU -> Dropout(0.2) -> Linear(256,18); "
+           "head_kind": args.head, "head": f"{HEADS[args.head]}; "
                    f"reshape ({T},18) -> ({W},3); standardised input (mean/SD over the tokens of "
                    f"{n_norm:,} train windows)",
            "head_parameters": int(n_params), "class_weight": w,
