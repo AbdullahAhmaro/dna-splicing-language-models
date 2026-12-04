@@ -1,0 +1,329 @@
+{
+  "generated_utc": "2026-12-04T02:31:10+00:00",
+  "name": "per_position_tiled6000_80_20",
+  "folder": "data/genome/per_position_tiled6000_80_20",
+  "layout": {
+    "test": [
+      "chr1",
+      "chr3",
+      "chr20",
+      "chr21"
+    ],
+    "val": [
+      "chr2"
+    ]
+  },
+  "sources": {
+    "genome": {
+      "file": "GCF_000001405.40_GRCh38.p14_genomic.fna.gz",
+      "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/001/405/GCF_000001405.40_GRCh38.p14/GCF_000001405.40_GRCh38.p14_genomic.fna.gz",
+      "what": "GRCh38.p14 genome, NCBI RefSeq assembly GCF_000001405.40 (OpenSpliceAI's link)",
+      "bytes": 972898531,
+      "md5": "c30471567037b2b2389d43c908c653e1",
+      "sha256": "11912a45a545bf01a10b2a7f10eb7a42924436b4d19b476b1899834fb7ba74a3",
+      "published_md5": "c30471567037b2b2389d43c908c653e1",
+      "md5_matches_published": true,
+      "downloaded_utc": "2026-12-03"
+    },
+    "assembly_report": {
+      "file": "GCF_000001405.40_GRCh38.p14_assembly_report.txt",
+      "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/001/405/GCF_000001405.40_GRCh38.p14/GCF_000001405.40_GRCh38.p14_assembly_report.txt",
+      "what": "sequence names and lengths of that assembly",
+      "bytes": 79172,
+      "md5": "397f7f7c9f6b8c06600a74f7deb2e67f",
+      "sha256": "04e40091e427dae4f0c7dcc1b67792b8d4d5413903ea6b1d171840664e2da989",
+      "published_md5": "397f7f7c9f6b8c06600a74f7deb2e67f",
+      "md5_matches_published": true,
+      "downloaded_utc": "2026-12-03"
+    },
+    "genome_md5": {
+      "file": "GCF_000001405.40_GRCh38.p14_md5checksums.txt",
+      "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/001/405/GCF_000001405.40_GRCh38.p14/md5checksums.txt",
+      "what": "NCBI's published MD5 checksums of that assembly folder",
+      "bytes": 202110,
+      "md5": "54f594fef99727240f704162b897d40e",
+      "sha256": "eab207667d8c4440dd7b63a8a89eb0b7905cff38cef7f074b72864f6aa38b9b8",
+      "published_md5": null,
+      "md5_matches_published": null,
+      "downloaded_utc": "2026-12-03"
+    },
+    "mane": {
+      "file": "MANE.GRCh38.v1.3.refseq_genomic.gff.gz",
+      "url": "https://ftp.ncbi.nlm.nih.gov/refseq/MANE/MANE_human/release_1.3/MANE.GRCh38.v1.3.refseq_genomic.gff.gz",
+      "what": "MANE v1.3 RefSeq GFF (OpenSpliceAI's link); MANE Select transcripts are used",
+      "bytes": 8241320,
+      "md5": "4ef8fad7b84523efa0d4dd9cabf9c14f",
+      "sha256": "9fec5ad8a3ce017a930f9278bbf7c97c96ef7677ce1672a37bac4f13c6e80774",
+      "published_md5": null,
+      "md5_matches_published": null,
+      "downloaded_utc": "2026-12-03"
+    },
+    "mane_versions": {
+      "file": "MANE.GRCh38.v1.3.README_versions.txt",
+      "url": "https://ftp.ncbi.nlm.nih.gov/refseq/MANE/MANE_human/release_1.3/README_versions.txt",
+      "what": "MANE v1.3 release versions (RefSeq annotation release, Ensembl release)",
+      "bytes": 96,
+      "md5": "b0f8a7a0a6695898a8619dc9ea52f424",
+      "sha256": "bbc60fd2c62f64ff8a6cd8f436a684a6e3508699f455d39fa86bfec769ad0c2e",
+      "published_md5": null,
+      "md5_matches_published": null,
+      "downloaded_utc": "2026-12-03"
+    },
+    "gencode": {
+      "file": "gencode.v50.annotation.gtf.gz",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_50/gencode.v50.annotation.gtf.gz",
+      "what": "GENCODE v50 comprehensive annotation, reference chromosomes",
+      "bytes": 124527720,
+      "md5": "2d273848c6068682fabea72fae4896a9",
+      "sha256": "83fba3e9b03f0b8c958f3595c6c350adc55f468abf8b0e47b6d5284cfe13a453",
+      "published_md5": "2d273848c6068682fabea72fae4896a9",
+      "md5_matches_published": true,
+      "downloaded_utc": "2026-12-03"
+    },
+    "gencode_md5": {
+      "file": "gencode.v50.MD5SUMS",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_50/MD5SUMS",
+      "what": "GENCODE's published MD5 checksums of release 50",
+      "bytes": 3074,
+      "md5": "08b070ad882270adeff3033a780cc3a2",
+      "sha256": "b681a9bbebc0a6ea3d05370ab8511efc12aa806738013f45ffb473730ecc3b36",
+      "published_md5": null,
+      "md5_matches_published": null,
+      "downloaded_utc": "2026-12-03"
+    }
+  },
+  "chromosomes": {
+    "chr1": {
+      "accession": "NC_000001.11",
+      "length": 248956422,
+      "file": "chr1.seq"
+    },
+    "chr2": {
+      "accession": "NC_000002.12",
+      "length": 242193529,
+      "file": "chr2.seq"
+    },
+    "chr3": {
+      "accession": "NC_000003.12",
+      "length": 198295559,
+      "file": "chr3.seq"
+    },
+    "chr4": {
+      "accession": "NC_000004.12",
+      "length": 190214555,
+      "file": "chr4.seq"
+    },
+    "chr5": {
+      "accession": "NC_000005.10",
+      "length": 181538259,
+      "file": "chr5.seq"
+    },
+    "chr6": {
+      "accession": "NC_000006.12",
+      "length": 170805979,
+      "file": "chr6.seq"
+    },
+    "chr7": {
+      "accession": "NC_000007.14",
+      "length": 159345973,
+      "file": "chr7.seq"
+    },
+    "chr8": {
+      "accession": "NC_000008.11",
+      "length": 145138636,
+      "file": "chr8.seq"
+    },
+    "chr9": {
+      "accession": "NC_000009.12",
+      "length": 138394717,
+      "file": "chr9.seq"
+    },
+    "chr10": {
+      "accession": "NC_000010.11",
+      "length": 133797422,
+      "file": "chr10.seq"
+    },
+    "chr11": {
+      "accession": "NC_000011.10",
+      "length": 135086622,
+      "file": "chr11.seq"
+    },
+    "chr12": {
+      "accession": "NC_000012.12",
+      "length": 133275309,
+      "file": "chr12.seq"
+    },
+    "chr13": {
+      "accession": "NC_000013.11",
+      "length": 114364328,
+      "file": "chr13.seq"
+    },
+    "chr14": {
+      "accession": "NC_000014.9",
+      "length": 107043718,
+      "file": "chr14.seq"
+    },
+    "chr15": {
+      "accession": "NC_000015.10",
+      "length": 101991189,
+      "file": "chr15.seq"
+    },
+    "chr16": {
+      "accession": "NC_000016.10",
+      "length": 90338345,
+      "file": "chr16.seq"
+    },
+    "chr17": {
+      "accession": "NC_000017.11",
+      "length": 83257441,
+      "file": "chr17.seq"
+    },
+    "chr18": {
+      "accession": "NC_000018.10",
+      "length": 80373285,
+      "file": "chr18.seq"
+    },
+    "chr19": {
+      "accession": "NC_000019.10",
+      "length": 58617616,
+      "file": "chr19.seq"
+    },
+    "chr20": {
+      "accession": "NC_000020.11",
+      "length": 64444167,
+      "file": "chr20.seq"
+    },
+    "chr21": {
+      "accession": "NC_000021.9",
+      "length": 46709983,
+      "file": "chr21.seq"
+    },
+    "chr22": {
+      "accession": "NC_000022.11",
+      "length": 50818468,
+      "file": "chr22.seq"
+    },
+    "chrX": {
+      "accession": "NC_000023.11",
+      "length": 156040895,
+      "file": "chrX.seq"
+    },
+    "chrY": {
+      "accession": "NC_000024.10",
+      "length": 57227415,
+      "file": "chrY.seq"
+    }
+  },
+  "build": {
+    "window": 6000,
+    "flank": 1000,
+    "regions": 13779,
+    "region_bases": 943304144,
+    "transcripts": 14597,
+    "windows_skipped_off_chromosome": 0,
+    "windows_skipped_not_ACGT": 79,
+    "gencode_transcripts": 644292,
+    "layout": {
+      "test": [
+        "chr1",
+        "chr3",
+        "chr20",
+        "chr21"
+      ],
+      "val": [
+        "chr2"
+      ]
+    },
+    "kind": "per_position_tiled6000"
+  },
+  "settings": {
+    "window": 6000,
+    "ignore_label": -100,
+    "ignore_near_bases": 2,
+    "tiled": true,
+    "flank": 1000
+  },
+  "splits": {
+    "train": {
+      "chromosomes": [
+        "chr4",
+        "chr5",
+        "chr6",
+        "chr7",
+        "chr8",
+        "chr9",
+        "chr10",
+        "chr11",
+        "chr12",
+        "chr13",
+        "chr14",
+        "chr15",
+        "chr16",
+        "chr17",
+        "chr18",
+        "chr19",
+        "chr22",
+        "chrX",
+        "chrY"
+      ],
+      "windows": 153657,
+      "window_bases": 6000,
+      "site_windows": 0,
+      "tile_windows": 153657,
+      "empty_windows": 0,
+      "genes": 13419,
+      "windows_by_sites": {
+        "0": 85207,
+        "1": 13605,
+        "2": 20188,
+        "3+": 34657
+      },
+      "bases": {
+        "none": 920428976,
+        "acceptor": 133322,
+        "donor": 133465,
+        "ignore": 1246237
+      },
+      "donors_with_GT_after": 0.9913,
+      "acceptors_with_AG_before": 0.9988,
+      "anchor_offset": null,
+      "genome_spot_check": {
+        "checked": 500,
+        "match": 500
+      }
+    },
+    "val": {
+      "chromosomes": [
+        "chr2"
+      ],
+      "windows": 17242,
+      "window_bases": 6000,
+      "site_windows": 0,
+      "tile_windows": 17242,
+      "empty_windows": 0,
+      "genes": 1178,
+      "windows_by_sites": {
+        "0": 9688,
+        "1": 1374,
+        "2": 2402,
+        "3+": 3778
+      },
+      "bases": {
+        "none": 103303248,
+        "acceptor": 14311,
+        "donor": 14337,
+        "ignore": 120104
+      },
+      "donors_with_GT_after": 0.9893,
+      "acceptors_with_AG_before": 0.9984,
+      "anchor_offset": null,
+      "genome_spot_check": {
+        "checked": 500,
+        "match": 500
+      }
+    }
+  },
+  "identical_sequences_between_splits": {
+    "train_and_val": 0
+  }
+}
