@@ -1,0 +1,731 @@
+{
+  "generated_utc": "2026-12-04T01:42:42+00:00",
+  "smoke": false,
+  "run": "per_position",
+  "data": "per_position_80_20",
+  "model": "InstaDeepAI/nucleotide-transformer-v2-50m-multi-species",
+  "revision": "81b29e5786726d891dbf929404ef20adca5b36f1",
+  "backbone": "frozen (no_grad in every step, weights unchanged)",
+  "head": "per token: Linear(512,256) -> ReLU -> Dropout(0.2) -> Linear(256,18); reshape (100,18) -> (600,3); standardised input (mean/SD of 1,024 train windows)",
+  "head_parameters": 135954,
+  "class_weight": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "recipe": "Adam lr 1e-3, batch 128 windows, cross-entropy per base (ignore -100), early stopping on val loss (patience 20, at most 100 epochs), best weights kept",
+  "shapes": {
+    "X": "(600,) letters -> input_ids (101,)",
+    "backbone_out": "(101, 512)",
+    "head_out": "(600, 3)",
+    "Y": "(600,)"
+  },
+  "counts": {
+    "train": {
+      "windows": 297132,
+      "chromosomes": [
+        "chr4",
+        "chr5",
+        "chr6",
+        "chr7",
+        "chr8",
+        "chr9",
+        "chr10",
+        "chr11",
+        "chr12",
+        "chr13",
+        "chr14",
+        "chr15",
+        "chr16",
+        "chr17",
+        "chr18",
+        "chr19",
+        "chr22",
+        "chrX",
+        "chrY"
+      ],
+      "none": 176900397,
+      "acceptor": 283308,
+      "donor": 281701,
+      "ignore": 813794
+    },
+    "val": {
+      "windows": 31996,
+      "chromosomes": [
+        "chr2"
+      ],
+      "none": 19066729,
+      "acceptor": 29459,
+      "donor": 29288,
+      "ignore": 72124
+    },
+    "test": {
+      "windows": 81345,
+      "chromosomes": [
+        "chr1",
+        "chr3",
+        "chr20",
+        "chr21"
+      ],
+      "none": 48448489,
+      "acceptor": 75670,
+      "donor": 75463,
+      "ignore": 207378
+    }
+  },
+  "seed": 0,
+  "train_seconds": 6017.4,
+  "best_epoch": 10,
+  "epochs_run": 30,
+  "best_val_loss": 0.005514770457853091,
+  "best_val_top_k": {
+    "acceptor": 0.6036,
+    "donor": 0.7082
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.01281,
+      "val_loss": 0.00677,
+      "val_top_k_donor": 0.644,
+      "val_top_k_acceptor": 0.527,
+      "seconds": 195.8
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.00695,
+      "val_loss": 0.00619,
+      "val_top_k_donor": 0.6733,
+      "val_top_k_acceptor": 0.5612,
+      "seconds": 199.2
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.00645,
+      "val_loss": 0.00591,
+      "val_top_k_donor": 0.685,
+      "val_top_k_acceptor": 0.5789,
+      "seconds": 200.0
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.00619,
+      "val_loss": 0.00578,
+      "val_top_k_donor": 0.6942,
+      "val_top_k_acceptor": 0.5863,
+      "seconds": 200.0
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.00604,
+      "val_loss": 0.00573,
+      "val_top_k_donor": 0.6962,
+      "val_top_k_acceptor": 0.5911,
+      "seconds": 199.2
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.00594,
+      "val_loss": 0.00562,
+      "val_top_k_donor": 0.7006,
+      "val_top_k_acceptor": 0.5966,
+      "seconds": 199.7
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.00586,
+      "val_loss": 0.00559,
+      "val_top_k_donor": 0.7046,
+      "val_top_k_acceptor": 0.5961,
+      "seconds": 203.9
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.0058,
+      "val_loss": 0.00559,
+      "val_top_k_donor": 0.7068,
+      "val_top_k_acceptor": 0.5997,
+      "seconds": 199.6
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.00576,
+      "val_loss": 0.00554,
+      "val_top_k_donor": 0.7037,
+      "val_top_k_acceptor": 0.6009,
+      "seconds": 204.6
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.00571,
+      "val_loss": 0.00551,
+      "val_top_k_donor": 0.7082,
+      "val_top_k_acceptor": 0.6036,
+      "seconds": 200.7
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.00568,
+      "val_loss": 0.00554,
+      "val_top_k_donor": 0.7093,
+      "val_top_k_acceptor": 0.6006,
+      "seconds": 203.2
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.00566,
+      "val_loss": 0.0055,
+      "val_top_k_donor": 0.7089,
+      "val_top_k_acceptor": 0.6042,
+      "seconds": 199.5
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.00563,
+      "val_loss": 0.00554,
+      "val_top_k_donor": 0.7067,
+      "val_top_k_acceptor": 0.6039,
+      "seconds": 200.3
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.00561,
+      "val_loss": 0.00551,
+      "val_top_k_donor": 0.7115,
+      "val_top_k_acceptor": 0.6005,
+      "seconds": 205.2
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.00559,
+      "val_loss": 0.00548,
+      "val_top_k_donor": 0.7112,
+      "val_top_k_acceptor": 0.6062,
+      "seconds": 200.1
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.00557,
+      "val_loss": 0.00545,
+      "val_top_k_donor": 0.7103,
+      "val_top_k_acceptor": 0.6081,
+      "seconds": 199.5
+    },
+    {
+      "epoch": 17,
+      "train_loss": 0.00556,
+      "val_loss": 0.00551,
+      "val_top_k_donor": 0.7087,
+      "val_top_k_acceptor": 0.6067,
+      "seconds": 200.3
+    },
+    {
+      "epoch": 18,
+      "train_loss": 0.00554,
+      "val_loss": 0.00548,
+      "val_top_k_donor": 0.7083,
+      "val_top_k_acceptor": 0.6077,
+      "seconds": 199.8
+    },
+    {
+      "epoch": 19,
+      "train_loss": 0.00553,
+      "val_loss": 0.00549,
+      "val_top_k_donor": 0.711,
+      "val_top_k_acceptor": 0.6051,
+      "seconds": 199.4
+    },
+    {
+      "epoch": 20,
+      "train_loss": 0.00551,
+      "val_loss": 0.00553,
+      "val_top_k_donor": 0.7116,
+      "val_top_k_acceptor": 0.6051,
+      "seconds": 200.2
+    },
+    {
+      "epoch": 21,
+      "train_loss": 0.0055,
+      "val_loss": 0.00554,
+      "val_top_k_donor": 0.7109,
+      "val_top_k_acceptor": 0.6038,
+      "seconds": 200.4
+    },
+    {
+      "epoch": 22,
+      "train_loss": 0.00549,
+      "val_loss": 0.00552,
+      "val_top_k_donor": 0.7127,
+      "val_top_k_acceptor": 0.6076,
+      "seconds": 199.7
+    },
+    {
+      "epoch": 23,
+      "train_loss": 0.00549,
+      "val_loss": 0.00547,
+      "val_top_k_donor": 0.7144,
+      "val_top_k_acceptor": 0.6093,
+      "seconds": 205.3
+    },
+    {
+      "epoch": 24,
+      "train_loss": 0.00547,
+      "val_loss": 0.0055,
+      "val_top_k_donor": 0.7109,
+      "val_top_k_acceptor": 0.6073,
+      "seconds": 200.5
+    },
+    {
+      "epoch": 25,
+      "train_loss": 0.00547,
+      "val_loss": 0.00551,
+      "val_top_k_donor": 0.7135,
+      "val_top_k_acceptor": 0.6059,
+      "seconds": 199.8
+    },
+    {
+      "epoch": 26,
+      "train_loss": 0.00546,
+      "val_loss": 0.00548,
+      "val_top_k_donor": 0.7108,
+      "val_top_k_acceptor": 0.6089,
+      "seconds": 199.9
+    },
+    {
+      "epoch": 27,
+      "train_loss": 0.00545,
+      "val_loss": 0.00551,
+      "val_top_k_donor": 0.7117,
+      "val_top_k_acceptor": 0.6067,
+      "seconds": 200.7
+    },
+    {
+      "epoch": 28,
+      "train_loss": 0.00544,
+      "val_loss": 0.00547,
+      "val_top_k_donor": 0.7115,
+      "val_top_k_acceptor": 0.6095,
+      "seconds": 200.6
+    },
+    {
+      "epoch": 29,
+      "train_loss": 0.00544,
+      "val_loss": 0.00547,
+      "val_top_k_donor": 0.7112,
+      "val_top_k_acceptor": 0.6077,
+      "seconds": 200.0
+    },
+    {
+      "epoch": 30,
+      "train_loss": 0.00543,
+      "val_loss": 0.00548,
+      "val_top_k_donor": 0.7118,
+      "val_top_k_acceptor": 0.609,
+      "seconds": 200.7
+    }
+  ],
+  "test_windows": {
+    "top_k": {
+      "acceptor": {
+        "k": 75670,
+        "hits": 45639,
+        "top_k": 0.6031
+      },
+      "donor": {
+        "k": 75463,
+        "hits": 52764,
+        "top_k": 0.6992
+      }
+    },
+    "pr_auc": {
+      "acceptor": 0.6404,
+      "donor": 0.7574
+    },
+    "one_site_windows": {
+      "both": {
+        "windows": 18486,
+        "exact": 13411,
+        "within_2": 13413,
+        "exact_share": 0.7255,
+        "within_2_share": 0.7256
+      },
+      "acceptor": {
+        "windows": 9168,
+        "exact": 6069,
+        "within_2": 6071,
+        "exact_share": 0.662,
+        "within_2_share": 0.6622
+      },
+      "donor": {
+        "windows": 9318,
+        "exact": 7342,
+        "within_2": 7342,
+        "exact_share": 0.7879,
+        "within_2_share": 0.7879
+      }
+    },
+    "argmax": {
+      "matrix_rows_true_cols_pred": [
+        [
+          48425754,
+          11261,
+          11474
+        ],
+        [
+          42776,
+          32889,
+          5
+        ],
+        [
+          31977,
+          6,
+          43480
+        ]
+      ],
+      "names": [
+        "none",
+        "acceptor",
+        "donor"
+      ],
+      "site_recall_at_argmax": {
+        "acceptor": 0.4346,
+        "donor": 0.5762
+      },
+      "bases_called_site": 99115,
+      "none_everywhere": false
+    }
+  },
+  "test_top_k_per_chromosome": {
+    "chr1": {
+      "windows": 42663,
+      "acceptor": 0.6049,
+      "donor": 0.7011
+    },
+    "chr3": {
+      "windows": 24690,
+      "acceptor": 0.6036,
+      "donor": 0.6981
+    },
+    "chr20": {
+      "windows": 9989,
+      "acceptor": 0.599,
+      "donor": 0.693
+    },
+    "chr21": {
+      "windows": 4003,
+      "acceptor": 0.59,
+      "donor": 0.7049
+    }
+  },
+  "genes": {
+    "genes": [
+      {
+        "gene": "MMP9",
+        "chrom": "chr20",
+        "strand": "+",
+        "scored_bases": 7654,
+        "windows": 32,
+        "acceptor": {
+          "k": 12,
+          "new": 8,
+          "sliding": 4
+        },
+        "donor": {
+          "k": 12,
+          "new": 6,
+          "sliding": 2
+        }
+      },
+      {
+        "gene": "SOD1",
+        "chrom": "chr21",
+        "strand": "+",
+        "scored_bases": 9239,
+        "windows": 37,
+        "acceptor": {
+          "k": 4,
+          "new": 2,
+          "sliding": 0
+        },
+        "donor": {
+          "k": 4,
+          "new": 2,
+          "sliding": 1
+        }
+      },
+      {
+        "gene": "PCNA",
+        "chrom": "chr20",
+        "strand": "-",
+        "scored_bases": 5006,
+        "windows": 48,
+        "acceptor": {
+          "k": 5,
+          "new": 2,
+          "sliding": 2
+        },
+        "donor": {
+          "k": 5,
+          "new": 5,
+          "sliding": 3
+        }
+      },
+      {
+        "gene": "HMGN1",
+        "chrom": "chr21",
+        "strand": "-",
+        "scored_bases": 6774,
+        "windows": 31,
+        "acceptor": {
+          "k": 5,
+          "new": 3,
+          "sliding": 2
+        },
+        "donor": {
+          "k": 5,
+          "new": 3,
+          "sliding": 3
+        }
+      },
+      {
+        "gene": "BPIFA1",
+        "chrom": "chr20",
+        "strand": "+",
+        "scored_bases": 7311,
+        "windows": 31,
+        "acceptor": {
+          "k": 8,
+          "new": 3,
+          "sliding": 2
+        },
+        "donor": {
+          "k": 8,
+          "new": 5,
+          "sliding": 5
+        }
+      },
+      {
+        "gene": "CPXM1",
+        "chrom": "chr20",
+        "strand": "-",
+        "scored_bases": 6554,
+        "windows": 29,
+        "acceptor": {
+          "k": 13,
+          "new": 9,
+          "sliding": 2
+        },
+        "donor": {
+          "k": 13,
+          "new": 8,
+          "sliding": 4
+        }
+      },
+      {
+        "gene": "WFDC2",
+        "chrom": "chr20",
+        "strand": "+",
+        "scored_bases": 11780,
+        "windows": 47,
+        "acceptor": {
+          "k": 3,
+          "new": 3,
+          "sliding": 0
+        },
+        "donor": {
+          "k": 3,
+          "new": 2,
+          "sliding": 1
+        }
+      },
+      {
+        "gene": "CFAP410",
+        "chrom": "chr21",
+        "strand": "-",
+        "scored_bases": 10447,
+        "windows": 41,
+        "acceptor": {
+          "k": 6,
+          "new": 3,
+          "sliding": 1
+        },
+        "donor": {
+          "k": 6,
+          "new": 5,
+          "sliding": 2
+        }
+      },
+      {
+        "gene": "ERGIC3",
+        "chrom": "chr20",
+        "strand": "+",
+        "scored_bases": 15557,
+        "windows": 58,
+        "acceptor": {
+          "k": 12,
+          "new": 6,
+          "sliding": 1
+        },
+        "donor": {
+          "k": 12,
+          "new": 9,
+          "sliding": 7
+        }
+      },
+      {
+        "gene": "YTHDF1",
+        "chrom": "chr20",
+        "strand": "-",
+        "scored_bases": 20703,
+        "windows": 75,
+        "acceptor": {
+          "k": 4,
+          "new": 2,
+          "sliding": 1
+        },
+        "donor": {
+          "k": 4,
+          "new": 2,
+          "sliding": 2
+        }
+      },
+      {
+        "gene": "MTG2",
+        "chrom": "chr20",
+        "strand": "+",
+        "scored_bases": 20541,
+        "windows": 75,
+        "acceptor": {
+          "k": 6,
+          "new": 1,
+          "sliding": 1
+        },
+        "donor": {
+          "k": 6,
+          "new": 3,
+          "sliding": 1
+        }
+      },
+      {
+        "gene": "TMPRSS3",
+        "chrom": "chr21",
+        "strand": "-",
+        "scored_bases": 24163,
+        "windows": 87,
+        "acceptor": {
+          "k": 12,
+          "new": 4,
+          "sliding": 1
+        },
+        "donor": {
+          "k": 12,
+          "new": 7,
+          "sliding": 5
+        }
+      },
+      {
+        "gene": "CDC25B",
+        "chrom": "chr20",
+        "strand": "+",
+        "scored_bases": 9806,
+        "windows": 73,
+        "acceptor": {
+          "k": 15,
+          "new": 9,
+          "sliding": 4
+        },
+        "donor": {
+          "k": 15,
+          "new": 8,
+          "sliding": 3
+        }
+      },
+      {
+        "gene": "ZNF512B",
+        "chrom": "chr20",
+        "strand": "-",
+        "scored_bases": 13227,
+        "windows": 50,
+        "acceptor": {
+          "k": 16,
+          "new": 8,
+          "sliding": 2
+        },
+        "donor": {
+          "k": 16,
+          "new": 6,
+          "sliding": 8
+        }
+      },
+      {
+        "gene": "OGFR",
+        "chrom": "chr20",
+        "strand": "+",
+        "scored_bases": 9166,
+        "windows": 39,
+        "acceptor": {
+          "k": 6,
+          "new": 3,
+          "sliding": 1
+        },
+        "donor": {
+          "k": 6,
+          "new": 5,
+          "sliding": 3
+        }
+      }
+    ],
+    "totals": {
+      "acceptor": {
+        "k": 127,
+        "new": 66,
+        "sliding": 24,
+        "new_top_k": 0.5197,
+        "sliding_top_k": 0.189
+      },
+      "donor": {
+        "k": 127,
+        "new": 76,
+        "sliding": 50,
+        "new_top_k": 0.5984,
+        "sliding_top_k": 0.3937
+      }
+    },
+    "forward_passes": {
+      "new": 753,
+      "sliding": 177928
+    },
+    "tolerance_bases": 2,
+    "sliding_track": "NT-v2-50M \u00b7 centre ++ previous token \u00b7 600-nt windows"
+  },
+  "example": {
+    "index": 3,
+    "name": "chr1:154061220-154061820(-)",
+    "sites": [
+      {
+        "base": 146,
+        "class": "acceptor"
+      },
+      {
+        "base": 234,
+        "class": "donor"
+      }
+    ],
+    "prob_at_sites": [
+      {
+        "base": 146,
+        "class": "acceptor",
+        "p": 0.7407
+      },
+      {
+        "base": 234,
+        "class": "donor",
+        "p": 0.0686
+      }
+    ],
+    "figure": "results/per_position/figures/example_window.png",
+    "text": "results/per_position/example_window.txt"
+  },
+  "loss_curve": "results/per_position/figures/loss_curve.png",
+  "head_file": "data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species/per_position_80_20/per_position/head.pt"
+}
