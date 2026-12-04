@@ -473,7 +473,7 @@ def main():
                 loss.backward()
                 opt.step()
                 cnt = int((yb != IGNORE).sum())
-                tot += float(loss) * cnt
+                tot += float(loss.detach()) * cnt
                 nb += cnt
             Pv = predict(head, bb, ids["val"], torch)
             vl = loss_sums(Pv, y["val"], w)
