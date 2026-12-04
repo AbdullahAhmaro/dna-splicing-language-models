@@ -166,7 +166,31 @@ meeting.
 | Data | `splice_sites_all`, the same 8,000 train windows as the frozen run (7,200 to train, 800 for validation) and 2,000 test windows from chr20/21 | cell 2, line 11; cell 5, line 65 |
 | Result | test accuracy **0.967**, macro-F1 **0.967**, against 0.9405 accuracy for the frozen backbone with the same head and windows | `results/finetuned_scan_manifest.json` (`run_b`, from `finetune_scan_genes.ipynb`, which repeats this Run B exactly); `results/phase1_results.json` |
 
-## 4. How to debug it
+## 4. The per-position ("where") model (`scripts/21_per_position.py`)
+
+**The question it answers:** "For each of these 600 letters, is it a donor, an acceptor, or
+neither?" One pass of the DNA model gives 600 answers, so the site can be anywhere in the window.
+
+| # | what | shape | where |
+|---|---|---|---|
+| 1 | **X**: 600 letters, read in the gene's direction (− strand genes reverse-complemented) | `str`, length 600 | built by `scripts/16_genome_dataset.py:1064` (`build_per_position`), read by `:1170` (`read_pp`) |
+| 2 | **Y**: one label per letter: 0 none, 1 acceptor, 2 donor, −100 ignore (a site of another transcript, ±2 bases) | `(600,)` int8 | `scripts/16_genome_dataset.py:1044` (`pp_labels`) |
+| 3 | Tokens: `<cls>` + 100 six-letter tokens | `input_ids (batch, 101)` | `scripts/21_per_position.py:91` |
+| 4 | Frozen NT-v2-50M, last layer, under `no_grad` | `(batch, 101, 512)` | `scripts/21_per_position.py:134` |
+| 5 | Drop `<cls>`, standardise | `(batch, 100, 512)` | `scripts/21_per_position.py:114` |
+| 6 | The same MLP on every token: 512 → 256 → 18 (= 6 letters × 3 classes) | `(batch, 100, 18)` | `scripts/21_per_position.py:115` |
+| 7 | Reshape: token t's 18 numbers become letters 6t … 6t+5 | **output `(batch, 600, 3)`** | `scripts/21_per_position.py:116` |
+| 8 | Loss: cross-entropy at every letter, −100 left out | one number | `scripts/21_per_position.py:440`, `:471` |
+| 9 | Softmax → probabilities; row b = [P(none), P(acceptor), P(donor)] of letter b | `(600, 3)` per window | `scripts/21_per_position.py:145` |
+
+So for one window: **X = 600 letters (101 token ids), Y = 600 labels, output = 600 × 3
+probabilities.** Only the head learns (136,000 weights); the DNA model never changes. One real
+test window, its labels and its 600 probabilities: `results/per_position/example_window.txt`
+and `results/per_position/figures/example_window.png`. In that window (chr1, − strand) the
+model gives the true acceptor (base 146) P = 0.74, but also a wrong AG at base 123 P = 0.76;
+the true donor (base 234) is its top donor base, with a low P = 0.07.
+
+## 5. How to debug it
 
 `scripts/inspect_shapes.py` loads a few windows and prints the shape after every step above,
 using the pipeline's own functions. It writes nothing.
