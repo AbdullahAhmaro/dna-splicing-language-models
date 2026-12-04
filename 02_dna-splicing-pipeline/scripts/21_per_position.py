@@ -58,6 +58,7 @@ probabilities: data/emb/<model>/<data>[_smoke]/<run>/{head.pt,test_probs.npy}.
 import argparse
 import importlib
 import json
+import math
 import sys
 import time
 from collections import defaultdict
@@ -242,23 +243,79 @@ def build_head(torch, nn, kind="mlp"):
     return UNetHead() if kind == "unet" else PerPositionHead()
 
 
-class Backbone:
-    """The frozen NT-v2-50M: input_ids -> last-layer vectors, never trained."""
+LORA_TARGETS = ("query", "key", "value", "dense")      # every Linear layer of the encoder
 
-    def __init__(self, torch, device):
+
+def add_lora(torch, model, rank, alpha):
+    """LoRA (Hu et al. 2021) on every Linear layer of NT-v2's encoder: y = W x + (alpha/rank) B A x,
+    W frozen, A (rank x in) random, B (out x rank) zeros, so the model starts exactly as before.
+    Returns the number of layers changed."""
+    nn = torch.nn
+
+    class LoRALinear(nn.Module):
+        def __init__(self, base):
+            super().__init__()
+            self.base, self.scale = base, alpha / rank
+            self.lora_a = nn.Parameter(torch.empty(rank, base.in_features))
+            self.lora_b = nn.Parameter(torch.zeros(base.out_features, rank))
+            nn.init.kaiming_uniform_(self.lora_a, a=math.sqrt(5))
+
+        def forward(self, x):
+            return self.base(x) + (x @ self.lora_a.t()) @ self.lora_b.t() * self.scale
+    n = 0
+    for mod in list(model.esm.encoder.modules()):
+        for name, child in list(mod.named_children()):
+            if name in LORA_TARGETS and isinstance(child, nn.Linear):
+                setattr(mod, name, LoRALinear(child))
+                n += 1
+    return n
+
+
+class Backbone:
+    """NT-v2-50M: input_ids -> last-layer vectors (B, T+1, 512). finetune="none" (every run up
+    to E2): frozen, under no_grad, weights never change. E3: "full" (every weight trains) or
+    "lora" (only LoRA adapters train). bf16: the backbone runs under bfloat16 autocast."""
+
+    def __init__(self, torch, device, finetune="none", lora_rank=8, lora_alpha=16, bf16=False):
         from try_dna_models import get_hidden, load_model
         self.torch, self.device, self.get_hidden = torch, device, get_hidden
+        self.finetune, self.bf16 = finetune, bf16
         self.model, _ = load_model(MODEL, revision=REVISION)
-        self.model.to(device).eval()
         for p in self.model.parameters():
-            p.requires_grad_(False)
+            p.requires_grad_(finetune == "full")
+        self.lora_layers = add_lora(torch, self.model, lora_rank, lora_alpha) \
+            if finetune == "lora" else 0
+        self.model.to(device).eval()
 
-    def __call__(self, ids):
+    def params(self):
+        return [p for p in self.model.parameters() if p.requires_grad]
+
+    def train(self, on):
+        self.model.train(on)
+
+    def __call__(self, ids, grad=False):
+        t = self.torch
         x = ids.to(self.device, non_blocking=True)
-        with self.torch.no_grad():
-            return self.get_hidden(self.model, {"input_ids": x,
-                                                "attention_mask": self.torch.ones_like(x)},
-                                   self.torch).float()
+        with t.autocast(device_type=x.device.type, dtype=t.bfloat16, enabled=self.bf16):
+            if self.finetune == "none":                    # exactly the first run's call
+                h = self.get_hidden(self.model, {"input_ids": x, "attention_mask": t.ones_like(x)}, t)
+            else:                                           # the encoder alone, gradients if asked
+                with t.set_grad_enabled(grad):
+                    h = self.model.esm(input_ids=x, attention_mask=t.ones_like(x)).last_hidden_state
+        return h.float()
+
+    def state(self):
+        """What a checkpoint keeps of the backbone: nothing (frozen), the LoRA weights, or all."""
+        if self.finetune == "none":
+            return None
+        sd = self.model.state_dict()
+        return {k: v for k, v in sd.items() if "lora_" in k} if self.finetune == "lora" else sd
+
+    def load_state(self, sd):
+        if sd is not None:
+            missing, unexpected = self.model.load_state_dict(sd, strict=False)
+            if unexpected or (self.finetune == "full" and missing):
+                raise SystemExit(f"backbone weights do not fit: {unexpected[:3]} {missing[:3]}")
 
 
 def predict(head, bb, ids, torch, batch=None, keep=None):
@@ -545,6 +602,21 @@ def main():
                     "less: a seeded subset of whole data windows)")
     ap.add_argument("--head", default="mlp", choices=sorted(HEADS),
                     help="mlp: per-token MLP (first run); unet: 1-D U-Net over the tokens (E2)")
+    ap.add_argument("--finetune", default="none", choices=["none", "lora", "full"],
+                    help="E3: none = frozen backbone (every run before E3); lora; full")
+    ap.add_argument("--lr-backbone", type=float,
+                    help="learning rate of the backbone's trained weights (default: full 2e-5, "
+                         "as finetune_ntv2; lora 2e-4)")
+    ap.add_argument("--wd-backbone", type=float, default=0.01, help="their weight decay (AdamW)")
+    ap.add_argument("--lora-rank", type=int, default=8)
+    ap.add_argument("--lora-alpha", type=float, default=16)
+    ap.add_argument("--clip", type=float, default=1.0,
+                    help="when fine-tuning: clip the gradient norm to this (0 = off)")
+    ap.add_argument("--init-head", metavar="DATA/RUN",
+                    help="start from the head (and its standardisation) of data/emb/<model>/DATA/RUN/"
+                         "head.pt instead of a new one; with --max-epochs 0 it is only scored")
+    ap.add_argument("--amp", default="fp32", choices=["fp32", "bf16"],
+                    help="backbone precision: fp32 (every run before E3) or bfloat16 autocast")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--score-only", action="store_true", help="score the saved head again")
     args = ap.parse_args()
@@ -611,10 +683,32 @@ def main():
                    "ignore": int((y[sp] == IGNORE).sum())} for sp in SPLITS}
 
     torch.manual_seed(args.seed)
-    bb = Backbone(torch, dev)
+    ft = args.finetune != "none"
+    lr_bb = args.lr_backbone or {"none": 0.0, "lora": 2e-4, "full": 2e-5}[args.finetune]
+    bb = Backbone(torch, dev, args.finetune, args.lora_rank, args.lora_alpha, args.amp == "bf16")
     head = build_head(torch, nn, args.head).to(dev)
     n_params = sum(p.numel() for p in head.parameters())
+    n_bb_train = sum(p.numel() for p in bb.params())
+    if ft:
+        print(f"fine-tuning: {args.finetune}, {n_bb_train:,} backbone weights train"
+              + (f" (LoRA rank {args.lora_rank}, alpha {args.lora_alpha} on {bb.lora_layers} "
+                 f"Linear layers)" if args.finetune == "lora" else "")
+              + f", learning rate {lr_bb}, weight decay {args.wd_backbone}, clip {args.clip}, "
+              f"backbone {args.amp}", flush=True)
+        with torch.no_grad():                    # the fine-tuning path reads the same vectors
+            x = ids["train"][:2]
+            h0 = bb.get_hidden(bb.model, {"input_ids": x.to(dev),
+                                          "attention_mask": torch.ones_like(x).to(dev)}, torch)
+            print(f"  check: encoder output vs the frozen path, max difference "
+                  f"{float((bb(x).float() - h0.float()).abs().max()):.2e}", flush=True)
     head_path = store / "head.pt"
+
+    def save_ck(ep):
+        torch.save({"state_dict": head.state_dict(), "model": MODEL, "revision": REVISION,
+                    "data": args.data, "class_weight": w, "epoch": ep, "window": W,
+                    "data_window": D, "head": args.head, "finetune": args.finetune,
+                    "lora": {"rank": args.lora_rank, "alpha": args.lora_alpha}, "amp": args.amp,
+                    "backbone": bb.state(), "init_head": args.init_head}, head_path)
     hist, best, train_secs = [], None, None
     loss_fn = nn.CrossEntropyLoss(weight=torch.tensor(w, device=dev), ignore_index=IGNORE)
     n_train = len(y["train"])
@@ -629,30 +723,55 @@ def main():
           f"({y['val'].size:,} letters), min delta {args.min_delta}", flush=True)
     if args.score_only:
         ck = torch.load(head_path, map_location=dev)
-        if ck.get("window", WINDOW) != W or ck.get("head", "mlp") != args.head:
-            raise SystemExit(f"{rel(head_path)} was trained with another window or head")
+        if ck.get("window", WINDOW) != W or ck.get("head", "mlp") != args.head \
+                or ck.get("finetune", "none") != args.finetune:
+            raise SystemExit(f"{rel(head_path)} was trained with another window, head or fine-tuning")
         head.load_state_dict(ck["state_dict"])
+        bb.load_state(ck.get("backbone"))
         hist, best = ck["history"], ck["best"]
         print(f"loaded {rel(head_path)} (epoch {best['epoch']})")
     else:
-        # standardisation: mean and SD per dimension over the tokens of 1,024 training windows
-        # of 600 letters (102,400 tokens; for longer windows the same number of tokens)
-        rng = np.random.default_rng([args.seed, 5])
-        pick = np.sort(rng.choice(n_train, n_norm, replace=False))
-        hs = torch.cat([bb(ids["train"][pick[a:a + nb_fwd]])[:, 1:, :].reshape(-1, 512).cpu()
-                        for a in range(0, len(pick), nb_fwd)])
-        head.mean.copy_(hs.mean(0).to(dev))
-        head.std.copy_(hs.std(0).clamp_min(1e-6).to(dev))
-        del hs
-        opt = torch.optim.Adam(head.parameters(), lr=1e-3)
+        if args.init_head:
+            # start from a trained head: its weights and its standardisation (mean/SD)
+            p0 = EMB_DIR / model_slug(MODEL) / args.init_head / "head.pt"
+            ck0 = torch.load(p0, map_location=dev)
+            if ck0.get("window", WINDOW) != W or ck0.get("head", "mlp") != args.head \
+                    or ck0.get("finetune", "none") != "none":
+                raise SystemExit(f"{rel(p0)}: another window or head, or not a frozen-backbone run")
+            head.load_state_dict(ck0["state_dict"])
+            print(f"head from {rel(p0)} (epoch {ck0['epoch']} of that run)", flush=True)
+        else:
+            # standardisation: mean and SD per dimension over the tokens of 1,024 training windows
+            # of 600 letters (102,400 tokens; for longer windows the same number of tokens)
+            rng = np.random.default_rng([args.seed, 5])
+            pick = np.sort(rng.choice(n_train, n_norm, replace=False))
+            hs = torch.cat([bb(ids["train"][pick[a:a + nb_fwd]])[:, 1:, :].reshape(-1, 512).cpu()
+                            for a in range(0, len(pick), nb_fwd)])
+            head.mean.copy_(hs.mean(0).to(dev))
+            head.std.copy_(hs.std(0).clamp_min(1e-6).to(dev))
+            del hs
+        if ft:      # AdamW as finetune_ntv2: the head as before (lr 1e-3, no decay), the backbone slower
+            opt = torch.optim.AdamW([
+                {"params": list(head.parameters()), "lr": 1e-3, "weight_decay": 0.0},
+                {"params": bb.params(), "lr": lr_bb, "weight_decay": args.wd_backbone}])
+            clip_params = list(head.parameters()) + bb.params()
+        else:
+            opt = torch.optim.Adam(head.parameters(), lr=1e-3)
         gen = torch.Generator().manual_seed(args.seed)
         yt = torch.from_numpy(y["train"])
-        max_ep = SMOKE_EPOCHS if args.smoke else args.max_epochs
+        max_ep = SMOKE_EPOCHS if args.smoke and args.max_epochs else args.max_epochs
         best = {"val_loss": float("inf"), "epoch": 0}
         since, t_start = 0, time.time()
+        if max_ep == 0:                     # --max-epochs 0: score the starting head as it is
+            Pv = predict(head, bb, ids["val"], torch)
+            vt = {c: topk_windows(Pv, y["val"], c)["top_k"] for c in COL}
+            best = {"val_loss": loss_sums(Pv, y["val"], w), "epoch": 0, "val_top_k": vt}
+            save_ck(0)
+            print(f"  not trained: val loss {best['val_loss']:.5f}  val top-k {vt}", flush=True)
         order, pos = None, n_train          # windows are drawn from a shuffled pass, pass after pass
         for ep in range(1, max_ep + 1):
             head.train()
+            bb.train(ft)
             t0 = time.time()
             parts, need = [], per_epoch
             while need:
@@ -665,15 +784,20 @@ def main():
             tot, nb = 0.0, 0
             for a in range(0, len(perm), bsz):
                 b = perm[a:a + bsz]
-                logits = head(bb(ids["train"][b]))
+                logits = head(bb(ids["train"][b], grad=ft))
                 yb = yt[b].to(dev, non_blocking=True).long()
                 loss = loss_fn(logits.reshape(-1, 3), yb.reshape(-1))
                 opt.zero_grad()
                 loss.backward()
+                if ft and args.clip:
+                    torch.nn.utils.clip_grad_norm_(clip_params, args.clip)
                 opt.step()
                 cnt = int((yb != IGNORE).sum())
                 tot += float(loss.detach()) * cnt
                 nb += cnt
+            if not math.isfinite(tot):
+                raise SystemExit(f"epoch {ep}: the training loss is not a number")
+            bb.train(False)
             Pv = predict(head, bb, ids["val"], torch)
             vl = loss_sums(Pv, y["val"], w)
             vt = {c: topk_windows(Pv, y["val"], c)["top_k"] for c in COL}
@@ -683,9 +807,7 @@ def main():
             hist.append(h)
             if vl < best["val_loss"] - args.min_delta:
                 best = {"val_loss": vl, "epoch": ep, "val_top_k": vt}
-                torch.save({"state_dict": head.state_dict(), "model": MODEL, "revision": REVISION,
-                            "data": args.data, "class_weight": w, "epoch": ep, "window": W,
-                            "data_window": D, "head": args.head}, head_path)
+                save_ck(ep)
                 since = 0
             else:
                 since += 1
@@ -698,15 +820,19 @@ def main():
         train_secs = round(time.time() - t_start, 1)
         ck = torch.load(head_path, map_location=dev)
         head.load_state_dict(ck["state_dict"])
+        bb.load_state(ck.get("backbone"))
         ck.update(history=hist, best=best)
         torch.save(ck, head_path)
+    bb.train(False)
     fig = out / "figures" / "loss_curve.png"
-    save_loss_curve(hist, fig, "Per-position model (NT-v2-50M frozen + "
-                    + ("per-token MLP)" if args.head == "mlp" else "1-D U-Net head)")
-                    + (" (SMOKE)" if args.smoke else ""),
-                    f"{W:,}-letter windows · {per_epoch:,} train windows per epoch · validation = "
-                    f"chr2, {len(y['val']):,} windows · cross-entropy per base, class weights {w}",
-                    best_epoch=best["epoch"])
+    if hist:
+        save_loss_curve(hist, fig, "Per-position model (NT-v2-50M "
+                        + {"none": "frozen", "lora": "LoRA", "full": "fine-tuned"}[args.finetune]
+                        + " + " + ("per-token MLP)" if args.head == "mlp" else "1-D U-Net head)")
+                        + (" (SMOKE)" if args.smoke else ""),
+                        f"{W:,}-letter windows · {per_epoch:,} train windows per epoch · validation "
+                        f"= chr2, {len(y['val']):,} windows · cross-entropy per base, class weights {w}",
+                        best_epoch=best["epoch"])
 
     print("scoring the test windows ...", flush=True)
     P = predict(head, bb, ids["test"], torch, keep=(pad, pad + WINDOW))
@@ -740,7 +866,15 @@ def main():
     res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "smoke": args.smoke, "run": run, "data": args.data, "test_data": args.test_data,
            "model": MODEL, "revision": REVISION,
-           "backbone": "frozen (no_grad in every step, weights unchanged)",
+           "backbone": "frozen (no_grad in every step, weights unchanged)" if not ft else
+                       (f"fine-tuned: {args.finetune}"
+                        + (f" (LoRA rank {args.lora_rank}, alpha {args.lora_alpha}, on "
+                           f"{bb.lora_layers} Linear layers)" if args.finetune == "lora" else "")
+                        + f", {n_bb_train:,} weights train, AdamW lr {lr_bb}, weight decay "
+                          f"{args.wd_backbone}, gradient norm clipped to {args.clip}"),
+           "finetune": args.finetune, "backbone_trained_weights": n_bb_train,
+           "lr_backbone": lr_bb if ft else None, "amp": args.amp, "init_head": args.init_head,
+           "patience": args.patience,
            "head_kind": args.head, "head": f"{HEADS[args.head]}; "
                    f"reshape ({T},18) -> ({W},3); standardised input (mean/SD over the tokens of "
                    f"{n_norm:,} train windows)",

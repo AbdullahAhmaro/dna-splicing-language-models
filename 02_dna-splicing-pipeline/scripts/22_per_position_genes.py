@@ -201,14 +201,18 @@ def main():
         head_path = smoke_head
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained(pp.MODEL, revision=pp.REVISION, trust_remote_code=True)
-    bb = pp.Backbone(torch, dev)
     ck = torch.load(head_path, map_location=dev)
+    lora = ck.get("lora") or {}
+    bb = pp.Backbone(torch, dev, ck.get("finetune", "none"), lora.get("rank", 8),
+                     lora.get("alpha", 16), ck.get("amp", "fp32") == "bf16")
+    bb.load_state(ck.get("backbone"))              # fine-tuned runs (E3): their backbone weights
     head = pp.build_head(torch, nn, ck.get("head", "mlp")).to(dev)
     head.load_state_dict(ck["state_dict"])
     head.eval()
     W = ck.get("window", pp.WINDOW)
     print(f"loaded {pp.rel(head_path)}: epoch {ck['epoch']} of run {args.run} (not retrained), "
-          f"{W:,}-letter windows, device {dev}" + ("  [SMOKE: not a result]" if args.smoke else ""),
+          f"{W:,}-letter windows, head {ck.get('head', 'mlp')}, backbone {ck.get('finetune', 'none')} "
+          f"{ck.get('amp', 'fp32')}, device {dev}" + ("  [SMOKE: not a result]" if args.smoke else ""),
           flush=True)
 
     chroms = ["chr21"] if args.smoke else TEST_CHROMS
@@ -278,7 +282,8 @@ def main():
 
     res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "smoke": args.smoke, "run": args.run, "data": args.data, "window": W,
-           "head_file": pp.rel(head_path), "head_epoch": ck["epoch"],
+           "head_file": pp.rel(head_path), "head_epoch": ck["epoch"], "head_kind": ck.get("head", "mlp"),
+           "finetune": ck.get("finetune", "none"), "amp": ck.get("amp", "fp32"),
            "model": pp.MODEL, "revision": pp.REVISION, "chromosomes": chroms,
            "genes_scored": len(rows), "skipped": skipped, "seconds": round(time.time() - t0, 1),
            "windows": int(sum(r["windows"] for r in rows)), "tolerance_bases": rep.TOL,
