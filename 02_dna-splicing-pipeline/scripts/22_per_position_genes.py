@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""
+Step 22: score the trained per-position model (step 21) on ALL MANE genes of the test chromosomes.
+
+    python scripts/22_per_position_genes.py --smoke      # 10 chr21 genes, to test the script
+    python scripts/22_per_position_genes.py              # every MANE gene on chr1, chr3, chr20, chr21
+On the cluster: hpc/submit.sh -p l40s hpc/per_position_genes.sbatch [arguments]
+
+Nothing is trained or changed. The head is the one step 21 kept (early stopping):
+data/emb/<model>/per_position_80_20/per_position/head.pt. The DNA model is the same frozen NT-v2-50M.
+
+Genes: every MANE Select transcript (MANE v1.3, as in 16_genome_dataset) on the test chromosomes
+with at least one intron. The scored span is the transcript, start to end; the scanned sequence
+adds 1,000 bases on each side (as 10_scan_gene). Genes whose sequence has a letter other than
+A/C/G/T are skipped and counted.
+
+Scan and score: exactly 21_per_position.scan_gene (600-base windows every 300 bases; every base
+takes the window where it is most central, the middle 300) and 11_scan_report.top_k
+(k = true sites of that class in the gene, 2-base tolerance). Over many genes: top-k = all hits
+/ all true sites. 95% interval: 2,000 bootstrap samples of genes (with replacement).
+
+Mistakes: every wrong top-k pick is put in one group (first that fits):
+  other type    a true site of the other type in this gene (an acceptor picked as a donor ...)
+  other tx      a splice site of another GENCODE transcript (or gene), within 2 bases
+  near motif    GT after (donor) / AG before (acceptor), within 50 bases of a true site of that type
+  far motif     GT / AG, farther away
+  no motif      no GT / AG at all
+and every true site the top-k missed is grouped by the model's probability there (highest
+within 2 bases): below 0.01, 0.01-0.1, 0.1 and above. Each wrong pick takes the place of one
+missed site, so both lists have the same length.
+
+Outputs: results/per_position_genes[_smoke]/: genes.json (one row per gene, all numbers),
+report.md.
+"""
+
+import argparse
+import importlib
+import json
+import time
+from datetime import datetime, timezone
+
+import numpy as np
+
+from phase1_common import EMB_DIR, RESULTS_DIR, ROOT, model_slug, write_json_atomic
+
+pp = importlib.import_module("21_per_position")         # head, backbone, scan_gene, constants
+gdata = pp.gdata                                         # parse_mane, parse_gencode, load_chrom
+sg, rep = pp.sg, pp.rep                                  # gene_frame; unit_table, top_k, TOL
+
+TEST_CHROMS = ["chr1", "chr3", "chr20", "chr21"]
+OLD_CHROMS = ["chr20", "chr21"]                          # the earlier 15 genes' chromosomes
+N_BOOT, NEAR = 2000, 50
+SMOKE_GENES = 10
+MISS_GROUPS = ["other type", "other tx", "near motif", "far motif", "no motif"]
+PROB_GROUPS = ["below 0.01", "0.01-0.1", "0.1 and above"]
+
+
+def rec_of(t, seq):
+    """A MANE transcript as a 10_scan_gene record (only this transcript)."""
+    lo, hi = t["start"] - pp.FLANK, t["end"] + pp.FLANK
+    if lo < 1 or hi > len(seq):
+        return None
+    ex = [list(e) for e in t["exons"]]
+    return {"symbol": t["symbol"], "chrom": t["chrom"], "start": t["start"], "end": t["end"],
+            "strand": t["strand"], "transcript_id": t["transcript_id"], "exons": ex,
+            "transcript_start": t["start"], "transcript_end": t["end"],
+            "transcripts": [{"id": t["transcript_id"], "is_canonical": True, "exons": ex}],
+            "region_start": lo, "region_end": hi, "seq_plus": seq[lo - 1:hi]}
+
+
+def matched(picks, sites):
+    """11_scan_report.top_k's one-to-one matching again, to know WHICH sites were found."""
+    free, flags = set(sites), []
+    for pl, ph in picks:
+        near = [s for s in free if pl - rep.TOL <= s <= ph + rep.TOL]
+        if near:
+            free.discard(min(near, key=lambda s: min(abs(s - pl), abs(s - ph))))
+        flags.append(bool(near))
+    return flags, free
+
+
+def has_motif(seq, p, cls):
+    return seq[p + 1:p + 3] == "GT" if cls == "donor" else seq[max(p - 2, 0):p] == "AG"
+
+
+def miss_group(p, cls, fr, other_tx):
+    other = fr["acceptors"] if cls == "donor" else fr["donors"]
+    if any(abs(p - s) <= rep.TOL for s in other):
+        return "other type"
+    if other_tx.size and np.abs(other_tx - p).min() <= rep.TOL:
+        return "other tx"
+    if not has_motif(fr["seq"], p, cls):
+        return "no motif"
+    same = np.asarray(fr[f"{cls}s"])
+    return "near motif" if np.abs(same - p).min() <= NEAR else "far motif"
+
+
+def prob_group(p):
+    return PROB_GROUPS[0] if p < 0.01 else PROB_GROUPS[1] if p < 0.1 else PROB_GROUPS[2]
+
+
+def score_gene(t, rec, sc, n_win, other_tx_genomic):
+    fr = sg.gene_frame(rec)
+    b0, b1 = fr["transcript_span"]
+    lo_r, hi_r = rec["region_start"], rec["region_end"]
+    g = np.asarray(other_tx_genomic, np.int64)
+    other_tx = np.sort(g - lo_r if t["strand"] == 1 else hi_r - g)
+    units = np.arange(len(sc))
+    row = {"gene": t["symbol"], "transcript": t["transcript_id"],
+           "ensembl": t.get("ensembl_transcript", "").split(".")[0], "chrom": t["chrom"],
+           "strand": "+" if t["strand"] == 1 else "-", "scored_bases": b1 - b0, "windows": n_win}
+    for cls in pp.COL:
+        sites = fr[f"{cls}s"]
+        s_u, lo, hi = rep.unit_table(sc[:, pp.COL[cls]], units, b0, b1)
+        hits, picks, _ = rep.top_k(s_u, lo, hi, sites, len(sites))
+        flags, missed = matched(picks, sites)
+        if sum(flags) != hits:
+            raise SystemExit(f"{t['symbol']}: matching differs from 11_scan_report.top_k")
+        wrong = [miss_group(pl, cls, fr, other_tx) for (pl, _), f in zip(picks, flags) if not f]
+        col = sc[:, pp.COL[cls]]
+        miss_p = [float(col[max(s - rep.TOL, 0):s + rep.TOL + 1].max()) for s in sorted(missed)]
+        motif_ok = [has_motif(fr["seq"], s, cls) for s in sorted(missed)]
+        row[cls] = {"k": len(sites), "hits": int(hits), "picks": len(picks),
+                    "wrong_picks": {m: wrong.count(m) for m in MISS_GROUPS},
+                    "missed_sites": {m: sum(prob_group(p) == m for p in miss_p) for m in PROB_GROUPS},
+                    "missed_without_gt_ag": int(sum(not m for m in motif_ok)),
+                    "missed_prob_median": round(float(np.median(miss_p)), 4) if miss_p else None}
+    return row
+
+
+def pooled(rows, cls, rng):
+    hits = np.array([r[cls]["hits"] for r in rows], float)
+    k = np.array([r[cls]["k"] for r in rows], float)
+    idx = rng.integers(len(rows), size=(N_BOOT, len(rows)))
+    b = hits[idx].sum(1) / k[idx].sum(1)
+    lo, hi = np.percentile(b, [2.5, 97.5])
+    return {"genes": len(rows), "k": int(k.sum()), "hits": int(hits.sum()),
+            "top_k": round(float(hits.sum() / k.sum()), 4), "ci95": [round(lo, 4), round(hi, 4)]}
+
+
+def mistakes(rows, cls):
+    w = {m: sum(r[cls]["wrong_picks"][m] for r in rows) for m in MISS_GROUPS}
+    s = {m: sum(r[cls]["missed_sites"][m] for r in rows) for m in PROB_GROUPS}
+    return {"wrong_picks": w, "wrong_picks_total": sum(w.values()), "missed_sites": s,
+            "missed_sites_total": sum(s.values()),
+            "missed_without_gt_ag": sum(r[cls]["missed_without_gt_ag"] for r in rows)}
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Score the per-position model on all test MANE genes.")
+    ap.add_argument("--data", default="per_position_80_20")
+    ap.add_argument("--run", default="per_position", help="step 21's run (where head.pt is)")
+    ap.add_argument("--smoke", action="store_true", help=f"{SMOKE_GENES} chr21 genes only")
+    ap.add_argument("--seed", type=int, default=0)
+    args = ap.parse_args()
+
+    import torch
+    from torch import nn
+    from transformers import AutoTokenizer
+
+    out = RESULTS_DIR / ("per_position_genes" + ("_smoke" if args.smoke else ""))
+    head_path = EMB_DIR / model_slug(pp.MODEL) / args.data / args.run / "head.pt"
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    tok = AutoTokenizer.from_pretrained(pp.MODEL, revision=pp.REVISION, trust_remote_code=True)
+    bb = pp.Backbone(torch, dev)
+    head = pp.build_head(torch, nn).to(dev)
+    ck = torch.load(head_path, map_location=dev)
+    head.load_state_dict(ck["state_dict"])
+    head.eval()
+    print(f"loaded {pp.rel(head_path)}: epoch {ck['epoch']} of run {args.run} (not retrained), "
+          f"device {dev}" + ("  [SMOKE: not a result]" if args.smoke else ""), flush=True)
+
+    chroms = ["chr21"] if args.smoke else TEST_CHROMS
+    print("Parsing MANE and GENCODE ...", flush=True)
+    mane = [t for t in gdata.parse_mane() if t["chrom"] in chroms and len(t["exons"]) >= 2]
+    mane.sort(key=lambda t: (gdata.CHROMS.index(t["chrom"]), t["start"], t["transcript_id"]))
+    if args.smoke:
+        mane = mane[:SMOKE_GENES]
+    gc_sites, _, _ = gdata.parse_gencode()
+    print(f"  {len(mane):,} MANE Select transcripts with an intron on {', '.join(chroms)}",
+          flush=True)
+
+    rows, skipped, t0 = [], {"off_chromosome": [], "not_ACGT": []}, time.time()
+    for c in chroms:
+        gc = [t for t in mane if t["chrom"] == c]
+        if not gc:
+            continue
+        seq = gdata.load_chrom(c)
+        ann = np.array(sorted(gc_sites[c]), np.int64)
+        for i, t in enumerate(gc):
+            rec = rec_of(t, seq)
+            if rec is None:
+                skipped["off_chromosome"].append(t["symbol"])
+                continue
+            if not set(rec["seq_plus"]) <= set("ACGT"):
+                skipped["not_ACGT"].append(t["symbol"])
+                continue
+            fr = sg.gene_frame(rec)
+            sc, n_win = pp.scan_gene(fr["seq"], head, bb, tok, torch)
+            a, b = np.searchsorted(ann, [rec["region_start"], rec["region_end"] + 1])
+            mane_sites = {e for s, e in t["exons"][:-1]} | {s for s, e in t["exons"][1:]}
+            other = [p for p in ann[a:b].tolist() if p not in mane_sites]
+            rows.append(score_gene(t, rec, sc, n_win, other))
+            if (i + 1) % 200 == 0 or i + 1 == len(gc):
+                print(f"  {c:<6} {i + 1:>5}/{len(gc)} genes  ({time.time() - t0:.0f}s)", flush=True)
+        del seq
+
+    rng = np.random.default_rng(args.seed)
+    sets = {"all test genes": rows,
+            "chr20 + chr21": [r for r in rows if r["chrom"] in OLD_CHROMS],
+            **{c: [r for r in rows if r["chrom"] == c] for c in chroms}}
+    summary = {name: {cls: pooled(rs, cls, rng) for cls in pp.COL}
+               for name, rs in sets.items() if rs}
+    mist = {cls: mistakes(rows, cls) for cls in pp.COL}
+
+    # the earlier 15 genes, now with their MANE transcript, next to step 21's numbers
+    prev, cross = RESULTS_DIR / args.run / "runs.json", []
+    if prev.exists():
+        old = {g["gene"]: g for g in json.loads(prev.read_text())["genes"]["genes"]}
+        ps = json.loads((ROOT / "results" / "position_scan.json").read_text())["genes"]
+        by = {r["gene"]: r for r in rows}
+        for sym, g in old.items():
+            if sym in by:
+                r = by[sym]
+                cross.append({"gene": sym, "same_transcript": r["ensembl"] == ps[sym]["transcript_id"],
+                              **{c: {"k": r[c]["k"], "now": r[c]["hits"], "step21": g[c]["new"],
+                                     "step21_k": g[c]["k"]} for c in pp.COL}})
+
+    for name, s in summary.items():
+        print(f"  {name:<15} genes {s['donor']['genes']:>5}  donors {s['donor']['hits']}/"
+              f"{s['donor']['k']} = {s['donor']['top_k']} {s['donor']['ci95']}  acceptors "
+              f"{s['acceptor']['hits']}/{s['acceptor']['k']} = {s['acceptor']['top_k']} "
+              f"{s['acceptor']['ci95']}", flush=True)
+    for cls in pp.COL:
+        print(f"  {cls} mistakes: {mist[cls]}", flush=True)
+
+    res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+           "smoke": args.smoke, "head_file": pp.rel(head_path), "head_epoch": ck["epoch"],
+           "model": pp.MODEL, "revision": pp.REVISION, "chromosomes": chroms,
+           "genes_scored": len(rows), "skipped": skipped, "seconds": round(time.time() - t0, 1),
+           "windows": int(sum(r["windows"] for r in rows)), "tolerance_bases": rep.TOL,
+           "bootstrap": {"samples": N_BOOT, "seed": args.seed, "unit": "gene"},
+           "near_bases": NEAR, "summary": summary, "mistakes": mist, "old_15_genes": cross,
+           "genes": rows}
+    write_json_atomic(out / "genes.json", res)
+    write_report(out, res)
+    print(f"wrote {pp.rel(out)}/")
+    return 0
+
+
+def write_report(out, r):
+    md = [f"# Per-position model on all MANE genes of the test chromosomes"
+          + (" (SMOKE: not a result)" if r["smoke"] else ""), "",
+          f"_Made by `scripts/22_per_position_genes.py` on {r['generated_utc'][:16]} UTC; every "
+          f"number is in `genes.json`._", "",
+          f"Head: `{r['head_file']}`, epoch {r['head_epoch']} (kept by step 21, not retrained). "
+          f"{r['genes_scored']:,} genes scored, {r['windows']:,} windows of 600 bases. Skipped: "
+          f"{len(r['skipped']['not_ACGT'])} with letters other than A/C/G/T, "
+          f"{len(r['skipped']['off_chromosome'])} too close to a chromosome end.", "",
+          "## Top-k over genes (2-base tolerance; 95% interval from 2,000 bootstrap samples of genes)",
+          "", "| genes | n | donors k | hits | top-k | 95% interval | acceptors k | hits | top-k | 95% interval |",
+          "|---|---:|---:|---:|---:|---|---:|---:|---:|---|"]
+    for name, s in r["summary"].items():
+        d, a = s["donor"], s["acceptor"]
+        md.append(f"| {name} | {d['genes']:,} | {d['k']:,} | {d['hits']:,} | {d['top_k']} | "
+                  f"{d['ci95'][0]}–{d['ci95'][1]} | {a['k']:,} | {a['hits']:,} | {a['top_k']} | "
+                  f"{a['ci95'][0]}–{a['ci95'][1]} |")
+    md += ["", "## Mistakes (all genes)", "",
+           "Wrong top-k picks, by what is there:", "",
+           "| type | wrong picks | " + " | ".join(MISS_GROUPS) + " |",
+           "|---|---:|" + "---:|" * len(MISS_GROUPS)]
+    for cls, m in r["mistakes"].items():
+        md.append(f"| {cls} | {m['wrong_picks_total']:,} | "
+                  + " | ".join(f"{m['wrong_picks'][g]:,}" for g in MISS_GROUPS) + " |")
+    md += ["", f"other type = a true site of the other type; other tx = a splice site of another "
+           f"GENCODE transcript; near / far motif = GT after (donor) or AG before (acceptor), within "
+           f"{r['near_bases']} bases of a true site of that type or farther; no motif = neither.", "",
+           "Missed true sites, by the model's probability there (highest within 2 bases):", "",
+           "| type | missed | " + " | ".join(PROB_GROUPS) + " | without GT/AG |",
+           "|---|---:|" + "---:|" * (len(PROB_GROUPS) + 1)]
+    for cls, m in r["mistakes"].items():
+        md.append(f"| {cls} | {m['missed_sites_total']:,} | "
+                  + " | ".join(f"{m['missed_sites'][g]:,}" for g in PROB_GROUPS)
+                  + f" | {m['missed_without_gt_ag']:,} |")
+    if r["old_15_genes"]:
+        md += ["", "## The earlier 15 genes, scored here with their MANE transcript", "",
+               "| gene | same transcript as before | donors k | now | step 21 | acceptors k | now | step 21 |",
+               "|---|:-:|---:|---:|---:|---:|---:|---:|"]
+        for g in r["old_15_genes"]:
+            d, a = g["donor"], g["acceptor"]
+            md.append(f"| {g['gene']} | {'yes' if g['same_transcript'] else 'no'} | {d['k']} | "
+                      f"{d['now']} | {d['step21']} | {a['k']} | {a['now']} | {a['step21']} |")
+    (out / "report.md").write_text("\n".join(md) + "\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
