@@ -23,7 +23,7 @@ Mistakes: every wrong top-k pick is put in one group (first that fits):
   other type    a true site of the other type in this gene (an acceptor picked as a donor ...)
   other tx      a splice site of another GENCODE transcript (or gene), within 2 bases
   near motif    GT after (donor) / AG before (acceptor), within 50 bases of a true site of that type
-  far motif     GT / AG, farther away
+  far motif     GT / AG, farther away (split: in an intron or in an exon of the transcript)
   no motif      no GT / AG at all
 and every true site the top-k missed is grouped by the model's probability there (highest
 within 2 bases): below 0.01, 0.01-0.1, 0.1 and above. Each wrong pick takes the place of one
@@ -51,7 +51,8 @@ TEST_CHROMS = ["chr1", "chr3", "chr20", "chr21"]
 OLD_CHROMS = ["chr20", "chr21"]                          # the earlier 15 genes' chromosomes
 N_BOOT, NEAR = 2000, 50
 SMOKE_GENES = 10
-MISS_GROUPS = ["other type", "other tx", "near motif", "far motif", "no motif"]
+MISS_GROUPS = ["other type", "other tx", "near motif", "far motif, intron", "far motif, exon",
+               "no motif"]
 PROB_GROUPS = ["below 0.01", "0.01-0.1", "0.1 and above"]
 
 
@@ -92,7 +93,9 @@ def miss_group(p, cls, fr, other_tx):
     if not has_motif(fr["seq"], p, cls):
         return "no motif"
     same = np.asarray(fr[f"{cls}s"])
-    return "near motif" if np.abs(same - p).min() <= NEAR else "far motif"
+    if np.abs(same - p).min() <= NEAR:
+        return "near motif"
+    return "far motif, exon" if any(a <= p <= b for a, b in fr["exon_spans"]) else "far motif, intron"
 
 
 def prob_group(p):
@@ -135,7 +138,7 @@ def pooled(rows, cls, rng):
     b = hits[idx].sum(1) / k[idx].sum(1)
     lo, hi = np.percentile(b, [2.5, 97.5])
     return {"genes": len(rows), "k": int(k.sum()), "hits": int(hits.sum()),
-            "top_k": round(float(hits.sum() / k.sum()), 4), "ci95": [round(lo, 4), round(hi, 4)]}
+            "top_k": round(float(hits.sum() / k.sum()), 4), "ci95": [round(float(lo), 4), round(float(hi), 4)]}
 
 
 def mistakes(rows, cls):
@@ -274,7 +277,8 @@ def write_report(out, r):
                   + " | ".join(f"{m['wrong_picks'][g]:,}" for g in MISS_GROUPS) + " |")
     md += ["", f"other type = a true site of the other type; other tx = a splice site of another "
            f"GENCODE transcript; near / far motif = GT after (donor) or AG before (acceptor), within "
-           f"{r['near_bases']} bases of a true site of that type or farther; no motif = neither.", "",
+           f"{r['near_bases']} bases of a true site of that type, or farther (in an intron or an exon); "
+           f"no motif = neither.", "",
            "Missed true sites, by the model's probability there (highest within 2 bases):", "",
            "| type | missed | " + " | ".join(PROB_GROUPS) + " | without GT/AG |",
            "|---|---:|" + "---:|" * (len(PROB_GROUPS) + 1)]
