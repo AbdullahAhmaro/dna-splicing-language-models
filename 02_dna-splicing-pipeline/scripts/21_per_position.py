@@ -6,7 +6,20 @@ Step 21: the per-position ("where") model, version 1 of docs/PER_POSITION_PLAN.m
     python scripts/21_per_position.py                         # the real run
     python scripts/21_per_position.py --class-weight 1,10,10 --run per_position_w10
     python scripts/21_per_position.py --score-only            # score again from the saved head
-On the cluster: hpc/submit.sh -p l40s hpc/per_position.sbatch [arguments]
+    python scripts/21_per_position.py --data per_position_tiled6000_80_20 --run e1_ctx6000 \
+        --epoch-bases 178279200 --val-bases 19197600 --min-delta 0     # experiment E1 (see below)
+On the cluster: hpc/submit.sh -p l40s hpc/per_position.sbatch [arguments], or for an experiment
+(this script, then step 22 on all test genes): hpc/submit.sh hpc/pp_experiment.sbatch <run> <data> [arguments]
+
+Longer windows (experiment E1, docs/EXPERIMENTS.md). Everything below is written for 600 letters,
+but the window is W = the data's window (--data from 16_genome_dataset.py --per-position --tile W),
+or --window W to cut each data window into back-to-back pieces of W (same bases, less context):
+W letters -> W/6 tokens + <cls> -> (W, 3). --epoch-bases, --batch-bases and --val-bases keep the
+bases per epoch, per batch and in validation the same for every W (defaults: the 600-base run's).
+Test windows: always the 600-base test windows of --test-data (per_position_80_20), each read
+inside W bases of genome ((W-600)/2 more on each side) and scored on its middle 600 letters, so the
+window table compares straight with the 600-base run. Whole genes: W-base windows every W/2
+bases, every base taken from the window where it is most central (the middle half).
 
 X: a 600-letter window (data/genome/per_position_80_20/, built by 16_genome_dataset.py
 --per-position), read in the gene's direction. NT-v2 cuts it into 100 tokens of 6 letters plus
@@ -47,7 +60,9 @@ import importlib
 import json
 import sys
 import time
+from collections import defaultdict
 from datetime import datetime, timezone
+from itertools import product
 
 import numpy as np
 
@@ -60,7 +75,8 @@ rep = importlib.import_module("11_scan_report")         # unit_table, top_k
 
 MODEL = "InstaDeepAI/nucleotide-transformer-v2-50m-multi-species"
 REVISION = "81b29e5786726d891dbf929404ef20adca5b36f1"   # the snapshot every earlier run used
-WINDOW, K, TOKENS = 600, 6, 100
+WINDOW, K, TOKENS = 600, 6, 100                         # the first run's window (and the test windows')
+MAX_TOKENS = 2048                                       # NT-v2: max_position_embeddings 2050, <cls> included
 IGNORE = -100
 CLASS_NAMES = ["none", "acceptor", "donor"]
 COL = {"acceptor": 1, "donor": 2}
@@ -79,16 +95,33 @@ def rel(p):
 
 
 # ----------------------------------------------------------------------------- tokens
-def token_ids(seqs, tok):
-    """input_ids (n, 101): <cls> + the 100 six-letter tokens, by vocabulary lookup, checked
-    against the tokenizer itself on the first 256 windows (same ids, tokens spell the window)."""
-    vocab, cls = tok.get_vocab(), tok.cls_token_id
-    ids = np.empty((len(seqs), TOKENS + 1), np.int64)
+_LUT = {}
+
+
+def token_ids(seqs, tok, w=WINDOW):
+    """input_ids (n, w/6 + 1): <cls> + the w/6 six-letter tokens, by vocabulary lookup (a table
+    of all 4,096 six-letter words), checked against the tokenizer itself on the first 256 windows
+    (same ids, tokens spell the window)."""
+    if w % K or w // K + 1 > MAX_TOKENS:
+        raise SystemExit(f"a window of {w} letters is not a multiple of {K} or too long for NT-v2")
+    if id(tok) not in _LUT:
+        vocab = tok.get_vocab()
+        _LUT[id(tok)] = np.array([vocab["".join(p)] for p in product("ACGT", repeat=K)], np.int64)
+    lut, cls = _LUT[id(tok)], tok.cls_token_id
+    code = np.full(256, 255, np.uint8)
+    code[np.frombuffer(b"ACGT", np.uint8)] = np.arange(4, dtype=np.uint8)
+    pw = 4 ** np.arange(K - 1, -1, -1, dtype=np.int64)
+    ids = np.empty((len(seqs), w // K + 1), np.int64)
     ids[:, 0] = cls
-    for i, s in enumerate(seqs):
-        if len(s) != WINDOW:
-            raise SystemExit(f"window {i} has {len(s)} letters, not {WINDOW}")
-        ids[i, 1:] = [vocab[s[j:j + K]] for j in range(0, WINDOW, K)]
+    for a in range(0, len(seqs), 4096):
+        chunk = seqs[a:a + 4096]
+        bad = [a + i for i, s in enumerate(chunk) if len(s) != w]
+        if bad:
+            raise SystemExit(f"window {bad[0]} has {len(seqs[bad[0]])} letters, not {w}")
+        x = code[np.frombuffer("".join(chunk).encode("ascii"), np.uint8)]
+        if (x == 255).any():
+            raise SystemExit(f"windows {a}..{a + len(chunk) - 1} have letters other than A/C/G/T")
+        ids[a:a + len(chunk), 1:] = lut[(x.reshape(len(chunk), w // K, K).astype(np.int64) * pw).sum(-1)]
     n = min(256, len(seqs))
     ref = tok(list(seqs[:n]))["input_ids"]
     for i in range(n):
@@ -98,10 +131,55 @@ def token_ids(seqs, tok):
     return ids
 
 
+def cut_windows(ids, y, w):
+    """Cut every data window (ids (n, D/6+1), labels (n, D)) into D // w back-to-back pieces of w
+    letters: the pieces' tokens are slices of the window's tokens (w is a multiple of 6), with
+    <cls> in front. Letters after the last whole piece are dropped (none when w divides D)."""
+    D = y.shape[1]
+    if w == D:
+        return ids, y
+    p, t = D // w, w // K
+    out = np.empty((len(ids) * p, t + 1), np.int64)
+    out[:, 0] = ids[0, 0]
+    out[:, 1:] = ids[:, 1:1 + p * t].reshape(-1, t)
+    return out, np.ascontiguousarray(y[:, :p * w]).reshape(-1, w)
+
+
+def context_windows(d, pad):
+    """The 600-letter test windows read inside 600 + 2*pad letters of genome (pad more on each
+    side, in the gene's direction; the middle 600 are the original window). Windows that would
+    run past a chromosome end or take in a letter other than A/C/G/T are left out.
+    Returns (sequences, indices of the windows kept)."""
+    by_c, got = defaultdict(list), {}
+    for i, c in enumerate(d["chrom"]):
+        by_c[c].append(i)
+    w = WINDOW + 2 * pad
+    for c in sorted(by_c, key=gdata.CHROMS.index):
+        seq = gdata.load_chrom(c)
+        for i in by_c[c]:
+            g0 = d["start"][i] - pad
+            if g0 < 1 or g0 + w - 1 > len(seq):
+                continue
+            s = gdata.pp_window(seq, g0, 1 if d["strand"][i] == "+" else -1, w)
+            if set(s) <= set("ACGT"):
+                if s[pad:pad + WINDOW] != d["sequence"][i]:
+                    raise SystemExit(f"test window {i}: its genome context does not hold it")
+                got[i] = s
+        del seq
+    kept = np.array(sorted(got), np.int64)
+    return [got[i] for i in kept], kept
+
+
+def data_window(path):
+    import pyarrow.parquet as pq
+    return pq.read_schema(path).field("labels").type.list_size
+
+
 # ----------------------------------------------------------------------------- model
 def build_head(torch, nn):
     class PerPositionHead(nn.Module):
-        """(batch, 101, 512) last-layer vectors -> (batch, 600, 3) scores."""
+        """(batch, T+1, 512) last-layer vectors -> (batch, 6T, 3) scores (T = 100 for 600 letters).
+        The same weights for any T: the MLP works on one token at a time."""
 
         def __init__(self, dim=512):
             super().__init__()
@@ -111,9 +189,10 @@ def build_head(torch, nn):
                                      nn.Linear(256, K * 3))
 
         def forward(self, h):
-            h = (h[:, 1:, :] - self.mean) / self.std           # drop <cls>: (B, 100, 512)
-            out = self.mlp(h)                                   # (B, 100, 18)
-            return out.view(h.shape[0], TOKENS, K, 3).reshape(h.shape[0], WINDOW, 3)
+            h = (h[:, 1:, :] - self.mean) / self.std           # drop <cls>: (B, T, 512)
+            out = self.mlp(h)                                   # (B, T, 18)
+            b, t = h.shape[:2]
+            return out.view(b, t, K, 3).reshape(b, t * K, 3)
     return PerPositionHead()
 
 
@@ -136,13 +215,17 @@ class Backbone:
                                    self.torch).float()
 
 
-def predict(head, bb, ids, torch, batch=256):
-    """Softmax probabilities (n, 600, 3), float16."""
+def predict(head, bb, ids, torch, batch=None, keep=None):
+    """Softmax probabilities (n, W, 3), float16; keep=(a, b): only letters a..b-1 of each window.
+    batch: windows per forward pass (default: 256 windows of 600 letters' worth)."""
     head.eval()
-    out = np.empty((len(ids), WINDOW, 3), np.float16)
+    w = (ids.shape[1] - 1) * K
+    batch = batch or max(1, 256 * WINDOW // w)
+    a0, a1 = keep or (0, w)
+    out = np.empty((len(ids), a1 - a0, 3), np.float16)
     with torch.no_grad():
         for a in range(0, len(ids), batch):
-            p = torch.softmax(head(bb(ids[a:a + batch])), -1)
+            p = torch.softmax(head(bb(ids[a:a + batch]))[:, a0:a1], -1)
             out[a:a + len(p)] = p.cpu().numpy().astype(np.float16)
     return out
 
@@ -263,26 +346,28 @@ def gene_records(ps_genes):
     return recs
 
 
-def scan_gene(seq, head, bb, tok, torch):
-    """Scores (L, 3) along a gene: 600-base windows starting every 300 bases (the last one
+def scan_gene(seq, head, bb, tok, torch, w=WINDOW):
+    """Scores (L, 3) along a gene: w-base windows starting every w/2 bases (the last one
     ending at the gene's end); every base takes the window where it is nearest the middle."""
     L = len(seq)
-    starts = list(range(0, L - WINDOW + 1, WINDOW // 2))
-    if starts[-1] != L - WINDOW:
-        starts.append(L - WINDOW)
-    wins = [seq[s:s + WINDOW] for s in starts]
-    bad = [i for i, w in enumerate(wins) if not set(w) <= set("ACGT")]
+    if L < w:
+        raise SystemExit(f"a sequence of {L:,} bases is shorter than the {w:,}-base window")
+    starts = list(range(0, L - w + 1, w // 2))
+    if starts[-1] != L - w:
+        starts.append(L - w)
+    wins = [seq[s:s + w] for s in starts]
+    bad = [i for i, x in enumerate(wins) if not set(x) <= set("ACGT")]
     if bad:
         raise SystemExit(f"windows {bad} have letters other than A/C/G/T")
-    P = predict(head, bb, torch.from_numpy(token_ids(wins, tok)), torch).astype(np.float32)
-    centres = np.array(starts) + WINDOW // 2
+    P = predict(head, bb, torch.from_numpy(token_ids(wins, tok, w)), torch).astype(np.float32)
+    centres = np.array(starts) + w // 2
     b = np.arange(L)
     j = np.clip(np.searchsorted(centres, b), 1, len(centres) - 1)
     j = np.where(np.abs(b - centres[j - 1]) <= np.abs(centres[j] - b), j - 1, j)
     return P[j, b - np.array(starts)[j]], len(starts)
 
 
-def score_genes(head, bb, tok, torch, n_genes=None):
+def score_genes(head, bb, tok, torch, n_genes=None, w=WINDOW):
     ps = json.loads((ROOT / "results" / "position_scan.json").read_text())["genes"]
     syms = list(ps)[:n_genes] if n_genes else list(ps)
     recs = gene_records({s: ps[s] for s in syms})
@@ -296,7 +381,7 @@ def score_genes(head, bb, tok, torch, n_genes=None):
                  "scored_span": b1 - b0 == ps[sym]["length"]}
         if not all(check.values()):
             raise SystemExit(f"{sym}: the gene built from GENCODE differs from the scan's {check}")
-        sc, n_win = scan_gene(fr["seq"], head, bb, tok, torch)
+        sc, n_win = scan_gene(fr["seq"], head, bb, tok, torch, w)
         units = np.arange(len(sc))
         row = {"gene": sym, "chrom": f"chr{ps[sym]['chrom']}", "strand": ps[sym]["strand"],
                "scored_bases": b1 - b0, "windows": n_win}
@@ -393,12 +478,25 @@ def example_window(i, seq, name, y, P, out):
 # ----------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description="Per-position ('where') model, version 1.")
-    ap.add_argument("--data", default="per_position_80_20", help="folder in data/genome/")
-    ap.add_argument("--run", help="results folder name (default per_position[_smoke])")
+    ap.add_argument("--data", default="per_position_80_20",
+                    help="folder in data/genome/ with train.parquet and val.parquet")
+    ap.add_argument("--test-data", default="per_position_80_20",
+                    help="folder in data/genome/ whose test.parquet (600-letter windows) is scored")
+    ap.add_argument("--window", type=int, help="letters per window the model reads (default: the "
+                    "data's); smaller: every data window is cut into back-to-back pieces")
+    ap.add_argument("--run", help="results folder name (default per_position; _smoke added in smoke)")
     ap.add_argument("--smoke", action="store_true", help="a few windows, 2 epochs, 2 genes")
     ap.add_argument("--class-weight", default="1,1,1", help="none,acceptor,donor loss weights")
     ap.add_argument("--max-epochs", type=int, default=100)
     ap.add_argument("--patience", type=int, default=20)
+    ap.add_argument("--min-delta", type=float, default=1e-4,
+                    help="fall in validation loss that counts as better (first run: 1e-4)")
+    ap.add_argument("--epoch-bases", type=int,
+                    help="training letters per epoch (default: one pass over the train windows)")
+    ap.add_argument("--batch-bases", type=int, default=128 * WINDOW,
+                    help="letters per training batch (default 76,800 = 128 windows of 600)")
+    ap.add_argument("--val-bases", type=int, help="validation letters (default: all val windows; "
+                    "less: a seeded subset of whole data windows)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--score-only", action="store_true", help="score the saved head again")
     args = ap.parse_args()
@@ -408,24 +506,57 @@ def main():
     from transformers import AutoTokenizer
 
     w = [float(v) for v in args.class_weight.split(",")]
-    run = args.run or ("per_position" + ("_smoke" if args.smoke else ""))
+    run = (args.run or "per_position") + ("_smoke" if args.smoke else "")
     out = RESULTS_DIR / run
     folder = GENOME_DIR / args.data
+    D = data_window(folder / "train.parquet")
+    W = args.window or D
+    if W % K or W < WINDOW or W > D or W // K + 1 > MAX_TOKENS:
+        raise SystemExit(f"--window {W}: needs a multiple of {K}, from {WINDOW} to the data's {D}")
+    T = W // K
+    pad = (W - WINDOW) // 2                      # context added on each side of a test window
     store = EMB_DIR / model_slug(MODEL) / (args.data + ("_smoke" if args.smoke else "")) / run
     store.mkdir(parents=True, exist_ok=True)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"run {run}: data {rel(folder)}, class weights {w}, device {dev}"
+    print(f"run {run}: data {rel(folder)} ({D:,}-letter windows), model window {W:,} letters "
+          f"({T} tokens), class weights {w}, device {dev}"
           + (f" ({torch.cuda.get_device_name(0)})" if dev.type == "cuda" else "")
           + ("  [SMOKE: not a result]" if args.smoke else ""), flush=True)
     tok = AutoTokenizer.from_pretrained(MODEL, revision=REVISION, trust_remote_code=True)
 
     data, ids, y = {}, {}, {}
-    for sp in SPLITS:
-        n = SMOKE_ROWS[sp] if args.smoke else None
-        data[sp], y[sp] = gdata.read_pp(folder / f"{sp}.parquet", n)
-        ids[sp] = torch.from_numpy(token_ids(data[sp]["sequence"], tok))
-        print(f"{sp:<6} {len(y[sp]):>8,} windows: X {tuple(ids[sp].shape)} token ids, "
-              f"Y {y[sp].shape} labels", flush=True)
+    for sp in ("train", "val"):
+        n = max(8, SMOKE_ROWS[sp] * WINDOW // D) if args.smoke else None
+        d, yy = gdata.read_pp(folder / f"{sp}.parquet", n)
+        if yy.shape[1] != D:
+            raise SystemExit(f"{sp}.parquet has {yy.shape[1]}-letter windows, train.parquet {D}")
+        if sp == "val" and args.val_bases and len(yy) * D > args.val_bases:
+            keep = np.sort(np.random.default_rng([args.seed, 7]).choice(
+                len(yy), max(1, round(args.val_bases / D)), replace=False))
+            d = {k: [v[i] for i in keep] for k, v in d.items()}
+            yy = yy[keep]
+        ii, y[sp] = cut_windows(token_ids(d.pop("sequence"), tok, D), yy, W)
+        ids[sp], data[sp] = torch.from_numpy(ii), d
+        del ii, yy
+        print(f"{sp:<6} {len(d['chrom']):>8,} data windows -> {len(y[sp]):,} windows: X "
+              f"{tuple(ids[sp].shape)} token ids, Y {y[sp].shape} labels", flush=True)
+    td, ty = gdata.read_pp(GENOME_DIR / args.test_data / "test.parquet",
+                           SMOKE_ROWS["test"] if args.smoke else None)
+    if ty.shape[1] != WINDOW:
+        raise SystemExit(f"--test-data must hold {WINDOW}-letter windows")
+    n_test_all = len(ty)
+    if pad:
+        print(f"reading every test window inside {W:,} letters of genome ...", flush=True)
+        tseq, kept = context_windows(td, pad)
+    else:
+        tseq, kept = td["sequence"], np.arange(len(ty))
+    ids["test"] = torch.from_numpy(token_ids(tseq, tok, W))
+    del tseq
+    data["test"] = {k: [v[i] for i in kept] for k, v in td.items()}
+    y["test"] = ty[kept]
+    print(f"test   {len(kept):,} of {n_test_all:,} test windows of {rel(GENOME_DIR / args.test_data)}"
+          f": X {tuple(ids['test'].shape)} token ids, scored on letters {pad}..{pad + WINDOW - 1}",
+          flush=True)
     counts = {sp: {"windows": int(len(y[sp])),
                    "chromosomes": sorted(set(data[sp]["chrom"]), key=gdata.CHROMS.index),
                    **{nm: int((y[sp] == c).sum()) for c, nm in enumerate(CLASS_NAMES)},
@@ -438,18 +569,30 @@ def main():
     head_path = store / "head.pt"
     hist, best, train_secs = [], None, None
     loss_fn = nn.CrossEntropyLoss(weight=torch.tensor(w, device=dev), ignore_index=IGNORE)
+    n_train = len(y["train"])
+    per_epoch = n_train if args.epoch_bases is None else max(1, round(args.epoch_bases / W))
+    if args.smoke:
+        per_epoch = min(per_epoch, n_train)
+    bsz = max(1, round(args.batch_bases / W))
+    n_norm = min(max(1, round(NORM_WINDOWS * TOKENS / T)), n_train)   # 102,400 tokens
+    nb_fwd = max(1, 256 * WINDOW // W)
+    print(f"training: {per_epoch:,} windows ({per_epoch * W:,} letters) per epoch, batches of "
+          f"{bsz} windows ({bsz * W:,} letters), validation {len(y['val']):,} windows "
+          f"({y['val'].size:,} letters), min delta {args.min_delta}", flush=True)
     if args.score_only:
         ck = torch.load(head_path, map_location=dev)
+        if ck.get("window", WINDOW) != W:
+            raise SystemExit(f"{rel(head_path)} was trained on {ck.get('window', WINDOW)}-letter windows")
         head.load_state_dict(ck["state_dict"])
         hist, best = ck["history"], ck["best"]
         print(f"loaded {rel(head_path)} (epoch {best['epoch']})")
     else:
         # standardisation: mean and SD per dimension over the tokens of 1,024 training windows
+        # of 600 letters (102,400 tokens; for longer windows the same number of tokens)
         rng = np.random.default_rng([args.seed, 5])
-        pick = np.sort(rng.choice(len(ids["train"]), min(NORM_WINDOWS, len(ids["train"])),
-                                  replace=False))
-        hs = torch.cat([bb(ids["train"][pick[a:a + 256]])[:, 1:, :].reshape(-1, 512).cpu()
-                        for a in range(0, len(pick), 256)])
+        pick = np.sort(rng.choice(n_train, n_norm, replace=False))
+        hs = torch.cat([bb(ids["train"][pick[a:a + nb_fwd]])[:, 1:, :].reshape(-1, 512).cpu()
+                        for a in range(0, len(pick), nb_fwd)])
         head.mean.copy_(hs.mean(0).to(dev))
         head.std.copy_(hs.std(0).clamp_min(1e-6).to(dev))
         del hs
@@ -459,13 +602,21 @@ def main():
         max_ep = SMOKE_EPOCHS if args.smoke else args.max_epochs
         best = {"val_loss": float("inf"), "epoch": 0}
         since, t_start = 0, time.time()
+        order, pos = None, n_train          # windows are drawn from a shuffled pass, pass after pass
         for ep in range(1, max_ep + 1):
             head.train()
             t0 = time.time()
-            perm = torch.randperm(len(yt), generator=gen)
+            parts, need = [], per_epoch
+            while need:
+                if pos == n_train:
+                    order, pos = torch.randperm(n_train, generator=gen), 0
+                k = min(need, n_train - pos)
+                parts.append(order[pos:pos + k])
+                pos, need = pos + k, need - k
+            perm = torch.cat(parts)
             tot, nb = 0.0, 0
-            for a in range(0, len(perm), 128):
-                b = perm[a:a + 128]
+            for a in range(0, len(perm), bsz):
+                b = perm[a:a + bsz]
                 logits = head(bb(ids["train"][b]))
                 yb = yt[b].to(dev, non_blocking=True).long()
                 loss = loss_fn(logits.reshape(-1, 3), yb.reshape(-1))
@@ -482,10 +633,11 @@ def main():
                  "val_top_k_donor": vt["donor"], "val_top_k_acceptor": vt["acceptor"],
                  "seconds": round(time.time() - t0, 1)}
             hist.append(h)
-            if vl < best["val_loss"] - 1e-4:
+            if vl < best["val_loss"] - args.min_delta:
                 best = {"val_loss": vl, "epoch": ep, "val_top_k": vt}
                 torch.save({"state_dict": head.state_dict(), "model": MODEL, "revision": REVISION,
-                            "data": args.data, "class_weight": w, "epoch": ep}, head_path)
+                            "data": args.data, "class_weight": w, "epoch": ep, "window": W,
+                            "data_window": D}, head_path)
                 since = 0
             else:
                 since += 1
@@ -503,39 +655,60 @@ def main():
     fig = out / "figures" / "loss_curve.png"
     save_loss_curve(hist, fig, "Per-position model (NT-v2-50M frozen + per-token MLP)"
                     + (" (SMOKE)" if args.smoke else ""),
-                    f"train {len(y['train']):,} windows · validation = chr2, {len(y['val']):,} "
-                    f"windows · loss = cross-entropy per base, class weights {w}",
+                    f"{W:,}-letter windows · {per_epoch:,} train windows per epoch · validation = "
+                    f"chr2, {len(y['val']):,} windows · cross-entropy per base, class weights {w}",
                     best_epoch=best["epoch"])
 
     print("scoring the test windows ...", flush=True)
-    P = predict(head, bb, ids["test"], torch)
+    P = predict(head, bb, ids["test"], torch, keep=(pad, pad + WINDOW))
     np.save(store / "test_probs.npy", P)
     win = score_windows(P, y["test"])
     print(f"  top-k donor {win['top_k']['donor']['top_k']}, acceptor "
           f"{win['top_k']['acceptor']['top_k']}; PR-AUC {win['pr_auc']}; argmax site recall "
           f"{win['argmax']['site_recall_at_argmax']}", flush=True)
+    # the 600-letter run on exactly the same test windows, if some could not be read in context
+    same, base_probs = None, EMB_DIR / model_slug(MODEL) / "per_position_80_20" / "per_position" \
+        / "test_probs.npy"
+    if len(kept) < n_test_all and not args.smoke and args.test_data == "per_position_80_20" \
+            and base_probs.exists():
+        Pb = np.load(base_probs, mmap_mode="r")
+        if len(Pb) == n_test_all:
+            sb = score_windows(np.asarray(Pb[kept]), y["test"])
+            same = {"top_k": {c: sb["top_k"][c]["top_k"] for c in COL}, "pr_auc": sb["pr_auc"]}
+            print(f"  600-letter run on the same {len(kept):,} windows: {same}", flush=True)
     per_chrom = {}
     for c in counts["test"]["chromosomes"]:
         m = np.array(data["test"]["chrom"]) == c
         per_chrom[c] = {"windows": int(m.sum()), **{k: topk_windows(P[m], y["test"][m], k)["top_k"]
                                                      for k in COL}}
     print("scanning the whole genes ...", flush=True)
-    genes = score_genes(head, bb, tok, torch, SMOKE_GENES if args.smoke else None)
+    genes = score_genes(head, bb, tok, torch, SMOKE_GENES if args.smoke else None, W)
     ex_i = pick_example(y["test"])
     ex = example_window(ex_i, data["test"]["sequence"][ex_i], data["test"]["name"][ex_i],
                         y["test"][ex_i], P[ex_i].astype(np.float32), out)
+    ex["context_letters_each_side"] = pad
 
     res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "smoke": args.smoke, "run": run, "data": args.data, "model": MODEL,
-           "revision": REVISION, "backbone": "frozen (no_grad in every step, weights unchanged)",
-           "head": "per token: Linear(512,256) -> ReLU -> Dropout(0.2) -> Linear(256,18); "
-                   "reshape (100,18) -> (600,3); standardised input (mean/SD of 1,024 train windows)",
+           "smoke": args.smoke, "run": run, "data": args.data, "test_data": args.test_data,
+           "model": MODEL, "revision": REVISION,
+           "backbone": "frozen (no_grad in every step, weights unchanged)",
+           "head": f"per token: Linear(512,256) -> ReLU -> Dropout(0.2) -> Linear(256,18); "
+                   f"reshape ({T},18) -> ({W},3); standardised input (mean/SD over the tokens of "
+                   f"{n_norm:,} train windows)",
            "head_parameters": int(n_params), "class_weight": w,
-           "recipe": f"Adam lr 1e-3, batch 128 windows, cross-entropy per base (ignore -100), "
-                     f"early stopping on val loss (patience {args.patience}, at most "
+           "window": W, "data_window": D, "pieces_per_data_window": D // W,
+           "windows_per_epoch": per_epoch, "letters_per_epoch": per_epoch * W,
+           "batch_windows": bsz, "letters_per_batch": bsz * W, "min_delta": args.min_delta,
+           "val_bases_wanted": args.val_bases, "max_epochs": args.max_epochs,
+           "recipe": f"Adam lr 1e-3, batch {bsz} windows of {W:,} letters, cross-entropy per base "
+                     f"(ignore -100), {per_epoch:,} windows per epoch, early stopping on val loss "
+                     f"(patience {args.patience}, min delta {args.min_delta}, at most "
                      f"{SMOKE_EPOCHS if args.smoke else args.max_epochs} epochs), best weights kept",
-           "shapes": {"X": "(600,) letters -> input_ids (101,)", "backbone_out": "(101, 512)",
-                      "head_out": "(600, 3)", "Y": "(600,)"},
+           "shapes": {"X": f"({W},) letters -> input_ids ({T + 1},)",
+                      "backbone_out": f"({T + 1}, 512)", "head_out": f"({W}, 3)", "Y": f"({W},)"},
+           "test_context": {"letters_each_side": pad, "windows": n_test_all, "kept": int(len(kept)),
+                            "left_out": int(n_test_all - len(kept)),
+                            "run_600_same_windows": same},
            "counts": counts, "seed": args.seed, "train_seconds": train_secs,
            "best_epoch": best["epoch"], "epochs_run": len(hist), "best_val_loss": best["val_loss"],
            "best_val_top_k": best.get("val_top_k"), "history": hist,
@@ -555,6 +728,10 @@ def write_report(out, r):
           "is in `runs.json`. The plain-words summary is `summary.md`._", "",
           f"NT-v2-50M {r['backbone']}; head: {r['head']} ({r['head_parameters']:,} weights). "
           f"Recipe: {r['recipe']}. Class weights (none, acceptor, donor): {r['class_weight']}.", "",
+          f"Window: {r.get('window', WINDOW):,} letters. Train and validation data: `{r['data']}`"
+          + (f" ({r['data_window']:,}-letter windows, each cut into {r['pieces_per_data_window']} "
+             f"pieces)" if r.get("pieces_per_data_window", 1) > 1 else "")
+          + f"; test windows: `{r.get('test_data', r['data'])}`.", "",
           "| split | chromosomes | windows | donor bases | acceptor bases | ignored bases |",
           "|---|---|---:|---:|---:|---:|"]
     for sp in SPLITS:
@@ -562,8 +739,19 @@ def write_report(out, r):
                   f"{c[sp]['donor']:,} | {c[sp]['acceptor']:,} | {c[sp]['ignore']:,} |")
     md += ["", f"Kept epoch {r['best_epoch']} of {r['epochs_run']} (validation loss "
            f"{r['best_val_loss']:.5f}); training took {r['train_seconds']} s.", "",
-           "## Test windows", "",
-           "| class | k (true bases) | top-k | PR-AUC | one-site windows | top base = site | within 2 bases |",
+           "## Test windows", ""]
+    tc = r.get("test_context")
+    if tc and tc["letters_each_side"]:
+        md += [f"Each 600-letter test window was read inside {r['window']:,} letters of genome "
+               f"({tc['letters_each_side']:,} more on each side) and scored on its middle 600 "
+               f"letters. {tc['kept']:,} of {tc['windows']:,} windows kept ({tc['left_out']:,} "
+               "would run past a chromosome end or take in a letter other than A/C/G/T)."
+               + (f" The 600-letter run on the same windows: top-k donor "
+                  f"{tc['run_600_same_windows']['top_k']['donor']}, acceptor "
+                  f"{tc['run_600_same_windows']['top_k']['acceptor']}; PR-AUC "
+                  f"{tc['run_600_same_windows']['pr_auc']}." if tc["run_600_same_windows"] else ""),
+               ""]
+    md += ["| class | k (true bases) | top-k | PR-AUC | one-site windows | top base = site | within 2 bases |",
            "|---|---:|---:|---:|---:|---:|---:|"]
     for cl in ("donor", "acceptor"):
         t, o = tw["top_k"][cl], tw["one_site_windows"][cl]

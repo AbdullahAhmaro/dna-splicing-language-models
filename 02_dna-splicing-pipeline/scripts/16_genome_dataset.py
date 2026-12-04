@@ -9,6 +9,8 @@ splice_sites_all, built with the window code of 13_hard_negatives.py.
         --test-chroms chr1,chr3,chr20,chr21 --val-chroms chr2      # another split, new folder
     python scripts/16_genome_dataset.py --per-position --name per_position_80_20 \
         --test-chroms chr1,chr3,chr20,chr21 --val-chroms chr2      # the "where" model's windows
+    python scripts/16_genome_dataset.py --per-position --tile 6000 \
+        --name per_position_tiled6000_80_20 --test-chroms chr1,chr3,chr20,chr21 --val-chroms chr2
 
 --per-position (docs/PER_POSITION_PLAN.md, section 1; code in the "per-position" section below):
 600-base windows in the gene's direction, a label for every base (0 none, 1 acceptor, 2 donor,
@@ -16,6 +18,14 @@ splice_sites_all, built with the window code of 13_hard_negatives.py.
 of the same strand in it labelled, other annotated sites (+-2 bases) ignored, plus some empty
 windows. Written to data/genome/<name>/{train,val,test}.parquet, with counts and checks in
 results/genome_dataset_<name>.{json,md}.
+
+--per-position --tile W (experiment E1, docs/EXPERIMENTS.md): the same labels, but the windows
+TILE the genes instead of being cut around single sites: every MANE transcript with an intron,
+plus 1,000 bases on each side (the region step 22 scans), regions of one strand merged where they
+overlap, cut into back-to-back W-base windows from a seeded random start. So every base of every
+gene is in exactly one window, and the windows hold the sites, the introns and their GT/AG
+look-alikes in their natural numbers. Train and validation only (the test genes are scored by
+step 22, the test windows of per_position_80_20 by step 21).
 
 Why. splice_sites_all has 33,000 windows; the advisor asked for 70,000-100,000+.
 
@@ -1030,34 +1040,34 @@ def pp_site_tables(genes, chrom):
     return tab, conflict
 
 
-def pp_window(seq, g0, strand):
-    """The 600 bases at genome positions g0 .. g0+599 (1-based), in the gene's direction."""
-    w = seq[g0 - 1:g0 - 1 + PP_WINDOW]
-    return w if strand == 1 else w.translate(PP_COMP)[::-1]
+def pp_window(seq, g0, strand, w=PP_WINDOW):
+    """The w bases at genome positions g0 .. g0+w-1 (1-based), in the gene's direction."""
+    s = seq[g0 - 1:g0 - 1 + w]
+    return s if strand == 1 else s.translate(PP_COMP)[::-1]
 
 
-def pp_index(g, g0, strand):
-    """Index in the oriented window of genome position g (numpy arrays welcome)."""
-    return g - g0 if strand == 1 else g0 + PP_WINDOW - 1 - g
+def pp_index(g, g0, strand, w=PP_WINDOW):
+    """Index in the oriented w-base window of genome position g (numpy arrays welcome)."""
+    return g - g0 if strand == 1 else g0 + w - 1 - g
 
 
-def pp_labels(g0, strand, ann, mane_pos, mane_lab, conflict_pos):
-    """The 600 labels of the window starting at g0. ann = every annotated site (GENCODE + MANE,
+def pp_labels(g0, strand, ann, mane_pos, mane_lab, conflict_pos, w=PP_WINDOW):
+    """The w labels of the window starting at g0. ann = every annotated site (GENCODE + MANE,
     both strands, sorted); mane_pos/mane_lab = MANE sites of this strand (sorted) and their
     labels; conflict_pos = MANE positions of this strand with two labels."""
-    y = np.zeros(PP_WINDOW, np.int8)
-    g1 = g0 + PP_WINDOW - 1
+    y = np.zeros(w, np.int8)
+    g1 = g0 + w - 1
     a, b = np.searchsorted(ann, [g0 - PP_IGNORE_NEAR, g1 + PP_IGNORE_NEAR + 1])
     m, n = np.searchsorted(mane_pos, [g0, g1 + 1])
     labelled = set(mane_pos[m:n].tolist())
     for s in ann[a:b]:                         # other transcripts' sites (and other strand's)
         if s in labelled:
             continue
-        i = pp_index(np.arange(s - PP_IGNORE_NEAR, s + PP_IGNORE_NEAR + 1), g0, strand)
-        i = i[(i >= 0) & (i < PP_WINDOW)]
+        i = pp_index(np.arange(s - PP_IGNORE_NEAR, s + PP_IGNORE_NEAR + 1), g0, strand, w)
+        i = i[(i >= 0) & (i < w)]
         y[i] = PP_IGNORE
     for s, lab in zip(mane_pos[m:n], mane_lab[m:n]):
-        y[pp_index(s, g0, strand)] = PP_IGNORE if s in conflict_pos else lab
+        y[pp_index(s, g0, strand, w)] = PP_IGNORE if s in conflict_pos else lab
     return y
 
 
@@ -1149,15 +1159,96 @@ def build_per_position(layout):
     return {sp: r for sp, r in rows.items() if r}, info
 
 
+PP_TILE_FLANK = 1000          # --tile: bases kept before and after each transcript (as step 22)
+
+
+def build_per_position_tiled(layout, w):
+    """--tile w: back-to-back w-base windows over every MANE gene with an intron (+- PP_TILE_FLANK
+    bases), in the gene's direction, labelled exactly as pp_labels does for the 600-base windows.
+    Regions of one strand are merged where they overlap, so no base is in two windows of the same
+    strand. Train and validation chromosomes only. Returns ({split: rows}, build info)."""
+    chrom_split = {c: sp for sp, cs in layout.items() for c in cs}
+    print("Parsing MANE ...")
+    mane = parse_mane()
+    genes = sorted([t for t in mane if t["chrom"] in CHROMS and len(t["exons"]) >= 2],
+                   key=lambda t: (CHROMS.index(t["chrom"]), t["start"], t["transcript_id"]))
+    print(f"  {len(genes):,} MANE Select transcripts with at least one intron on chr1-22/X/Y")
+    print("Parsing GENCODE ...")
+    sites, _, gc_info = parse_gencode()
+    for t in genes:                                   # MANE counts as annotated too
+        ex = sorted(t["exons"])
+        sites[t["chrom"]].update(s for s, _ in ex[1:])
+        sites[t["chrom"]].update(e for _, e in ex[:-1])
+    rows = {"train": [], "val": []}
+    info = {"window": w, "flank": PP_TILE_FLANK, "regions": 0, "region_bases": 0,
+            "transcripts": 0, "windows_skipped_off_chromosome": 0, "windows_skipped_not_ACGT": 0,
+            "gencode_transcripts": gc_info["transcripts"]}
+    t0 = time.time()
+    for ci, c in enumerate(CHROMS):
+        sp = chrom_split.get(c, "train")
+        gc = [t for t in genes if t["chrom"] == c]
+        if sp == "test" or not gc:
+            continue
+        seq = load_chrom(c)
+        L = len(seq)
+        ann = np.array(sorted(sites[c]), np.int64)
+        tab, conflict = pp_site_tables(gc, c)
+        rng = np.random.default_rng([SEED, 14, ci])
+        for s in (1, -1):
+            mane_pos = np.array(sorted(tab[s]), np.int64)
+            mane_lab = np.array([tab[s][p] for p in sorted(tab[s])], np.int8)
+            conf = {p for st, p in conflict if st == s}
+            regions = []                                  # [lo, hi, transcripts], 1-based, inclusive
+            for t in sorted((t for t in gc if t["strand"] == s), key=lambda t: t["start"]):
+                lo, hi = t["start"] - PP_TILE_FLANK, t["end"] + PP_TILE_FLANK
+                if regions and lo <= regions[-1][1] + 1:
+                    regions[-1][1] = max(regions[-1][1], hi)
+                    regions[-1][2].append(t)
+                else:
+                    regions.append([lo, hi, [t]])
+            for lo, hi, members in regions:
+                info["regions"] += 1
+                info["region_bases"] += hi - lo + 1
+                info["transcripts"] += len(members)
+                g0 = lo - int(rng.integers(w))            # seeded random start of the tiling
+                while g0 <= hi:
+                    g1 = g0 + w - 1
+                    win = pp_window(seq, g0, s, w) if g0 >= 1 and g1 <= L else ""
+                    if not win:
+                        info["windows_skipped_off_chromosome"] += 1
+                    elif not set(win) <= set("ACGT"):
+                        info["windows_skipped_not_ACGT"] += 1
+                    else:
+                        inside = [t for t in members if t["start"] - PP_TILE_FLANK <= g1
+                                  and t["end"] + PP_TILE_FLANK >= g0]
+                        rows[sp].append({
+                            "sequence": win,
+                            "labels": pp_labels(g0, s, ann, mane_pos, mane_lab, conf, w),
+                            "chrom": c, "start": g0, "strand": "+" if s == 1 else "-",
+                            "gene": ",".join(t["symbol"] for t in inside),
+                            "transcript_id": ",".join(t["transcript_id"] for t in inside),
+                            "kind": "tile", "anchor_offset": -1, "anchor_label": 0})
+                    g0 += w
+        del seq
+        print(f"  {c:<6} {len(gc):>5} genes ({sp})  -> " + ", ".join(
+            f"{k} {len(v):,}" for k, v in rows.items() if v) + f"  ({time.time() - t0:.0f}s)",
+            flush=True)
+    for sp in rows:
+        perm = np.random.default_rng([SEED, 12, SPLIT_ID[sp]]).permutation(len(rows[sp]))
+        rows[sp] = [rows[sp][i] for i in perm]
+    return {sp: r for sp, r in rows.items() if r}, info
+
+
 def write_pp_parquet(rows, path):
     import pyarrow as pa
     import pyarrow.parquet as pq
 
+    w = len(rows[0]["labels"])
     lab = np.stack([r["labels"] for r in rows]).reshape(-1)
     cols = {
         "sequence": pa.array([r["sequence"] for r in rows], pa.string()),
-        "labels": pa.FixedSizeListArray.from_arrays(pa.array(lab, pa.int8()), PP_WINDOW),
-        "name": pa.array([f"{r['chrom']}:{r['start'] - 1}-{r['start'] - 1 + PP_WINDOW}"
+        "labels": pa.FixedSizeListArray.from_arrays(pa.array(lab, pa.int8()), w),
+        "name": pa.array([f"{r['chrom']}:{r['start'] - 1}-{r['start'] - 1 + w}"
                           f"({r['strand']})" for r in rows], pa.string()),
         **{k: pa.array([r[k] for r in rows], t) for k, t in (
             ("chrom", pa.string()), ("start", pa.int64()), ("strand", pa.string()),
@@ -1168,14 +1259,15 @@ def write_pp_parquet(rows, path):
 
 
 def read_pp(path, n=None):
-    """A per-position split: (columns as lists, labels as an (n, 600) int8 array)."""
+    """A per-position split: (columns as lists, labels as an (n, window) int8 array; window =
+    600, or the --tile length)."""
     import pyarrow.parquet as pq
 
     t = pq.read_table(path)
     if n is not None:
         t = t.slice(0, n)
     lab = t.column("labels").combine_chunks()
-    y = lab.flatten().to_numpy(zero_copy_only=False).astype(np.int8).reshape(-1, PP_WINDOW)
+    y = lab.flatten().to_numpy(zero_copy_only=False).astype(np.int8).reshape(-1, lab.type.list_size)
     return t.drop(["labels"]).to_pydict(), y
 
 
@@ -1185,19 +1277,21 @@ def checks_pp(out_dir, name, layout, build_info, sources, man):
            "name": name, "folder": str(out_dir.relative_to(DATA_DIR.parent)),
            "layout": {sp: sorted(cs, key=CHROMS.index) for sp, cs in layout.items()},
            "sources": sources, "chromosomes": man, "build": build_info,
-           "settings": {"window": PP_WINDOW, "ignore_label": PP_IGNORE,
+           "settings": {"window": build_info.get("window", PP_WINDOW), "ignore_label": PP_IGNORE,
                         "ignore_near_bases": PP_IGNORE_NEAR,
-                        "empty_windows_per_intron": PP_EMPTY_PER_INTRON},
+                        **({"tiled": True, "flank": build_info["flank"]} if build_info.get("window")
+                           else {"empty_windows_per_intron": PP_EMPTY_PER_INTRON})},
            "splits": {}}
     seqs = {}
     for sp in sp_list:
         d, y = read_pp(out_dir / f"{sp}.parquet")
+        W = y.shape[1]
         kind = np.array(d["kind"])
         nsite = ((y == 1) | (y == 2)).sum(1)
         seqs[sp] = set(d["sequence"])
         # motif check: donor = last exon base, so GT follows; acceptor = first exon base, AG before
         # (sites at the very edge, with no room for the two letters, are left out of this check)
-        wi, bi = np.nonzero(y[:, :PP_WINDOW - 2] == 2)
+        wi, bi = np.nonzero(y[:, :W - 2] == 2)
         gt = np.mean([d["sequence"][w][b + 1:b + 3] == "GT" for w, b in zip(wi, bi)])
         wi, bi = np.nonzero(y[:, 2:] == 1)
         ag = np.mean([d["sequence"][w][b:b + 2] == "AG" for w, b in zip(wi, bi)])
@@ -1212,14 +1306,15 @@ def checks_pp(out_dir, name, layout, build_info, sources, man):
         for c, ii in by_c.items():
             seq = load_chrom(c)
             for i in ii:
-                ok += pp_window(seq, d["start"][i], 1 if d["strand"][i] == "+" else -1) \
+                ok += pp_window(seq, d["start"][i], 1 if d["strand"][i] == "+" else -1, W) \
                     == d["sequence"][i]
         hist = Counter(np.minimum(nsite, 3).tolist())
         res["splits"][sp] = {
             "chromosomes": sorted(set(d["chrom"]), key=CHROMS.index),
-            "windows": int(len(kind)), "site_windows": int((kind == "site").sum()),
+            "windows": int(len(kind)), "window_bases": int(W),
+            "site_windows": int((kind == "site").sum()), "tile_windows": int((kind == "tile").sum()),
             "empty_windows": int((kind == "empty").sum()),
-            "genes": len(set(d["transcript_id"])),
+            "genes": len({t for ts in d["transcript_id"] for t in ts.split(",") if t}),
             "windows_by_sites": {"0": hist[0], "1": hist[1], "2": hist[2], "3+": hist[3]},
             "bases": {"none": int((y == 0).sum()), "acceptor": int((y == 1).sum()),
                       "donor": int((y == 2).sum()), "ignore": int((y == PP_IGNORE).sum())},
@@ -1227,7 +1322,8 @@ def checks_pp(out_dir, name, layout, build_info, sources, man):
             "acceptors_with_AG_before": round(float(ag), 4),
             "anchor_offset": {"min": int(off.min()), "max": int(off.max()),
                               "mean": round(float(off.mean()), 1),
-                              "per_100_bases": np.bincount(off // 100, minlength=6).tolist()},
+                              "per_100_bases": np.bincount(off // 100, minlength=6).tolist()}
+            if len(off) else None,
             "genome_spot_check": {"checked": int(len(idx)), "match": int(ok)}}
     for sp in sp_list:
         want = layout.get(sp) or (set(CHROMS) - set().union(*layout.values()))
@@ -1239,7 +1335,56 @@ def checks_pp(out_dir, name, layout, build_info, sources, man):
     return res
 
 
+def write_pp_tiled_report(res):
+    name, S, b = res["name"], res["splits"], res["build"]
+    W = res["settings"]["window"]
+    md = [f"# Per-position dataset `{name}` (genes tiled into {W:,}-base windows): counts and checks",
+          "", f"_Made by `scripts/16_genome_dataset.py --per-position --tile {W} --name {name}` on "
+          f"{res['generated_utc'][:16]} UTC; every number is in `results/genome_dataset_{name}.json`. "
+          f"Files: `{res['folder']}/` (git-ignored)._", "",
+          f"**What one example is.** X = {W:,} letters of DNA, read in the gene's direction (genes "
+          f"on the − strand are reverse-complemented). Y = {W:,} numbers, one per letter: 0 none, "
+          "1 acceptor (first base of an exon), 2 donor (last base of an exon), −100 ignore. The "
+          "labels follow exactly the rules of `per_position_80_20`.", "",
+          "**How the windows were cut** (experiment E1, `docs/EXPERIMENTS.md`):", "",
+          f"- Every MANE Select transcript with an intron, plus {b['flank']:,} bases on each side "
+          "(the region step 22 scans). Regions of one strand that overlap are merged.",
+          f"- Each region is cut into back-to-back {W:,}-base windows, starting at a seeded random "
+          "place before the region. So every base of every gene is in one window, and sites, introns "
+          "and intron GT/AG look-alikes appear in their natural numbers (no window is cut around a "
+          "site).",
+          "- All MANE sites of the strand are labelled; sites of other GENCODE transcripts (and of "
+          f"the other strand), and their neighbours within {PP_IGNORE_NEAR} bases, are −100.",
+          "- Train and validation only: " + "; ".join(f"{sp} = {', '.join(v['chromosomes'])}"
+                                                      for sp, v in S.items())
+          + ". The test genes are scored by `scripts/22_per_position_genes.py`.", "",
+          "| split | windows | bases | donor bases | acceptor bases | ignored bases | bases per donor "
+          "| windows with 0 / 1 / 2 / 3+ sites | genes |",
+          "|---|---:|---:|---:|---:|---:|---:|---|---:|"]
+    for sp, v in S.items():
+        h, bb = v["windows_by_sites"], v["bases"]
+        nb = v["windows"] * W
+        md.append(f"| {sp} | {v['windows']:,} | {nb:,} | {bb['donor']:,} | {bb['acceptor']:,} | "
+                  f"{bb['ignore']:,} | {nb / max(bb['donor'], 1):,.0f} | {h['0']:,} / {h['1']:,} / "
+                  f"{h['2']:,} / {h['3+']:,} | {v['genes']:,} |")
+    md += ["", f"Regions: {b['regions']:,} ({b['transcripts']:,} transcripts, "
+           f"{b['region_bases']:,} bases). Windows left out: {b['windows_skipped_off_chromosome']} "
+           f"past a chromosome end, {b['windows_skipped_not_ACGT']} with a letter other than A/C/G/T.",
+           "", "## Checks", ""]
+    for sp, v in S.items():
+        md.append(f"- {sp}: donors with GT after {100 * v['donors_with_GT_after']:.1f}%, acceptors "
+                  f"with AG before {100 * v['acceptors_with_AG_before']:.1f}%; windows equal the "
+                  f"genome: {v['genome_spot_check']['match']}/{v['genome_spot_check']['checked']} "
+                  "sampled.")
+    md += ["- Identical sequences in two splits: " + ", ".join(
+        f"{k.replace('_and_', ' and ')} {n:,}" for k, n in
+        res["identical_sequences_between_splits"].items()) + ".", ""]
+    (RESULTS_DIR / f"genome_dataset_{name}.md").write_text("\n".join(md))
+
+
 def write_pp_report(res):
+    if res["settings"].get("tiled"):
+        return write_pp_tiled_report(res)
     name, S = res["name"], res["splits"]
     md = [f"# Per-position dataset `{name}`: counts and checks", "",
           f"_Made by `scripts/16_genome_dataset.py --per-position --name {name}` on "
@@ -1300,12 +1445,16 @@ def build_per_position_split(args, layout):
     sources = checksums()
     man = extract_chromosomes()
     want = {sp: sorted(cs, key=CHROMS.index) for sp, cs in layout.items()}
+    kind = f"per_position_tiled{args.tile}" if args.tile else "per_position"
     old = read_json(info_path, default=None)
-    if old and (old.get("layout") != want or old.get("kind") != "per_position") and not args.rebuild:
+    if old and (old.get("layout") != want or old.get("kind") != kind) and not args.rebuild:
         raise SystemExit(f"{out_dir} holds another dataset; use a new --name (or --rebuild)")
     if args.rebuild or not old:
-        splits, info = build_per_position(layout)
-        info.update(layout=want, kind="per_position")
+        if args.tile:
+            splits, info = build_per_position_tiled(layout, args.tile)
+        else:
+            splits, info = build_per_position(layout)
+        info.update(layout=want, kind=kind)
         for sp, rows in splits.items():
             write_pp_parquet(rows, out_dir / f"{sp}.parquet")
         write_json_atomic(info_path, info)
@@ -1327,7 +1476,11 @@ def main():
     ap.add_argument("--val-chroms", help="with --name: validation chromosomes (from train)")
     ap.add_argument("--per-position", action="store_true",
                     help="with --name: 600-base windows with a label for every base (the 'where' model)")
+    ap.add_argument("--tile", type=int, metavar="W",
+                    help="with --per-position: tile the genes into W-base windows (W a multiple of 6)")
     args = ap.parse_args()
+    if args.tile is not None and (not args.per_position or args.tile <= 0 or args.tile % 6):
+        raise SystemExit("--tile W goes with --per-position, and W must be a multiple of 6")
     if args.per_position:
         if not (args.name and args.test_chroms):
             raise SystemExit("--per-position needs --name and --test-chroms")

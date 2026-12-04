@@ -5,10 +5,16 @@ Step 22: score the trained per-position model (step 21) on ALL MANE genes of the
     python scripts/22_per_position_genes.py --smoke      # 10 chr21 genes, to test the script
     python scripts/22_per_position_genes.py              # every MANE gene on chr1, chr3, chr20, chr21
     python scripts/22_per_position_genes.py --report-only   # rebuild report.md from genes.json
+    python scripts/22_per_position_genes.py --run e1_ctx6000 --data per_position_tiled6000_80_20
 On the cluster: hpc/submit.sh -p l40s hpc/per_position_genes.sbatch [arguments]
+(hpc/pp_experiment.sbatch runs step 21 and then this script for one experiment.)
 
 Nothing is trained or changed. The head is the one step 21 kept (early stopping):
-data/emb/<model>/per_position_80_20/per_position/head.pt. The DNA model is the same frozen NT-v2-50M.
+data/emb/<model>/<data>/<run>/head.pt (first run: per_position_80_20/per_position). The DNA model is
+the same frozen NT-v2-50M. The window W is the one the head was trained with (600 for the first
+run): W-letter windows every W/2 letters, each letter taken from the window where it is most
+central. A gene shorter than W gets more flank (to W letters), so it still fills one window.
+Results go to results/per_position_genes/ for the first run, else results/<run>_genes/.
 
 Genes: every MANE Select transcript (MANE v1.3, as in 16_genome_dataset) on the test chromosomes
 with at least one intron. The scored span is the transcript, start to end; the scanned sequence
@@ -59,9 +65,11 @@ LENGTH_BINS = [("under 4 kb", 0, 4_000), ("4-25 kb (as the 15 genes)", 4_000, 25
                ("25-100 kb", 25_001, 100_000), ("100 kb and over", 100_000, 10**12)]
 
 
-def rec_of(t, seq):
-    """A MANE transcript as a 10_scan_gene record (only this transcript)."""
-    lo, hi = t["start"] - pp.FLANK, t["end"] + pp.FLANK
+def rec_of(t, seq, w=pp.WINDOW):
+    """A MANE transcript as a 10_scan_gene record (only this transcript). Flank: 1,000 letters
+    on each side, more if the region would be shorter than one w-letter window."""
+    flank = max(pp.FLANK, -(-(w - (t["end"] - t["start"] + 1)) // 2))
+    lo, hi = t["start"] - flank, t["end"] + flank
     if lo < 1 or hi > len(seq):
         return None
     ex = [list(e) for e in t["exons"]]
@@ -173,7 +181,8 @@ def main():
                     help="rebuild report.md (and the length table) from genes.json; no GPU, no scan")
     args = ap.parse_args()
 
-    out = RESULTS_DIR / ("per_position_genes" + ("_smoke" if args.smoke else ""))
+    out = RESULTS_DIR / (("per_position_genes" if args.run == "per_position" else f"{args.run}_genes")
+                         + ("_smoke" if args.smoke else ""))
     if args.report_only:
         res = json.loads((out / "genes.json").read_text())
         res["by_length"] = by_length(res["genes"], res["bootstrap"]["seed"])
@@ -186,7 +195,10 @@ def main():
     from torch import nn
     from transformers import AutoTokenizer
 
-    head_path =EMB_DIR / model_slug(pp.MODEL) / args.data / args.run / "head.pt"
+    head_path = EMB_DIR / model_slug(pp.MODEL) / args.data / args.run / "head.pt"
+    smoke_head = EMB_DIR / model_slug(pp.MODEL) / f"{args.data}_smoke" / f"{args.run}_smoke" / "head.pt"
+    if args.smoke and smoke_head.exists():           # step 21's smoke head, if there is one
+        head_path = smoke_head
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained(pp.MODEL, revision=pp.REVISION, trust_remote_code=True)
     bb = pp.Backbone(torch, dev)
@@ -194,8 +206,10 @@ def main():
     ck = torch.load(head_path, map_location=dev)
     head.load_state_dict(ck["state_dict"])
     head.eval()
+    W = ck.get("window", pp.WINDOW)
     print(f"loaded {pp.rel(head_path)}: epoch {ck['epoch']} of run {args.run} (not retrained), "
-          f"device {dev}" + ("  [SMOKE: not a result]" if args.smoke else ""), flush=True)
+          f"{W:,}-letter windows, device {dev}" + ("  [SMOKE: not a result]" if args.smoke else ""),
+          flush=True)
 
     chroms = ["chr21"] if args.smoke else TEST_CHROMS
     print("Parsing MANE and GENCODE ...", flush=True)
@@ -215,7 +229,7 @@ def main():
         seq = gdata.load_chrom(c)
         ann = np.array(sorted(gc_sites[c]), np.int64)
         for i, t in enumerate(gc):
-            rec = rec_of(t, seq)
+            rec = rec_of(t, seq, W)
             if rec is None:
                 skipped["off_chromosome"].append(t["symbol"])
                 continue
@@ -223,7 +237,7 @@ def main():
                 skipped["not_ACGT"].append(t["symbol"])
                 continue
             fr = sg.gene_frame(rec)
-            sc, n_win = pp.scan_gene(fr["seq"], head, bb, tok, torch)
+            sc, n_win = pp.scan_gene(fr["seq"], head, bb, tok, torch, W)
             a, b = np.searchsorted(ann, [rec["region_start"], rec["region_end"] + 1])
             mane_sites = {e for s, e in t["exons"][:-1]} | {s for s, e in t["exons"][1:]}
             other = [p for p in ann[a:b].tolist() if p not in mane_sites]
@@ -241,7 +255,8 @@ def main():
     mist = {cls: mistakes(rows, cls) for cls in pp.COL}
 
     # the earlier 15 genes, now with their MANE transcript, next to step 21's numbers
-    prev, cross = RESULTS_DIR / args.run / "runs.json", []
+    run21 = args.run + ("_smoke" if args.smoke and (RESULTS_DIR / f"{args.run}_smoke").exists() else "")
+    prev, cross = RESULTS_DIR / run21 / "runs.json", []
     if prev.exists():
         old = {g["gene"]: g for g in json.loads(prev.read_text())["genes"]["genes"]}
         ps = json.loads((ROOT / "results" / "position_scan.json").read_text())["genes"]
@@ -262,7 +277,8 @@ def main():
         print(f"  {cls} mistakes: {mist[cls]}", flush=True)
 
     res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "smoke": args.smoke, "head_file": pp.rel(head_path), "head_epoch": ck["epoch"],
+           "smoke": args.smoke, "run": args.run, "data": args.data, "window": W,
+           "head_file": pp.rel(head_path), "head_epoch": ck["epoch"],
            "model": pp.MODEL, "revision": pp.REVISION, "chromosomes": chroms,
            "genes_scored": len(rows), "skipped": skipped, "seconds": round(time.time() - t0, 1),
            "windows": int(sum(r["windows"] for r in rows)), "tolerance_bases": rep.TOL,
@@ -282,7 +298,9 @@ def write_report(out, r):
           f"_Made by `scripts/22_per_position_genes.py` on {r['generated_utc'][:16]} UTC; every "
           f"number is in `genes.json`._", "",
           f"Head: `{r['head_file']}`, epoch {r['head_epoch']} (kept by step 21, not retrained). "
-          f"{r['genes_scored']:,} genes scored, {r['windows']:,} windows of 600 bases. Skipped: "
+          f"{r['genes_scored']:,} genes scored, {r['windows']:,} windows of "
+          f"{r.get('window', pp.WINDOW):,} bases (every {r.get('window', pp.WINDOW) // 2:,} bases; "
+          f"each base from the window where it is most central). Skipped: "
           f"{len(r['skipped']['not_ACGT'])} with letters other than A/C/G/T, "
           f"{len(r['skipped']['off_chromosome'])} too close to a chromosome end.", "",
           "## Top-k over genes (2-base tolerance; 95% interval from 2,000 bootstrap samples of genes)",
