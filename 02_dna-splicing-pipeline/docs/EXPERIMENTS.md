@@ -26,9 +26,9 @@ The ladder (NT-v2 50M first, as the advisor asked):
 | E1 | longer context: 6,000-letter windows | **done: big gain, kept** |
 | E1b | 2,000-letter windows (1,998), for the trend | done: between 600 and 6,000 |
 | E2 | better head: a small 1-D U-Net over the tokens (SegmentNT-style), on 6,000 letters | **done: big gain, kept** |
-| E2 control | a per-token MLP with as many weights as the U-Net (`e2_mlp_big`): size or neighbours? | running (job 76073) |
+| E2 control | a per-token MLP with as many weights as the U-Net (`e2_mlp_big`): size or neighbours? | done: size alone gives nothing; E2's gain is from the neighbours |
 | E3 | fine-tune the backbone (LoRA and full), on 6,000 letters + U-Net | **done: gain, kept (full)** |
-| E4 | scale: NT-v2 500M, then NT 2.5B (frozen + U-Net first, then fine-tuned) | running: 500M frozen (job 76075); the rest queued |
+| E4 | scale: NT-v2 500M, then NT 2.5B (frozen + U-Net first, then fine-tuned) | 500M frozen **done: gain, best so far**; 500M fine-tune and 2.5B frozen running; 2.5B LoRA queued |
 
 ## Results so far
 
@@ -41,11 +41,13 @@ All test genes = 3,546 MANE genes on chr1, 3, 20, 21 (95% interval over genes).
 | E1b `e1_ctx1998` | tiled genes, 1,998 letters | 0.647 | 0.641–0.652 | 0.588 | 0.582–0.594 | 88/127 (0.69) | 76/127 (0.60) |
 | E1 `e1_ctx6000` | tiled genes, **6,000 letters** | 0.694 | 0.689–0.699 | 0.631 | 0.624–0.637 | 95/127 (0.75) | 83/127 (0.65) |
 | E2 `e2_unet6000` | 6,000 letters, **U-Net head** | 0.861 | 0.857–0.865 | 0.863 | 0.859–0.867 | 111/127 (0.87) | 115/127 (0.91) |
+| E2 control `e2_mlp_big` | 6,000 letters, per-token MLP as big as the U-Net | 0.686 | 0.681–0.692 | 0.628 | 0.621–0.634 | 98/127 (0.77) | 91/127 (0.72) |
 | E3 LoRA `e3_lora6000` | E2 + DNA model fine-tuned with LoRA | 0.921 | 0.918–0.924 | 0.922 | 0.919–0.925 | 122/127 (0.96) | 120/127 (0.94) |
-| **E3 full `e3_full6000`** | E2 + **whole DNA model fine-tuned** | **0.925** | 0.922–0.928 | **0.924** | 0.921–0.927 | 118/127 (0.93) | 117/127 (0.92) |
+| E3 full `e3_full6000` | E2 + **whole DNA model fine-tuned** | 0.925 | 0.922–0.928 | 0.924 | 0.921–0.927 | 118/127 (0.93) | 117/127 (0.92) |
+| **E4 500M frozen `e4_500m_unet6000`** | E2 with **NT-v2-500M** (frozen) | **0.943** | 0.939–0.946 | **0.940** | 0.937–0.944 | 123/127 (0.97) | 122/127 (0.96) |
 
-Best so far: **E3 full `e3_full6000`** (ahead of E3 LoRA by a small but clear margin in the
-paired comparison, see E3).
+Best so far: **E4 500M frozen `e4_500m_unet6000`** (ahead of E3 full by +0.018 donors and +0.016
+acceptors in the paired comparison, see E4). 500M fine-tuning and 2.5B are still running.
 
 ---
 
@@ -317,7 +319,62 @@ hpc/submit.sh hpc/pp_experiment.sbatch e2_mlp_big per_position_tiled6000_80_20 -
 Order (at most 2 GPUs): the smoke run goes with E3's smoke runs; the real run starts as soon
 as the first E3 run ends (a SLURM dependency), before E4.
 
-**Results:** _running (job 76073, started 11:21 on Saturday, when E3 full ended)._
+**Run.** Job 76073 (6 h 20 min, one L40S, code `21eef3e`); smoke run first: job 76068. Early
+stop at epoch 45 (no better validation loss for 20 epochs), kept epoch 25; about 460 s per epoch.
+
+**Results** (`results/e2_mlp_big/`, `results/e2_mlp_big_genes/`):
+
+| score | E1 (6,000, small MLP) | **E2 control (big MLP)** | E2 (U-Net) |
+|---|---:|---:|---:|
+| head | per token, 135,954 weights | **per token, 1,367,343 weights** | ±42 tokens, 1,367,058 weights |
+| all test genes, donors top-k | 0.694 (0.689–0.699) | **0.686 (0.681–0.692)** | 0.861 (0.857–0.865) |
+| all test genes, acceptors top-k | 0.631 (0.624–0.637) | **0.628 (0.621–0.634)** | 0.863 (0.859–0.867) |
+| paired difference from E1, donors (95%) | | **−0.0079 (−0.0111 to −0.0048)** | +0.1667 (+0.1625 to +0.1708) |
+| paired difference from E1, acceptors (95%) | | **−0.0034 (−0.0067 to 0.0000)** | +0.2318 (+0.2255 to +0.2385) |
+| 15 genes, donors | 95/127 | **98/127** | 111/127 |
+| 15 genes, acceptors | 83/127 | **91/127** | 115/127 |
+| test windows, top-k donor / acceptor | 0.769 / 0.704 | **0.767 / 0.701** | 0.908 / 0.903 |
+| test windows, PR-AUC donor / acceptor | 0.845 / 0.769 | **0.841 / 0.763** | 0.963 / 0.960 |
+| one-site test windows: top letter is the site, donor / acceptor | 0.91 / 0.85 | **0.90 / 0.85** | 0.95 / 0.96 |
+| wrong picks: far GT/AG in an intron, donor / acceptor | 5,645 / 6,917 | **5,960 / 6,932** | 2,002 / 2,030 |
+| wrong picks: GT/AG within 50 letters of a real site | 1,898 / 3,021 | **1,952 / 3,147** | 509 / 830 |
+| wrong picks: a site of another GENCODE transcript | 1,707 / 1,614 | **1,670 / 1,659** | 1,288 / 1,276 |
+| all wrong picks, donor / acceptor | 11,039 / 13,325 | **11,324 / 13,446** | 5,019 / 4,958 |
+| validation (chr2) top-k at the kept epoch | 0.63 / 0.56 | **0.63 / 0.56** | 0.83 / 0.83 |
+| kept epoch (of run) | 40 (60) | **25 (45)** | 33 (53) |
+| training time | 6.9 h | **5.7 h** | 6.3 h |
+
+**The split of E2's gain** (paired, same 3,546 genes; `results/compare/README.md`):
+
+| | donors | 95% | acceptors | 95% |
+|---|---:|---|---:|---|
+| E2's whole gain over E1 (U-Net − small MLP) | +0.1667 | +0.1625 to +0.1708 | +0.2318 | +0.2255 to +0.2385 |
+| head size alone (big MLP − small MLP) | −0.0079 | −0.0111 to −0.0048 | −0.0034 | −0.0067 to 0.0000 |
+| seeing the neighbours, same size (U-Net − big MLP) | +0.1746 | +0.1703 to +0.1791 | +0.2351 | +0.2297 to +0.2412 |
+
+By gene length (all test genes, donors / acceptors top-k):
+
+| length | genes | E1 (small MLP) | **E2 control (big MLP)** | E2 (U-Net) |
+|---|---:|---|---|---|
+| under 4 kb | 271 | 0.72 / 0.65 | **0.70 / 0.66** | 0.80 / 0.82 |
+| 4–25 kb | 1,436 | 0.74 / 0.68 | **0.73 / 0.68** | 0.87 / 0.86 |
+| 25–100 kb | 1,302 | 0.70 / 0.64 | **0.69 / 0.63** | 0.87 / 0.87 |
+| 100 kb and over | 537 | 0.64 / 0.58 | **0.64 / 0.58** | 0.85 / 0.85 |
+
+Notes:
+- The acceptor interval just reaches 0: the big MLP is better than the small one in only 2.35%
+  of the bootstrap samples (`results/compare/e2_mlp_big_vs_e1_ctx6000.json`). So for acceptors "no clear difference", for donors "slightly worse".
+- The 15 genes give the big MLP a few more hits (98 / 91 against 95 / 83), but all 3,546 genes
+  do not; 15 genes are too few to decide.
+- One training run each (seed 0): the intervals cover the choice of genes, not a second seed.
+
+What this means:
+1. **A bigger head alone does nothing.** Ten times the weights, still one token at a time: donors
+   0.694 → 0.686 (a little worse), acceptors 0.631 → 0.628 (no clear difference).
+2. **All of E2's gain comes from seeing the neighbours.** With the same number of weights, the
+   U-Net beats the big MLP by +0.17 donors and +0.24 acceptors, the whole E2 gain.
+3. **The big MLP makes E1's mistakes**, in about the same numbers: GT/AG letters deep in introns and
+   GT/AG close to real sites. Only a head that compares nearby positions removes them.
 
 ---
 
@@ -509,4 +566,75 @@ hpc/submit.sh hpc/pp_experiment.sbatch e4_2b5_lora5994 per_position_tiled6000_80
 102 windows. It scores 0 after 2 epochs of 102 windows, like the other smoke runs that start
 from an untrained head (the control's, 76068, and the sizing runs); not a result.
 
-**Results:** _running (500M stage 1, job 76075, started about 11:36 on Saturday)._
+**Smoke run, 2.5B stage 1** (job 76076): ran end to end, 15.7 GB, 9 s per epoch of 102 windows;
+scores 0, like the other smoke runs from an untrained head. **Smoke run, 500M stage 2** (job
+76083): ran end to end, 25.4 GB, 10 s per epoch of 102 windows; it starts from the trained
+stage-1 head, so it already scores high (not a result).
+
+### E4 500M, stage 1: frozen NT-v2-500M + U-Net (`e4_500m_unet6000`)
+
+**Run.** Job 76075 (7 h 08 min, one L40S, code `21eef3e`). It used all 20 epochs (about 1,020 s
+each) and kept the last one (validation loss 0.00016, still falling), so the 20-epoch cap stopped
+it, not early stopping. Head: 1,399,826 weights (the U-Net's first layer reads 1,024 numbers per
+token instead of 512).
+
+**Results** (`results/e4_500m_unet6000/`, `results/e4_500m_unet6000_genes/`):
+
+| score | E2 (50M frozen, U-Net) | E3 full (50M fine-tuned) | **E4 500M frozen, U-Net** |
+|---|---:|---:|---:|
+| all test genes, donors top-k | 0.861 (0.857–0.865) | 0.925 (0.922–0.928) | **0.943 (0.939–0.946)** |
+| all test genes, acceptors top-k | 0.863 (0.859–0.867) | 0.924 (0.921–0.927) | **0.940 (0.937–0.944)** |
+| paired gain over E2, donors (95%) | | +0.0639 (+0.0609 to +0.0669) | **+0.0815 (+0.0773 to +0.0853)** |
+| paired gain over E2, acceptors (95%) | | +0.0617 (+0.0588 to +0.0650) | **+0.0777 (+0.0734 to +0.0817)** |
+| paired gain over E3 full, donors / acceptors (95%) | | | **+0.0177 (+0.0140 to +0.0209) / +0.0161 (+0.0118 to +0.0193)** |
+| 15 genes, donors | 111/127 | 118/127 | **123/127** |
+| 15 genes, acceptors | 115/127 | 117/127 | **122/127** |
+| test windows, top-k donor / acceptor | 0.908 / 0.903 | 0.955 / 0.952 | **0.966 / 0.961** |
+| test windows, PR-AUC donor / acceptor | 0.963 / 0.960 | 0.987 / 0.984 | 0.988 / 0.981 |
+| one-site test windows: top letter is the site, donor / acceptor | 0.954 / 0.956 | 0.975 / 0.979 | 0.970 / 0.971 |
+| wrong picks: far GT/AG in an intron, donor / acceptor | 2,002 / 2,030 | 992 / 1,116 | **880 / 865** |
+| wrong picks: GT/AG within 50 letters of a real site | 509 / 830 | 295 / 339 | **108 / 228** |
+| wrong picks: far GT/AG in an exon | 958 / 724 | 361 / 275 | **236 / 241** |
+| wrong picks: a site of another GENCODE transcript | 1,288 / 1,276 | 1,001 / 959 | **741 / 712** |
+| all wrong picks, donor / acceptor | 5,019 / 4,958 | 2,713 / 2,731 | **2,075 / 2,151** |
+| missed sites the model gives below 0.01, donor / acceptor | 856 / 1,004 | 698 / 718 | 859 / 1,059 |
+| validation (chr2) top-k at the kept epoch | 0.83 / 0.83 | 0.91 / 0.91 | **0.93 / 0.92** |
+| kept epoch (of run) | 33 (53) | 11 (16) | 20 (20) |
+| weights that train | 1.37 M (head) | head + 55.9 M (all) | 1.40 M (head) |
+| training time | 6.3 h | 3.6 h on top of E2 | 5.7 h |
+
+By gene length (all test genes, donors / acceptors top-k):
+
+| length | genes | E2 | E3 full | **E4 500M frozen** |
+|---|---:|---|---|---|
+| under 4 kb | 271 | 0.80 / 0.82 | 0.90 / 0.92 | **0.95 / 0.94** |
+| 4–25 kb | 1,436 | 0.87 / 0.86 | 0.92 / 0.92 | **0.95 / 0.94** |
+| 25–100 kb | 1,302 | 0.87 / 0.87 | 0.93 / 0.93 | **0.95 / 0.94** |
+| 100 kb and over | 537 | 0.85 / 0.85 | 0.92 / 0.92 | **0.93 / 0.93** |
+
+Notes:
+- Clean comparison with E2: same data, window, head design, recipe and scoring; only the DNA
+  model differs (plus the forced bfloat16 and the 20-epoch cap, both listed above).
+- Not better on everything. On single-site test windows, fine-tuned 50M (E3) is a little sharper
+  (one-site 0.975 / 0.979 against 0.970 / 0.971; acceptor PR-AUC 0.984 against 0.981), and the
+  500M leaves more sites near 0 (859 / 1,059 below 0.01, E3: 698 / 718). On whole genes, where it
+  must pick k sites among all letters, the 500M makes fewer wrong picks.
+- Still improving when the cap stopped it: the kept epoch is the last one.
+
+What this means:
+1. **A bigger DNA model beats fine-tuning the small one.** Frozen NT-v2-500M with E2's head finds
+   94.3% of donors and 94.0% of acceptors: +0.08 over E2 (only the DNA model changed) and +0.02
+   over fine-tuned 50M (E3), with no fine-tuning at all.
+2. **The fewest wrong picks so far** (2,075 / 2,151, E3: 2,713 / 2,731), mostly fewer GT/AG
+   letters near real sites (−63% / −33% against E3) and fewer sites of other transcripts (−26%).
+3. **Every gene length is now at 0.93–0.95**, the longest genes (100 kb and over) still a little
+   behind.
+
+### Still running (Sunday 01:40)
+
+- **500M stage 2, full fine-tuning** (`e4_500m_full6000`, job 76084, started 18:45 Saturday):
+  44 min per epoch (estimate was 50), 25.4 GB. Validation top-k 0.958 / 0.952 at epoch 9
+  (stage 1 ended at 0.935 / 0.922). At most 12 epochs, so it should end early on Sunday.
+- **2.5B stage 1, frozen + U-Net** (`e4_2b5_unet5994`, job 76077, started 17:43 Saturday): 39 min
+  per epoch, 15.7 GB. Validation top-k 0.930 / 0.925 at epoch 12, about level with 500M stage 1.
+  At most 20 epochs; then 2.5B stage 2 (LoRA, jobs 76085, 76086) starts.
