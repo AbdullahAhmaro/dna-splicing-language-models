@@ -1,0 +1,15 @@
+# Paired comparisons of runs on all test genes
+
+_Made by `scripts/24_compare_runs.py`; one JSON file per comparison in this folder._
+
+Each row: run B against run A on the same 3,546 test genes. Difference = B's top-k minus A's (pooled over genes). The 95% interval comes from 2,000 bootstrap samples of genes, with both runs scored on the same sample (paired). If the interval does not include 0, the difference is clear.
+
+| B | A | donors: B − A | 95% | genes B more / fewer | acceptors: B − A | 95% | genes B more / fewer | verdict (donors / acceptors) |
+|---|---|---:|---|---|---:|---|---|---|
+| `e1_ctx1998` | `e1_ctx600` | +0.1206 | +0.1153 to +0.1257 | 2,071 / 422 | +0.1625 | +0.1574 to +0.1677 | 2,370 / 285 | better / better |
+| `e1_ctx6000` | `e1_ctx600` | +0.1684 | +0.1627 to +0.1736 | 2,378 / 258 | +0.2052 | +0.1973 to +0.2119 | 2,615 / 184 | better / better |
+| `e1_ctx600` | `per_position` | +0.0175 | +0.0134 to +0.0215 | 1,167 / 796 | +0.0049 | +0.0008 to +0.0088 | 985 / 963 | better / better |
+| `e2_unet6000` | `e1_ctx6000` | +0.1667 | +0.1625 to +0.1708 | 2,385 / 136 | +0.2318 | +0.2255 to +0.2385 | 2,664 / 71 | better / better |
+| `e3_full6000` | `e2_unet6000` | +0.0639 | +0.0609 to +0.0669 | 1,686 / 237 | +0.0617 | +0.0588 to +0.0650 | 1,633 / 241 | better / better |
+| `e3_full6000` | `e3_lora6000` | +0.0039 | +0.0017 to +0.0061 | 647 / 525 | +0.0024 | +0.0004 to +0.0046 | 630 / 546 | better / better |
+| `e3_lora6000` | `e2_unet6000` | +0.0600 | +0.0570 to +0.0629 | 1,599 / 231 | +0.0593 | +0.0564 to +0.0624 | 1,583 / 225 | better / better |

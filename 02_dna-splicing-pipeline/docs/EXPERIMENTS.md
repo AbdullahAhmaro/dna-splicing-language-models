@@ -9,6 +9,10 @@ has a reason. Every experiment is scored the same way:
 - **The 15 genes** of `results/position_scan_summary.md`, next to the old sliding classifier.
   Script: `scripts/21_per_position.py`.
 - **Test windows** (81,345 windows of 600 letters): top-k and PR-AUC. Script: step 21.
+- **Paired comparison** of two runs on the same test genes (from E3 on): the 95% interval of the
+  difference, from 2,000 bootstrap samples of genes with both runs scored on the same sample.
+  Much narrower than the two runs' own intervals. Script: `scripts/24_compare_runs.py`; table of
+  all comparisons: `results/compare/README.md`.
 
 Each run has its own folders: `results/<run>/` (step 21) and `results/<run>_genes/` (step 22).
 Jobs: `hpc/pp_experiment.sbatch` (step 21, then step 22), on the L40S, at most 2 GPUs at once,
@@ -22,9 +26,9 @@ The ladder (NT-v2 50M first, as the advisor asked):
 | E1 | longer context: 6,000-letter windows | **done: big gain, kept** |
 | E1b | 2,000-letter windows (1,998), for the trend | done: between 600 and 6,000 |
 | E2 | better head: a small 1-D U-Net over the tokens (SegmentNT-style), on 6,000 letters | **done: big gain, kept** |
-| E2 control | a per-token MLP with as many weights as the U-Net (`e2_mlp_big`): size or neighbours? | queued: after the first E3 run (job 76073) |
-| E3 | fine-tune the backbone (LoRA and full), on 6,000 letters + U-Net | running (jobs 76071, 76072) |
-| E4 | scale: NT-v2 500M, then NT 2.5B (frozen + U-Net first, then fine-tuned) | queued: after E3 |
+| E2 control | a per-token MLP with as many weights as the U-Net (`e2_mlp_big`): size or neighbours? | running (job 76073) |
+| E3 | fine-tune the backbone (LoRA and full), on 6,000 letters + U-Net | **done: gain, kept (full)** |
+| E4 | scale: NT-v2 500M, then NT 2.5B (frozen + U-Net first, then fine-tuned) | running: 500M frozen (job 76075); the rest queued |
 
 ## Results so far
 
@@ -36,9 +40,12 @@ All test genes = 3,546 MANE genes on chr1, 3, 20, 21 (95% interval over genes).
 | E1 control `e1_ctx600` | tiled genes, 600 letters | 0.526 | 0.519–0.532 | 0.426 | 0.420–0.432 | 78/127 (0.61) | 68/127 (0.54) |
 | E1b `e1_ctx1998` | tiled genes, 1,998 letters | 0.647 | 0.641–0.652 | 0.588 | 0.582–0.594 | 88/127 (0.69) | 76/127 (0.60) |
 | E1 `e1_ctx6000` | tiled genes, **6,000 letters** | 0.694 | 0.689–0.699 | 0.631 | 0.624–0.637 | 95/127 (0.75) | 83/127 (0.65) |
-| **E2 `e2_unet6000`** | 6,000 letters, **U-Net head** | **0.861** | 0.857–0.865 | **0.863** | 0.859–0.867 | **111/127 (0.87)** | **115/127 (0.91)** |
+| E2 `e2_unet6000` | 6,000 letters, **U-Net head** | 0.861 | 0.857–0.865 | 0.863 | 0.859–0.867 | 111/127 (0.87) | 115/127 (0.91) |
+| E3 LoRA `e3_lora6000` | E2 + DNA model fine-tuned with LoRA | 0.921 | 0.918–0.924 | 0.922 | 0.919–0.925 | 122/127 (0.96) | 120/127 (0.94) |
+| **E3 full `e3_full6000`** | E2 + **whole DNA model fine-tuned** | **0.925** | 0.922–0.928 | **0.924** | 0.921–0.927 | 118/127 (0.93) | 117/127 (0.92) |
 
-Best so far: **E2 `e2_unet6000`**.
+Best so far: **E3 full `e3_full6000`** (ahead of E3 LoRA by a small but clear margin in the
+paired comparison, see E3).
 
 ---
 
@@ -310,7 +317,7 @@ hpc/submit.sh hpc/pp_experiment.sbatch e2_mlp_big per_position_tiled6000_80_20 -
 Order (at most 2 GPUs): the smoke run goes with E3's smoke runs; the real run starts as soon
 as the first E3 run ends (a SLURM dependency), before E4.
 
-**Results:** _queued._
+**Results:** _running (job 76073, started 11:21 on Saturday, when E3 full ended)._
 
 ---
 
@@ -376,7 +383,64 @@ hpc/submit.sh hpc/pp_experiment.sbatch e3_full6000 per_position_tiled6000_80_20 
 E2: 427 s), 20 GB of GPU memory. After 2 epochs, validation (chr2) top-k is already above E2's
 0.827 / 0.829: LoRA 0.881 / 0.884, full 0.885 / 0.884 (donors / acceptors).
 
-**Results:** _running._
+**Results** (jobs 76071 LoRA, 76072 full; code `21eef3e`; both stopped early at epoch 16 and
+kept epoch 11). Sources: `results/e3_lora6000[_genes]/`, `results/e3_full6000[_genes]/`,
+`results/compare/`.
+
+| score | E2 (frozen, U-Net) | E3 LoRA | **E3 full** |
+|---|---:|---:|---:|
+| all test genes, donors top-k | 0.861 (0.857–0.865) | 0.921 (0.918–0.924) | **0.925 (0.922–0.928)** |
+| all test genes, acceptors top-k | 0.863 (0.859–0.867) | 0.922 (0.919–0.925) | **0.924 (0.921–0.927)** |
+| paired gain over E2, donors (95%) | | +0.060 (+0.057 to +0.063) | **+0.064 (+0.061 to +0.067)** |
+| paired gain over E2, acceptors (95%) | | +0.059 (+0.056 to +0.062) | **+0.062 (+0.059 to +0.065)** |
+| genes with more / fewer hits than E2, donors | | 1,599 / 231 | 1,686 / 237 |
+| 15 genes, donors | 111/127 | **122/127** | 118/127 |
+| 15 genes, acceptors | 115/127 | **120/127** | 117/127 |
+| test windows, top-k donor / acceptor | 0.908 / 0.903 | 0.952 / 0.951 | **0.955 / 0.952** |
+| test windows, PR-AUC donor / acceptor | 0.963 / 0.960 | 0.986 / 0.983 | **0.987 / 0.984** |
+| one-site test windows: top letter is the site, donor / acceptor | 0.954 / 0.956 | 0.975 / 0.977 | 0.975 / 0.979 |
+| wrong picks: far GT/AG in an intron, donor / acceptor | 2,002 / 2,030 | 981 / 1,124 | 992 / 1,116 |
+| wrong picks: GT/AG within 50 letters of a real site | 509 / 830 | 263 / 364 | 295 / 339 |
+| wrong picks: far GT/AG in an exon | 958 / 724 | 532 / 346 | 361 / 275 |
+| wrong picks: a site of another GENCODE transcript | 1,288 / 1,276 | 985 / 970 | 1,001 / 959 |
+| all wrong picks, donor / acceptor | 5,019 / 4,958 | 2,852 / 2,817 | **2,713 / 2,731** |
+| missed sites the model gives below 0.01, donor / acceptor | 856 / 1,004 | 702 / 798 | 698 / 718 |
+| kept epoch (of run) | 33 (53) | 11 (16) | 11 (16) |
+| weights that train | 1.37 M (head) | head + 1.08 M (LoRA) | head + 55.9 M (all) |
+| training time (on top of E2's 6.3 h) | | 3.8 h | 3.6 h |
+
+**LoRA or full?** Paired, on the same 3,546 genes: full − LoRA = **+0.0039 donors (+0.0017 to
++0.0061)**, **+0.0024 acceptors (+0.0004 to +0.0046)**; full finds more sites in 647 genes and
+fewer in 525 (donors). Small, but the interval stays above 0, so **full is kept** and E4's 500M
+stage 2 uses full fine-tuning. (One training run each: the interval covers the choice of genes,
+not a second training seed. The 15 genes point the other way, 122 vs 118, but 15 genes are too
+few to decide.) Full is also not slower: 812 s per epoch against LoRA's 852 s.
+
+By gene length (all test genes, donors / acceptors top-k):
+
+| length | genes | E2 | E3 LoRA | **E3 full** |
+|---|---:|---|---|---|
+| under 4 kb | 271 | 0.80 / 0.82 | 0.89 / 0.90 | **0.90 / 0.92** |
+| 4–25 kb | 1,436 | 0.87 / 0.86 | 0.92 / 0.92 | **0.92 / 0.92** |
+| 25–100 kb | 1,302 | 0.87 / 0.87 | 0.93 / 0.93 | **0.93 / 0.93** |
+| 100 kb and over | 537 | 0.85 / 0.85 | 0.92 / 0.92 | **0.92 / 0.92** |
+
+Notes:
+- Validation (chr2) was noisy from epoch to epoch (LoRA fell to 0.83 / 0.85 at epoch 4, then
+  recovered). Both runs kept epoch 11, their lowest validation loss (0.00018 rounded, in both).
+  Validation top-k was still rising a little after that (full: 0.917 / 0.914
+  at epoch 15, against 0.912 / 0.913 at epoch 11), so a longer or slower schedule might add a
+  little. Not tried here (one change at a time).
+
+What this means:
+1. **Letting the DNA model learn the task is the third big step.** From E2's frozen model,
+   fine-tuning lifts all-gene top-k from 0.86 to 0.92 (both types), and wrong picks fall by
+   almost half (donors 5,019 → 2,713). From the baseline: +0.42 donors, +0.50 acceptors.
+2. **Full fine-tuning and LoRA are almost equal.** Full is ahead by 0.2–0.4 points, a small but
+   clear gap on 3,546 genes; LoRA trains 50 times fewer weights in the same time.
+3. **The shortest genes gained most** (under 4 kb: 0.80 → 0.90 donors), so every length group is
+   now at 0.90–0.93. Of the mistakes left, more than a third are real splice sites of other
+   transcripts of the gene, which top-k counts as wrong.
 
 ---
 
@@ -417,13 +481,32 @@ fine-tune from that head" (E2, then E3), so each model gets the same two stages:
 
 Frozen stages cost about a third of that per window.
 
-**Order on the cluster** (at most 2 GPUs): after both E3 runs end, the 500M stage 1 starts (its
-smoke run first, job 76074, then job 76075); after the E2 control ends, the 2.5B stage 1 (smoke
-76076, then 76077). Stage 2 follows each stage 1 once E3 has picked LoRA or full.
+**Order on the cluster** (at most 2 GPUs, two lines of jobs, each waiting for the one before):
+- GPU line 1: E3 LoRA → 500M stage 1 (smoke 76074, then 76075) → 500M stage 2 (smoke 76083,
+  then 76084).
+- GPU line 2: E3 full → E2 control (76073) → 2.5B stage 1 (smoke 76076, then 76077) → 2.5B
+  stage 2 (smoke 76085, then 76086).
+
+**Stage 2 settings.** E3 picked **full** fine-tuning (paired gain over LoRA +0.004 / +0.002), so
+500M stage 2 is full fine-tuning; 2.5B stays LoRA (memory). Both start from their own stage-1
+head (`--init-head`), with E3's learning rates. Fewer epochs than E3 (at most 20, patience 5),
+to finish before Monday: an epoch takes about 50 min (500M) or 1.8 h (2.5B) against 14 min
+(50M). E3 kept epoch 11 and was at 0.90 / 0.90 on validation by epoch 5, so most of the gain
+comes early.
+- 500M: **at most 12 epochs, patience 4** (about 10 h).
+- 2.5B: **at most 6 epochs, patience 3** (about 11 h).
 
 ```bash
+# stage 1: frozen + U-Net head
 hpc/submit.sh hpc/pp_experiment.sbatch e4_500m_unet6000 per_position_tiled6000_80_20 --model 500m --head unet --amp bf16 --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
 hpc/submit.sh hpc/pp_experiment.sbatch e4_2b5_unet5994 per_position_tiled6000_80_20 --model 2.5b --window 5994 --head unet --amp bf16 --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
+# stage 2: fine-tuned from the stage-1 head
+hpc/submit.sh hpc/pp_experiment.sbatch e4_500m_full6000 per_position_tiled6000_80_20 --model 500m --head unet --init-head per_position_tiled6000_80_20/e4_500m_unet6000 --amp bf16 --finetune full --micro-batch 4 --max-epochs 12 --patience 4 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
+hpc/submit.sh hpc/pp_experiment.sbatch e4_2b5_lora5994 per_position_tiled6000_80_20 --model 2.5b --window 5994 --head unet --init-head per_position_tiled6000_80_20/e4_2b5_unet5994 --amp bf16 --finetune lora --micro-batch 1 --max-epochs 6 --patience 3 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
 ```
 
-**Results:** _queued._
+**Smoke run, 500M stage 1** (job 76074): ran end to end, 6.3 GB of GPU memory, 4 s per epoch of
+102 windows. It scores 0 after 2 epochs of 102 windows, like the other smoke runs that start
+from an untrained head (the control's, 76068, and the sizing runs); not a result.
+
+**Results:** _running (500M stage 1, job 76075, started about 11:36 on Saturday)._

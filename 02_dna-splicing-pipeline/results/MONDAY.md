@@ -5,10 +5,10 @@ full record of each run (settings, commands, jobs) is in `docs/EXPERIMENTS.md`._
 
 ## The best result so far
 
-**E2: 6,000-letter windows and a small U-Net head**, on the frozen NT-v2-50M.
-On all 3,546 MANE test genes (chr1, 3, 20, 21) it finds **86% of donors and 86% of
+**E3: NT-v2-50M fine-tuned (all its weights), 6,000-letter windows, U-Net head.**
+On all 3,546 MANE test genes (chr1, 3, 20, 21) it finds **92.5% of donors and 92.4% of
 acceptors** (top-k), up from 51% and 42% at the start of the week.
-Source: `results/e2_unet6000_genes/report.md`.
+Source: `results/e3_full6000_genes/report.md`.
 
 ## The ladder: one change per step
 
@@ -22,11 +22,17 @@ interval from 2,000 bootstrap samples of genes; and hits on the earlier 15 genes
 | E1 control | new data (whole genes, tiled), still 600 letters | 0.526 | 0.519–0.532 | 0.426 | 0.420–0.432 | 78 / 68 | small gain | `e1_ctx600_genes/` |
 | E1b | 2,000 letters (1,998) | 0.647 | 0.641–0.652 | 0.588 | 0.582–0.594 | 88 / 76 | gain | `e1_ctx1998_genes/` |
 | E1 | **6,000 letters** | 0.694 | 0.689–0.699 | 0.631 | 0.624–0.637 | 95 / 83 | big gain, kept | `e1_ctx6000_genes/` |
-| E2 | **U-Net head** (sees ±250 letters of neighbours) | **0.861** | 0.857–0.865 | **0.863** | 0.859–0.867 | **111 / 115** | big gain, kept | `e2_unet6000_genes/` |
+| E2 | **U-Net head** (sees ±250 letters of neighbours) | 0.861 | 0.857–0.865 | 0.863 | 0.859–0.867 | 111 / 115 | big gain, kept | `e2_unet6000_genes/` |
 | E2 control | per-token MLP as big as the U-Net (no neighbours) | | | | | | running | `e2_mlp_big_genes/` |
-| E3 LoRA | fine-tune NT-v2-50M with LoRA, from E2 | | | | | | running | `e3_lora6000_genes/` |
-| E3 full | fine-tune all of NT-v2-50M, from E2 | | | | | | running | `e3_full6000_genes/` |
-| E4 | best recipe on NT-v2-500M, then NT 2.5B | | | | | | to do | |
+| E3 LoRA | fine-tune NT-v2-50M with LoRA, from E2 | 0.921 | 0.918–0.924 | 0.922 | 0.919–0.925 | 122 / 120 | gain | `e3_lora6000_genes/` |
+| E3 full | **fine-tune all of NT-v2-50M**, from E2 | **0.925** | 0.922–0.928 | **0.924** | 0.921–0.927 | 118 / 117 | gain, kept (best) | `e3_full6000_genes/` |
+| E4 500M | NT-v2-500M: frozen + U-Net, then fine-tuned | | | | | | running | `e4_500m_*_genes/` |
+| E4 2.5B | NT 2.5B: frozen + U-Net, then LoRA | | | | | | queued | `e4_2b5_*_genes/` |
+
+Paired comparisons (both runs on the same genes, 95% interval of the difference): E3 full
+beats E2 by +0.064 donors (+0.061 to +0.067) and +0.062 acceptors (+0.059 to +0.065), and
+beats E3 LoRA by +0.0039 (+0.0017 to +0.0061) and +0.0024 (+0.0004 to +0.0046). Source:
+`results/compare/README.md`.
 
 ## One example
 
@@ -45,5 +51,8 @@ scored by E0 and by the best model. E0 finds 6 donors and 8 acceptors; E2 finds 
   100,000 letters and more are now almost as easy as short ones (0.85).
 - **E2 control.** _Running: how much of E2's gain is the bigger head, and how much is seeing
   the neighbours._
-- **E3, fine-tuning.** _Running._
-- **E4, bigger DNA models.** _To do._
+- **E3, fine-tuning.** Letting the DNA model itself learn the task is the third big step:
+  0.86 → 0.92 for both site types, and wrong picks fall by almost half. Fine-tuning all
+  weights is a little better than LoRA (by 0.2–0.4 points); both cost about 3.7 h on top of E2.
+  Every gene length is now at 0.90–0.93.
+- **E4, bigger DNA models.** _Running._
