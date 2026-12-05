@@ -396,8 +396,8 @@ fine-tune from that head" (E2, then E3), so each model gets the same two stages:
 
 **Forced differences, all small:**
 - **bfloat16** for the DNA model (checked on 50M in E3: no change in any score).
-- **At most 20 epochs, patience 5** in stage 1 (E2: 100 and 20). A 500M epoch takes about 4×
-  a 50M epoch and a 2.5B epoch about 10×, so E2's 53 epochs would not fit before Monday. E2
+- **At most 20 epochs, patience 5** in stage 1 (E2: 100 and 20). A frozen epoch takes about 20 min
+  (500M) or 40 min (2.5B), against 7 min (50M), so E2's 53 epochs would not fit before Monday. E2
   itself was at validation top-k 0.813 / 0.821 at epoch 20 (0.827 / 0.829 at its kept epoch 33),
   so the cap costs E2-style training about 0.01.
 - **NT 2.5B reads at most 1,000 tokens** (<cls> included; learned positions), so its window is
