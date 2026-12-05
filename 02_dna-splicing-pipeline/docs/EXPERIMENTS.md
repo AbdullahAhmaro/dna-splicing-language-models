@@ -339,7 +339,7 @@ E3 uses bfloat16; otherwise float32.
 ```bash
 # precision check (no training)
 hpc/submit.sh hpc/pp_experiment.sbatch e3_check_bf16 per_position_tiled6000_80_20 --head unet --init-head per_position_tiled6000_80_20/e2_unet6000 --amp bf16 --max-epochs 0 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
-# E3 runs (smoke runs first, with --smoke)
+# E3 runs as first planned (the precision is decided below; final commands there)
 hpc/submit.sh hpc/pp_experiment.sbatch e3_lora6000 per_position_tiled6000_80_20 --head unet --init-head per_position_tiled6000_80_20/e2_unet6000 --finetune lora --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
 hpc/submit.sh hpc/pp_experiment.sbatch e3_full6000 per_position_tiled6000_80_20 --head unet --init-head per_position_tiled6000_80_20/e2_unet6000 --finetune full --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
 ```
@@ -350,4 +350,26 @@ of 46 GB, so the batch of 13 windows of 6,000 letters fits without changes. In f
 fine-tuning path gives exactly the frozen path's vectors (difference 0); bf16 differs by up to
 0.19 in single numbers.
 
-**Results:** _precision check running (job 76061)._
+**Precision check** (job 76061, 32 min, `results/e3_check_bf16/`, `results/e3_check_bf16_genes/`):
+E2's head, untouched, with the frozen DNA model in bfloat16:
+
+| score | E2 (fp32) | E2 head, DNA model in bf16 |
+|---|---:|---:|
+| all test genes, donors top-k | 0.8610 (0.857–0.865) | 0.8606 (0.857–0.864) |
+| all test genes, acceptors top-k | 0.8627 (0.859–0.867) | 0.8626 (0.859–0.866) |
+| 15 genes, donors / acceptors | 111 / 115 | 111 / 115 |
+| test windows, top-k donor / acceptor | 0.908 / 0.903 | 0.908 / 0.903 |
+| test windows, PR-AUC donor / acceptor | 0.963 / 0.960 | 0.963 / 0.960 |
+| validation loss / top-k donor / acceptor | 0.00029 / 0.827 / 0.829 | 0.00029 / 0.826 / 0.830 |
+
+Every score moves by 0.0005 or less, well inside the interval, so **E3 runs in bfloat16**
+(`--amp bf16`; the head and the weights stay float32, only the DNA model's arithmetic is bf16).
+
+**Final E3 commands** (code `3767b5c` or later; smoke runs first with `--smoke`):
+
+```bash
+hpc/submit.sh hpc/pp_experiment.sbatch e3_lora6000 per_position_tiled6000_80_20 --head unet --init-head per_position_tiled6000_80_20/e2_unet6000 --amp bf16 --finetune lora --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
+hpc/submit.sh hpc/pp_experiment.sbatch e3_full6000 per_position_tiled6000_80_20 --head unet --init-head per_position_tiled6000_80_20/e2_unet6000 --amp bf16 --finetune full --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
+```
+
+**Results:** _running._
