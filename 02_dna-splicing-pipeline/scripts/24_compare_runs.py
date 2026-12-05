@@ -68,7 +68,7 @@ def compare(base, run, seed):
                   "base_top_k": round(float(ha.sum() / k.sum()), 4),
                   "run_top_k": round(float(hb.sum() / k.sum()), 4),
                   "difference": round(float((hb.sum() - ha.sum()) / k.sum()), 4),
-                  "ci95": [round(float(lo), 4), round(float(hi), 4)],
+                  "ci95": [round(float(lo), 4) + 0.0, round(float(hi), 4) + 0.0],  # no -0.0
                   "share_of_samples_run_better": round(float((diff > 0).mean()), 4),
                   "genes_run_more": int((hb > ha).sum()), "genes_run_fewer": int((hb < ha).sum()),
                   "genes_same": int((hb == ha).sum())}
