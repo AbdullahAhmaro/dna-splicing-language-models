@@ -22,7 +22,8 @@ The ladder (NT-v2 50M first, as the advisor asked):
 | E1 | longer context: 6,000-letter windows | **done: big gain, kept** |
 | E1b | 2,000-letter windows (1,998), for the trend | done: between 600 and 6,000 |
 | E2 | better head: a small 1-D U-Net over the tokens (SegmentNT-style), on 6,000 letters | **done: big gain, kept** |
-| E3 | fine-tune the backbone (LoRA, then full), on 6,000 letters + U-Net | next |
+| E2 control | a per-token MLP with as many weights as the U-Net (`e2_mlp_big`): size or neighbours? | queued: after the first E3 run |
+| E3 | fine-tune the backbone (LoRA and full), on 6,000 letters + U-Net | next |
 | E4 | scale: NT-v2 500M, then NT 2.5B (LoRA) | to do |
 
 ## Results so far
@@ -273,10 +274,8 @@ Notes:
 - The example window (`results/e2_unet6000/example_window.txt`) is one the U-Net gets wrong: the
   AG 23 letters before the true acceptor gets 0.092, the true one 0.007 (E1 had it right). One
   window only; over all 9,166 one-site acceptor windows the top letter is the site 96% of the time.
-- The U-Net also differs in size (10× the weights). A per-token MLP with as many weights would
-  show how much is the bigger head and how much is "seeing the neighbours". The mistakes point
-  to the neighbours: near-site GT/AG wrong picks fell 73%, which a per-token head cannot do by
-  comparing positions.
+- The U-Net also differs in size (10× the weights). The control below (`e2_mlp_big`) separates
+  the bigger head from "seeing the neighbours".
 
 What this means:
 1. **The head matters as much as the context.** Same frozen DNA model, same 6,000 letters: a head
@@ -287,6 +286,31 @@ What this means:
    is left are real sites of other transcripts.
 3. **Long genes are no longer much harder**: 0.85 at 100 kb and over. The shortest genes
    (under 4 kb) are now the weakest group (0.80 / 0.82).
+
+---
+
+## E2 control. A per-token MLP as big as the U-Net (`e2_mlp_big`)
+
+**Why.** The U-Net differs from the E1 MLP in two ways at once: it sees the neighbouring tokens
+(±42 tokens, about ±250 letters), and it has 10× the weights (1,367,058 vs 135,954). This run
+keeps the second and removes the first, so E2's gain can be split:
+- `e2_mlp_big` vs E1 = the effect of **head size** alone,
+- E2 vs `e2_mlp_big` = the effect of **seeing the neighbours** (same size).
+
+**What changes from E1 (6,000, MLP):** only the hidden layer's width, 256 → 2,575
+(`--head mlp_big`): per token Linear(512, 2575) → ReLU → Dropout 0.2 → Linear(2575, 18), still
+one token at a time. 1,367,343 weights (U-Net: 1,367,058). Same frozen DNA model, data, window,
+recipe (Adam 0.001, 13 windows per batch, patience 20, at most 100 epochs, min delta 0), seed and
+scoring as E1 and E2.
+
+```bash
+hpc/submit.sh hpc/pp_experiment.sbatch e2_mlp_big per_position_tiled6000_80_20 --head mlp_big --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
+```
+
+Order (at most 2 GPUs): the smoke run goes with E3's smoke runs; the real run starts as soon
+as the first E3 run ends (a SLURM dependency), before E4.
+
+**Results:** _queued._
 
 ---
 
@@ -320,4 +344,10 @@ hpc/submit.sh hpc/pp_experiment.sbatch e3_lora6000 per_position_tiled6000_80_20 
 hpc/submit.sh hpc/pp_experiment.sbatch e3_full6000 per_position_tiled6000_80_20 --head unet --init-head per_position_tiled6000_80_20/e2_unet6000 --finetune full --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
 ```
 
-**Results:** _precision check and smoke runs first._
+**Smoke runs** (jobs 76062–76065, code `61e41e4`; 102 train windows, 2 epochs; not results): all
+four ran end to end. Peak GPU memory: LoRA 18.6 GB (fp32) / 20.2 GB (bf16), full 19.0 / 20.6 GB,
+of 46 GB, so the batch of 13 windows of 6,000 letters fits without changes. In fp32 the
+fine-tuning path gives exactly the frozen path's vectors (difference 0); bf16 differs by up to
+0.19 in single numbers.
+
+**Results:** _precision check running (job 76061)._

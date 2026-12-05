@@ -205,10 +205,14 @@ def data_window(path):
 
 
 # ----------------------------------------------------------------------------- model
+MLP_HIDDEN = {"mlp": 256, "mlp_big": 2575}   # mlp_big: the E2 size control, as many weights as
+#                                              the U-Net (1,367,343 vs 1,367,058), one token at a time
 HEADS = {"mlp": "per token: Linear(512,256) -> ReLU -> Dropout(0.2) -> Linear(256,18)",
+         "mlp_big": "per token: Linear(512,2575) -> ReLU -> Dropout(0.2) -> Linear(2575,18)",
          "unet": "per token Linear(512,64) -> GELU -> Dropout(0.2); 1-D U-Net over the tokens "
                  "(64/128/256 channels, two halvings, kernel 5, skip connections); per token "
                  "Dropout(0.2) -> Linear(64,18)"}
+HEAD_NAMES = {"mlp": "per-token MLP", "mlp_big": "wide per-token MLP", "unet": "1-D U-Net head"}
 UNET_CHANNELS = 64
 
 
@@ -222,12 +226,12 @@ def build_head(torch, nn, kind="mlp", dim=512):
         """(batch, T+1, 512) last-layer vectors -> (batch, 6T, 3) scores (T = 100 for 600 letters).
         The same weights for any T: the MLP works on one token at a time."""
 
-        def __init__(self, dim=512):
+        def __init__(self, dim=512, hidden=256):
             super().__init__()
             self.register_buffer("mean", torch.zeros(dim))
             self.register_buffer("std", torch.ones(dim))
-            self.mlp = nn.Sequential(nn.Linear(dim, 256), nn.ReLU(), nn.Dropout(0.2),
-                                     nn.Linear(256, K * 3))
+            self.mlp = nn.Sequential(nn.Linear(dim, hidden), nn.ReLU(), nn.Dropout(0.2),
+                                     nn.Linear(hidden, K * 3))
 
         def forward(self, h):
             h = (h[:, 1:, :] - self.mean) / self.std           # drop <cls>: (B, T, 512)
@@ -273,7 +277,7 @@ def build_head(torch, nn, kind="mlp", dim=512):
             return out.reshape(b, t, K, 3).reshape(b, t * K, 3)
     if kind not in HEADS:
         raise SystemExit(f"head {kind!r}: one of {', '.join(HEADS)}")
-    return UNetHead(dim) if kind == "unet" else PerPositionHead(dim)
+    return UNetHead(dim) if kind == "unet" else PerPositionHead(dim, MLP_HIDDEN[kind])
 
 
 LORA_TARGETS = ("query", "key", "value", "dense")      # every Linear layer of the encoder
@@ -639,7 +643,8 @@ def main():
     ap.add_argument("--val-bases", type=int, help="validation letters (default: all val windows; "
                     "less: a seeded subset of whole data windows)")
     ap.add_argument("--head", default="mlp", choices=sorted(HEADS),
-                    help="mlp: per-token MLP (first run); unet: 1-D U-Net over the tokens (E2)")
+                    help="mlp: per-token MLP (first run); unet: 1-D U-Net over the tokens (E2); "
+                         "mlp_big: per-token MLP with the U-Net's number of weights (E2 control)")
     ap.add_argument("--finetune", default="none", choices=["none", "lora", "full"],
                     help="E3: none = frozen backbone (every run before E3); lora; full")
     ap.add_argument("--lr-backbone", type=float,
@@ -897,7 +902,7 @@ def main():
     if hist:
         save_loss_curve(hist, fig, f"Per-position model ({MODEL_NAME} "
                         + {"none": "frozen", "lora": "LoRA", "full": "fine-tuned"}[args.finetune]
-                        + " + " + ("per-token MLP)" if args.head == "mlp" else "1-D U-Net head)")
+                        + " + " + HEAD_NAMES[args.head] + ")"
                         + (" (SMOKE)" if args.smoke else ""),
                         f"{W:,}-letter windows · {per_epoch:,} train windows per epoch · validation "
                         f"= chr2, {len(y['val']):,} windows · cross-entropy per base, class weights {w}",
