@@ -36,8 +36,23 @@ beats E3 LoRA by +0.0039 (+0.0017 to +0.0061) and +0.0024 (+0.0004 to +0.0046). 
 
 ## One example
 
-_Figure to come: `results/figures/gene_ZNF512B.png`, one test gene (16 donors, 16 acceptors)
-scored by E0 and by the best model. E0 finds 6 donors and 8 acceptors; E2 finds 15 and 16._
+![ZNF512B scored by E0, E2 and E3](figures/gene_ZNF512B.png)
+
+ZNF512B, a test gene on chr20 (13,227 letters, transcript start to end) with 16 donors and 16 acceptors
+(`figures/gene_ZNF512B.png`, numbers in `figures/gene_ZNF512B.json`; made by
+`scripts/23_gene_figure.py`). Each panel is one model's probability of "donor" (blue) and
+"acceptor" (orange) at every letter. Triangles mark the true sites; crosses mark the model's
+top-k picks that hit no true site.
+- **E0** (start of the week) gives many medium peaks, most of them in the wrong places: it finds
+  6 of 16 donors and 8 of 16 acceptors.
+- **E2** (6,000 letters + U-Net) gives sharp peaks on almost every true site: 15 and 16.
+- **E3** (fine-tuned) is sharper still, near 1.0 on the true sites and near 0 elsewhere: 16
+  and 14 in this figure.
+
+_Draft note: this figure was made on a smaller GPU card (RTX 3070), where E3's bfloat16
+arithmetic differs very slightly from the L40S. One acceptor pick flips, so the figure shows
+14 acceptors where E3's report (made on the L40S) has 15. E0 and E2, which use float32, match
+their reports exactly. The final figure will be made on the L40S once a GPU is free._
 
 ## What each step taught us
 
