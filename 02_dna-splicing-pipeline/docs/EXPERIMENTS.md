@@ -22,9 +22,9 @@ The ladder (NT-v2 50M first, as the advisor asked):
 | E1 | longer context: 6,000-letter windows | **done: big gain, kept** |
 | E1b | 2,000-letter windows (1,998), for the trend | done: between 600 and 6,000 |
 | E2 | better head: a small 1-D U-Net over the tokens (SegmentNT-style), on 6,000 letters | **done: big gain, kept** |
-| E2 control | a per-token MLP with as many weights as the U-Net (`e2_mlp_big`): size or neighbours? | queued: after the first E3 run |
-| E3 | fine-tune the backbone (LoRA and full), on 6,000 letters + U-Net | next |
-| E4 | scale: NT-v2 500M, then NT 2.5B (LoRA) | to do |
+| E2 control | a per-token MLP with as many weights as the U-Net (`e2_mlp_big`): size or neighbours? | queued: after the first E3 run (job 76073) |
+| E3 | fine-tune the backbone (LoRA and full), on 6,000 letters + U-Net | running (jobs 76071, 76072) |
+| E4 | scale: NT-v2 500M, then NT 2.5B (frozen + U-Net first, then fine-tuned) | queued: after E3 |
 
 ## Results so far
 
@@ -372,4 +372,58 @@ hpc/submit.sh hpc/pp_experiment.sbatch e3_lora6000 per_position_tiled6000_80_20 
 hpc/submit.sh hpc/pp_experiment.sbatch e3_full6000 per_position_tiled6000_80_20 --head unet --init-head per_position_tiled6000_80_20/e2_unet6000 --amp bf16 --finetune full --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
 ```
 
+**First epochs** (jobs 76071, 76072): each epoch takes about 14 min (LoRA 852 s, full 812 s; frozen
+E2: 427 s), 20 GB of GPU memory. After 2 epochs, validation (chr2) top-k is already above E2's
+0.827 / 0.829: LoRA 0.881 / 0.884, full 0.885 / 0.884 (donors / acceptors).
+
 **Results:** _running._
+
+---
+
+## E4. Bigger DNA models: NT-v2 500M, then NT 2.5B
+
+**Why.** Bigger NT models were trained on the same genomes with more weights (500M: 29 layers,
+1,024 numbers per token; 2.5B: 32 layers, 2,560 numbers per token; 50M: 12 and 512). If their
+vectors hold more about splicing, the same head should find more sites.
+
+**What changes from E2 / E3:** only the DNA model (`--model 500m`, `--model 2.5b`), pinned at a
+fixed revision like the 50M. The best recipe so far is "frozen model + U-Net head, then
+fine-tune from that head" (E2, then E3), so each model gets the same two stages:
+1. **Frozen + U-Net head** (`e4_500m_unet6000`, `e4_2b5_unet5994`): the E2 recipe on the bigger
+   model. This stage alone is a clean comparison with E2 (only the DNA model differs).
+2. **Fine-tuned from that head**: the E3 recipe that wins (LoRA or full) for 500M; LoRA for
+   2.5B (all of its 2.5 billion weights do not fit in training on one 48 GB card).
+
+**Forced differences, all small:**
+- **bfloat16** for the DNA model (checked on 50M in E3: no change in any score).
+- **At most 20 epochs, patience 5** in stage 1 (E2: 100 and 20). A 500M epoch takes about 4×
+  a 50M epoch and a 2.5B epoch about 10×, so E2's 53 epochs would not fit before Monday. E2
+  itself was at validation top-k 0.813 / 0.821 at epoch 20 (0.827 / 0.829 at its kept epoch 33),
+  so the cap costs E2-style training about 0.01.
+- **NT 2.5B reads at most 1,000 tokens** (<cls> included; learned positions), so its window is
+  5,994 letters (999 tokens), cut from the same 6,000-letter data windows (6 letters dropped);
+  test windows get 2,697 letters of context on each side instead of 2,700.
+- **Fine-tuning the big models in smaller passes** (`--micro-batch`): the batch is still 13
+  windows; its gradient is added up over passes of 4 (500M) or 1 (2.5B) windows, which gives
+  the same gradient (checked: equal to 1e-8).
+
+**Sizing runs** (smoke, 102 windows, 2 epochs, not results; jobs 76069, 76070):
+
+| | peak GPU memory | time per window (train step) | estimated epoch |
+|---|---:|---:|---:|
+| 50M, full fine-tune, batch 13 at once | 20.6 GB | 0.03 s | 14 min (measured) |
+| 500M, full fine-tune, passes of 4 | 25.4 GB | 0.10 s | about 50 min |
+| 2.5B, LoRA (11.8 million weights), passes of 1 | 22.4 GB | 0.22 s | about 1.8 h |
+
+Frozen stages cost about a third of that per window.
+
+**Order on the cluster** (at most 2 GPUs): after both E3 runs end, the 500M stage 1 starts (its
+smoke run first, job 76074, then job 76075); after the E2 control ends, the 2.5B stage 1 (smoke
+76076, then 76077). Stage 2 follows each stage 1 once E3 has picked LoRA or full.
+
+```bash
+hpc/submit.sh hpc/pp_experiment.sbatch e4_500m_unet6000 per_position_tiled6000_80_20 --model 500m --head unet --amp bf16 --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
+hpc/submit.sh hpc/pp_experiment.sbatch e4_2b5_unet5994 per_position_tiled6000_80_20 --model 2.5b --window 5994 --head unet --amp bf16 --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
+```
+
+**Results:** _queued._
