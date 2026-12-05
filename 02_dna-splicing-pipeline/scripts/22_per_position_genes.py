@@ -195,23 +195,33 @@ def main():
     from torch import nn
     from transformers import AutoTokenizer
 
-    head_path = EMB_DIR / model_slug(pp.MODEL) / args.data / args.run / "head.pt"
-    smoke_head = EMB_DIR / model_slug(pp.MODEL) / f"{args.data}_smoke" / f"{args.run}_smoke" / "head.pt"
+    def find_head(data, run):
+        """data/emb/<DNA model>/<data>/<run>/head.pt; the run name says which DNA model (E4)."""
+        found = sorted(EMB_DIR.glob(f"*/{data}/{run}/head.pt"))
+        if len(found) > 1:
+            raise SystemExit(f"run {run} exists for more than one DNA model: {found}")
+        return found[0] if found else EMB_DIR / model_slug(pp.MODEL) / data / run / "head.pt"
+    head_path = find_head(args.data, args.run)
+    smoke_head = find_head(f"{args.data}_smoke", f"{args.run}_smoke")
     if args.smoke and smoke_head.exists():           # step 21's smoke head, if there is one
         head_path = smoke_head
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    tok = AutoTokenizer.from_pretrained(pp.MODEL, revision=pp.REVISION, trust_remote_code=True)
     ck = torch.load(head_path, map_location=dev)
+    pp.use_model(pp.model_key(ck.get("model", pp.MODEL)))
+    tok = AutoTokenizer.from_pretrained(pp.MODEL, revision=pp.REVISION, trust_remote_code=True)
     lora = ck.get("lora") or {}
     bb = pp.Backbone(torch, dev, ck.get("finetune", "none"), lora.get("rank", 8),
                      lora.get("alpha", 16), ck.get("amp", "fp32") == "bf16")
     bb.load_state(ck.get("backbone"))              # fine-tuned runs (E3): their backbone weights
-    head = pp.build_head(torch, nn, ck.get("head", "mlp")).to(dev)
+    head = pp.build_head(torch, nn, ck.get("head", "mlp"), bb.dim).to(dev)
     head.load_state_dict(ck["state_dict"])
     head.eval()
     W = ck.get("window", pp.WINDOW)
+    if ck.get("revision", pp.REVISION) != pp.REVISION:
+        raise SystemExit(f"{pp.rel(head_path)} was trained on another revision of {pp.MODEL}")
     print(f"loaded {pp.rel(head_path)}: epoch {ck['epoch']} of run {args.run} (not retrained), "
-          f"{W:,}-letter windows, head {ck.get('head', 'mlp')}, backbone {ck.get('finetune', 'none')} "
+          f"{W:,}-letter windows, DNA model {pp.MODEL_NAME}, head {ck.get('head', 'mlp')}, backbone "
+          f"{ck.get('finetune', 'none')} "
           f"{ck.get('amp', 'fp32')}, device {dev}" + ("  [SMOKE: not a result]" if args.smoke else ""),
           flush=True)
 
@@ -284,7 +294,7 @@ def main():
            "smoke": args.smoke, "run": args.run, "data": args.data, "window": W,
            "head_file": pp.rel(head_path), "head_epoch": ck["epoch"], "head_kind": ck.get("head", "mlp"),
            "finetune": ck.get("finetune", "none"), "amp": ck.get("amp", "fp32"),
-           "model": pp.MODEL, "revision": pp.REVISION, "chromosomes": chroms,
+           "model": pp.MODEL, "revision": pp.REVISION, "dna_model": pp.MODEL_NAME, "chromosomes": chroms,
            "genes_scored": len(rows), "skipped": skipped, "seconds": round(time.time() - t0, 1),
            "windows": int(sum(r["windows"] for r in rows)), "tolerance_bases": rep.TOL,
            "bootstrap": {"samples": N_BOOT, "seed": args.seed, "unit": "gene"},

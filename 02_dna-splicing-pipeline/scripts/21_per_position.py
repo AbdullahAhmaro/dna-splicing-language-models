@@ -74,10 +74,37 @@ gdata = importlib.import_module("16_genome_dataset")    # read_pp, load_chrom, s
 sg = importlib.import_module("10_scan_gene")            # gene_frame
 rep = importlib.import_module("11_scan_report")         # unit_table, top_k
 
-MODEL = "InstaDeepAI/nucleotide-transformer-v2-50m-multi-species"
-REVISION = "81b29e5786726d891dbf929404ef20adca5b36f1"   # the snapshot every earlier run used
+# --model: Hub repo, pinned revision, most tokens per window (<cls> included), short name.
+# NT-v2 (rotary): max_position_embeddings 2050 -> 2,048 tokens. NT 2.5B (learned positions, the
+# first one at padding_idx + 1 = 2): 1,002 -> 1,000 tokens, so at most 999 x 6 = 5,994 letters.
+MODELS = {
+    "50m": ("InstaDeepAI/nucleotide-transformer-v2-50m-multi-species",
+            "81b29e5786726d891dbf929404ef20adca5b36f1", 2048, "NT-v2-50M"),   # every run before E4
+    "500m": ("InstaDeepAI/nucleotide-transformer-v2-500m-multi-species",
+             "06615c1660c892fc199840c18123f8385b3542a8", 2048, "NT-v2-500M"),
+    "2.5b": ("InstaDeepAI/nucleotide-transformer-2.5b-multi-species",
+             "b746b125aacd1b0970c05a32fd71ba726754542e", 1000, "NT-2.5B"),
+}
+MODEL_KEY = "50m"
+MODEL, REVISION, MAX_TOKENS, MODEL_NAME = MODELS[MODEL_KEY]
 WINDOW, K, TOKENS = 600, 6, 100                         # the first run's window (and the test windows')
-MAX_TOKENS = 2048                                       # NT-v2: max_position_embeddings 2050, <cls> included
+
+
+def use_model(key):
+    """Switch the module to another DNA model (E4). Paths, checks and the backbone read these."""
+    global MODEL_KEY, MODEL, REVISION, MAX_TOKENS, MODEL_NAME
+    if key not in MODELS:
+        raise SystemExit(f"model {key!r}: one of {', '.join(MODELS)}")
+    MODEL_KEY = key
+    MODEL, REVISION, MAX_TOKENS, MODEL_NAME = MODELS[key]
+
+
+def model_key(repo):
+    """The --model key of a Hub repo name (as saved in head.pt)."""
+    for k, v in MODELS.items():
+        if v[0] == repo:
+            return k
+    raise SystemExit(f"unknown DNA model {repo}")
 IGNORE = -100
 CLASS_NAMES = ["none", "acceptor", "donor"]
 COL = {"acceptor": 1, "donor": 2}
@@ -102,9 +129,10 @@ _LUT = {}
 def token_ids(seqs, tok, w=WINDOW):
     """input_ids (n, w/6 + 1): <cls> + the w/6 six-letter tokens, by vocabulary lookup (a table
     of all 4,096 six-letter words), checked against the tokenizer itself on the first 256 windows
-    (same ids, tokens spell the window)."""
-    if w % K or w // K + 1 > MAX_TOKENS:
-        raise SystemExit(f"a window of {w} letters is not a multiple of {K} or too long for NT-v2")
+    (same ids, tokens spell the window). The model's length limit is checked on the windows it
+    reads (main), not here: data windows may be longer and are cut into pieces first."""
+    if w % K:
+        raise SystemExit(f"a window of {w} letters is not a multiple of {K}")
     if id(tok) not in _LUT:
         vocab = tok.get_vocab()
         _LUT[id(tok)] = np.array([vocab["".join(p)] for p in product("ACGT", repeat=K)], np.int64)
@@ -184,7 +212,12 @@ HEADS = {"mlp": "per token: Linear(512,256) -> ReLU -> Dropout(0.2) -> Linear(25
 UNET_CHANNELS = 64
 
 
-def build_head(torch, nn, kind="mlp"):
+def head_text(kind, dim):
+    """HEADS[kind] for a DNA model whose vectors have dim numbers (NT-v2-50M: 512)."""
+    return HEADS[kind].replace("512", str(dim))
+
+
+def build_head(torch, nn, kind="mlp", dim=512):
     class PerPositionHead(nn.Module):
         """(batch, T+1, 512) last-layer vectors -> (batch, 6T, 3) scores (T = 100 for 600 letters).
         The same weights for any T: the MLP works on one token at a time."""
@@ -240,7 +273,7 @@ def build_head(torch, nn, kind="mlp"):
             return out.reshape(b, t, K, 3).reshape(b, t * K, 3)
     if kind not in HEADS:
         raise SystemExit(f"head {kind!r}: one of {', '.join(HEADS)}")
-    return UNetHead() if kind == "unet" else PerPositionHead()
+    return UNetHead(dim) if kind == "unet" else PerPositionHead(dim)
 
 
 LORA_TARGETS = ("query", "key", "value", "dense")      # every Linear layer of the encoder
@@ -263,7 +296,7 @@ def add_lora(torch, model, rank, alpha):
         def forward(self, x):
             return self.base(x) + (x @ self.lora_a.t()) @ self.lora_b.t() * self.scale
     n = 0
-    for mod in list(model.esm.encoder.modules()):
+    for mod in list(getattr(model, "esm", model).encoder.modules()):
         for name, child in list(mod.named_children()):
             if name in LORA_TARGETS and isinstance(child, nn.Linear):
                 setattr(mod, name, LoRALinear(child))
@@ -272,15 +305,20 @@ def add_lora(torch, model, rank, alpha):
 
 
 class Backbone:
-    """NT-v2-50M: input_ids -> last-layer vectors (B, T+1, 512). finetune="none" (every run up
-    to E2): frozen, under no_grad, weights never change. E3: "full" (every weight trains) or
-    "lora" (only LoRA adapters train). bf16: the backbone runs under bfloat16 autocast."""
+    """The DNA model (MODEL): input_ids -> last-layer vectors (B, T+1, dim); NT-v2-50M: dim 512.
+    finetune="none" (every run up to E2): frozen, under no_grad, weights never change. E3: "full"
+    (every weight trains) or "lora" (only LoRA adapters train). bf16: the backbone runs under
+    bfloat16 autocast."""
 
     def __init__(self, torch, device, finetune="none", lora_rank=8, lora_alpha=16, bf16=False):
         from try_dna_models import get_hidden, load_model
         self.torch, self.device, self.get_hidden = torch, device, get_hidden
         self.finetune, self.bf16 = finetune, bf16
         self.model, _ = load_model(MODEL, revision=REVISION)
+        # NT-v2 loads as EsmForMaskedLM (encoder in .esm); NT 2.5B as a plain EsmModel
+        self.enc = getattr(self.model, "esm", self.model)
+        self.dim = int(self.model.config.hidden_size)
+        self.first_call = MODEL_KEY == "50m" and finetune == "none"
         for p in self.model.parameters():
             p.requires_grad_(finetune == "full")
         self.lora_layers = add_lora(torch, self.model, lora_rank, lora_alpha) \
@@ -297,11 +335,11 @@ class Backbone:
         t = self.torch
         x = ids.to(self.device, non_blocking=True)
         with t.autocast(device_type=x.device.type, dtype=t.bfloat16, enabled=self.bf16):
-            if self.finetune == "none":                    # exactly the first run's call
+            if self.first_call:                            # exactly the first run's call
                 h = self.get_hidden(self.model, {"input_ids": x, "attention_mask": t.ones_like(x)}, t)
             else:                                           # the encoder alone, gradients if asked
-                with t.set_grad_enabled(grad):
-                    h = self.model.esm(input_ids=x, attention_mask=t.ones_like(x)).last_hidden_state
+                with t.set_grad_enabled(grad and self.finetune != "none"):
+                    h = self.enc(input_ids=x, attention_mask=t.ones_like(x)).last_hidden_state
         return h.float()
 
     def state(self):
@@ -617,9 +655,15 @@ def main():
                          "head.pt instead of a new one; with --max-epochs 0 it is only scored")
     ap.add_argument("--amp", default="fp32", choices=["fp32", "bf16"],
                     help="backbone precision: fp32 (every run before E3) or bfloat16 autocast")
+    ap.add_argument("--model", default="50m", choices=list(MODELS),
+                    help="DNA model (E4): 50m = NT-v2-50M (every run before E4), 500m, 2.5b")
+    ap.add_argument("--micro-batch", type=int,
+                    help="windows per forward/backward pass; the gradients of a batch's passes "
+                         "add up to the whole batch's before each step (default: the whole batch)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--score-only", action="store_true", help="score the saved head again")
     args = ap.parse_args()
+    use_model(args.model)
 
     import torch
     from torch import nn
@@ -632,14 +676,15 @@ def main():
     D = data_window(folder / "train.parquet")
     W = args.window or D
     if W % K or W < WINDOW or W > D or W // K + 1 > MAX_TOKENS:
-        raise SystemExit(f"--window {W}: needs a multiple of {K}, from {WINDOW} to the data's {D}")
+        raise SystemExit(f"--window {W}: needs a multiple of {K}, from {WINDOW} to the data's {D} "
+                         f"and at most {(MAX_TOKENS - 1) * K:,} for {MODEL_NAME}")
     T = W // K
     pad = (W - WINDOW) // 2                      # context added on each side of a test window
     store = EMB_DIR / model_slug(MODEL) / (args.data + ("_smoke" if args.smoke else "")) / run
     store.mkdir(parents=True, exist_ok=True)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"run {run}: data {rel(folder)} ({D:,}-letter windows), model window {W:,} letters "
-          f"({T} tokens), class weights {w}, device {dev}"
+    print(f"run {run}: DNA model {MODEL_NAME}, data {rel(folder)} ({D:,}-letter windows), model "
+          f"window {W:,} letters ({T} tokens), class weights {w}, device {dev}"
           + (f" ({torch.cuda.get_device_name(0)})" if dev.type == "cuda" else "")
           + ("  [SMOKE: not a result]" if args.smoke else ""), flush=True)
     tok = AutoTokenizer.from_pretrained(MODEL, revision=REVISION, trust_remote_code=True)
@@ -686,7 +731,7 @@ def main():
     ft = args.finetune != "none"
     lr_bb = args.lr_backbone or {"none": 0.0, "lora": 2e-4, "full": 2e-5}[args.finetune]
     bb = Backbone(torch, dev, args.finetune, args.lora_rank, args.lora_alpha, args.amp == "bf16")
-    head = build_head(torch, nn, args.head).to(dev)
+    head = build_head(torch, nn, args.head, bb.dim).to(dev)
     n_params = sum(p.numel() for p in head.parameters())
     n_bb_train = sum(p.numel() for p in bb.params())
     if ft:
@@ -708,7 +753,8 @@ def main():
                     "data": args.data, "class_weight": w, "epoch": ep, "window": W,
                     "data_window": D, "head": args.head, "finetune": args.finetune,
                     "lora": {"rank": args.lora_rank, "alpha": args.lora_alpha}, "amp": args.amp,
-                    "backbone": bb.state(), "init_head": args.init_head}, head_path)
+                    "backbone": bb.state(), "init_head": args.init_head,
+                    "model_key": MODEL_KEY, "micro_batch": mb}, head_path)
     hist, best, train_secs = [], None, None
     loss_fn = nn.CrossEntropyLoss(weight=torch.tensor(w, device=dev), ignore_index=IGNORE)
     n_train = len(y["train"])
@@ -716,11 +762,17 @@ def main():
     if args.smoke:
         per_epoch = min(per_epoch, n_train)
     bsz = max(1, round(args.batch_bases / W))
+    mb = min(args.micro_batch or bsz, bsz)       # windows per forward/backward pass
+    loss_sum = nn.CrossEntropyLoss(weight=torch.tensor(w, device=dev), ignore_index=IGNORE,
+                                   reduction="sum")
+    w_t = torch.tensor(w)
     n_norm = min(max(1, round(NORM_WINDOWS * TOKENS / T)), n_train)   # 102,400 tokens
     nb_fwd = max(1, 256 * WINDOW // W)
     print(f"training: {per_epoch:,} windows ({per_epoch * W:,} letters) per epoch, batches of "
-          f"{bsz} windows ({bsz * W:,} letters), validation {len(y['val']):,} windows "
-          f"({y['val'].size:,} letters), min delta {args.min_delta}", flush=True)
+          f"{bsz} windows ({bsz * W:,} letters)"
+          + (f" in passes of {mb} (gradients added up)" if mb < bsz else "")
+          + f", validation {len(y['val']):,} windows ({y['val'].size:,} letters), min delta "
+          f"{args.min_delta}", flush=True)
     if args.score_only:
         ck = torch.load(head_path, map_location=dev)
         if ck.get("window", WINDOW) != W or ck.get("head", "mlp") != args.head \
@@ -745,7 +797,7 @@ def main():
             # of 600 letters (102,400 tokens; for longer windows the same number of tokens)
             rng = np.random.default_rng([args.seed, 5])
             pick = np.sort(rng.choice(n_train, n_norm, replace=False))
-            hs = torch.cat([bb(ids["train"][pick[a:a + nb_fwd]])[:, 1:, :].reshape(-1, 512).cpu()
+            hs = torch.cat([bb(ids["train"][pick[a:a + nb_fwd]])[:, 1:, :].reshape(-1, bb.dim).cpu()
                             for a in range(0, len(pick), nb_fwd)])
             head.mean.copy_(hs.mean(0).to(dev))
             head.std.copy_(hs.std(0).clamp_min(1e-6).to(dev))
@@ -784,16 +836,31 @@ def main():
             tot, nb = 0.0, 0
             for a in range(0, len(perm), bsz):
                 b = perm[a:a + bsz]
-                logits = head(bb(ids["train"][b], grad=ft))
-                yb = yt[b].to(dev, non_blocking=True).long()
-                loss = loss_fn(logits.reshape(-1, 3), yb.reshape(-1))
                 opt.zero_grad()
-                loss.backward()
+                if mb >= len(b):                        # one pass (every run before E4)
+                    logits = head(bb(ids["train"][b], grad=ft))
+                    yb = yt[b].to(dev, non_blocking=True).long()
+                    loss = loss_fn(logits.reshape(-1, 3), yb.reshape(-1))
+                    loss.backward()
+                    batch_loss = float(loss.detach())
+                    cnt = int((yb != IGNORE).sum())
+                else:   # passes of mb windows: summed loss / the batch's total weight = the same mean
+                    ya = yt[b].long()
+                    lab = ya[ya != IGNORE]
+                    den = max(float(w_t[lab].sum()), 1e-12)
+                    batch_loss = 0.0
+                    for c in range(0, len(b), mb):
+                        bc = b[c:c + mb]
+                        logits = head(bb(ids["train"][bc], grad=ft))
+                        yb = yt[bc].to(dev, non_blocking=True).long()
+                        loss = loss_sum(logits.reshape(-1, 3), yb.reshape(-1)) / den
+                        loss.backward()
+                        batch_loss += float(loss.detach())
+                    cnt = int(len(lab))
                 if ft and args.clip:
                     torch.nn.utils.clip_grad_norm_(clip_params, args.clip)
                 opt.step()
-                cnt = int((yb != IGNORE).sum())
-                tot += float(loss.detach()) * cnt
+                tot += batch_loss * cnt
                 nb += cnt
             if not math.isfinite(tot):
                 raise SystemExit(f"epoch {ep}: the training loss is not a number")
@@ -828,7 +895,7 @@ def main():
     bb.train(False)
     fig = out / "figures" / "loss_curve.png"
     if hist:
-        save_loss_curve(hist, fig, "Per-position model (NT-v2-50M "
+        save_loss_curve(hist, fig, f"Per-position model ({MODEL_NAME} "
                         + {"none": "frozen", "lora": "LoRA", "full": "fine-tuned"}[args.finetune]
                         + " + " + ("per-token MLP)" if args.head == "mlp" else "1-D U-Net head)")
                         + (" (SMOKE)" if args.smoke else ""),
@@ -844,7 +911,7 @@ def main():
           f"{win['top_k']['acceptor']['top_k']}; PR-AUC {win['pr_auc']}; argmax site recall "
           f"{win['argmax']['site_recall_at_argmax']}", flush=True)
     # the 600-letter run on exactly the same test windows, if some could not be read in context
-    same, base_probs = None, EMB_DIR / model_slug(MODEL) / "per_position_80_20" / "per_position" \
+    same, base_probs = None, EMB_DIR / model_slug(MODELS["50m"][0]) / "per_position_80_20" / "per_position" \
         / "test_probs.npy"
     if len(kept) < n_test_all and not args.smoke and args.test_data == "per_position_80_20" \
             and base_probs.exists():
@@ -877,20 +944,21 @@ def main():
            "finetune": args.finetune, "backbone_trained_weights": n_bb_train,
            "lr_backbone": lr_bb if ft else None, "amp": args.amp, "init_head": args.init_head,
            "patience": args.patience,
-           "head_kind": args.head, "head": f"{HEADS[args.head]}; "
+           "head_kind": args.head, "head": f"{head_text(args.head, bb.dim)}; "
                    f"reshape ({T},18) -> ({W},3); standardised input (mean/SD over the tokens of "
                    f"{n_norm:,} train windows)",
            "head_parameters": int(n_params), "class_weight": w,
            "window": W, "data_window": D, "pieces_per_data_window": D // W,
            "windows_per_epoch": per_epoch, "letters_per_epoch": per_epoch * W,
            "batch_windows": bsz, "letters_per_batch": bsz * W, "min_delta": args.min_delta,
+           "micro_batch_windows": mb, "dna_model": MODEL_NAME,
            "val_bases_wanted": args.val_bases, "max_epochs": args.max_epochs,
            "recipe": f"Adam lr 1e-3, batch {bsz} windows of {W:,} letters, cross-entropy per base "
                      f"(ignore -100), {per_epoch:,} windows per epoch, early stopping on val loss "
                      f"(patience {args.patience}, min delta {args.min_delta}, at most "
                      f"{SMOKE_EPOCHS if args.smoke else args.max_epochs} epochs), best weights kept",
            "shapes": {"X": f"({W},) letters -> input_ids ({T + 1},)",
-                      "backbone_out": f"({T + 1}, 512)", "head_out": f"({W}, 3)", "Y": f"({W},)"},
+                      "backbone_out": f"({T + 1}, {bb.dim})", "head_out": f"({W}, 3)", "Y": f"({W},)"},
            "test_context": {"letters_each_side": pad, "windows": n_test_all, "kept": int(len(kept)),
                             "left_out": int(n_test_all - len(kept)),
                             "run_600_same_windows": same},
@@ -911,7 +979,8 @@ def write_report(out, r):
     md = [f"# Per-position model, run `{r['run']}`" + (" (SMOKE: not a result)" if r["smoke"] else ""),
           "", f"_Made by `scripts/21_per_position.py` on {r['generated_utc'][:16]} UTC; every number "
           "is in `runs.json`. The plain-words summary is `summary.md`._", "",
-          f"NT-v2-50M {r['backbone']}; head: {r['head']} ({r['head_parameters']:,} weights). "
+          f"{r.get('dna_model', 'NT-v2-50M')} {r['backbone']}; head: {r['head']} "
+          f"({r['head_parameters']:,} weights). "
           f"Recipe: {r['recipe']}. Class weights (none, acceptor, donor): {r['class_weight']}.", "",
           f"Window: {r.get('window', WINDOW):,} letters. Train and validation data: `{r['data']}`"
           + (f" ({r['data_window']:,}-letter windows, each cut into {r['pieces_per_data_window']} "
