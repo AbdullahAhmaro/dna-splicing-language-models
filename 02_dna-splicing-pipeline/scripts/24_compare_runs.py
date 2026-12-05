@@ -50,9 +50,9 @@ def compare(base, run, seed):
     idx = rng.integers(len(keys), size=(N_BOOT, len(keys)))      # the same samples for both classes
     out = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "base": base, "run": run, "genes": len(keys),
-           "base_model": f"{da.get('dna_model', 'NT-v2-50M')}, {da['window']:,} letters, "
+           "base_model": f"{da.get('dna_model', 'NT-v2-50M')}, {da.get('window', 600):,} letters, "
                          f"{da.get('head_kind', 'mlp')}, {da.get('finetune', 'none')}",
-           "run_model": f"{db.get('dna_model', 'NT-v2-50M')}, {db['window']:,} letters, "
+           "run_model": f"{db.get('dna_model', 'NT-v2-50M')}, {db.get('window', 600):,} letters, "
                         f"{db.get('head_kind', 'mlp')}, {db.get('finetune', 'none')}",
            "bootstrap": {"samples": N_BOOT, "seed": seed, "unit": "gene", "paired": True}}
     for c in COL:
