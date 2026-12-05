@@ -811,8 +811,10 @@ def main():
                 since = 0
             else:
                 since += 1
+            mem = (f", peak GPU memory {torch.cuda.max_memory_allocated(dev) / 2**30:.1f} GB"
+                   if dev.type == "cuda" else "")
             print(f"  epoch {ep:3d}  train loss {h['train_loss']:.5f}  val loss {vl:.5f}  val "
-                  f"top-k donor {vt['donor']}  acceptor {vt['acceptor']}  ({h['seconds']:.0f}s)",
+                  f"top-k donor {vt['donor']}  acceptor {vt['acceptor']}  ({h['seconds']:.0f}s{mem})",
                   flush=True)
             if since >= args.patience:
                 print(f"  early stop at epoch {ep}; restoring epoch {best['epoch']}")

@@ -20,9 +20,9 @@ The ladder (NT-v2 50M first, as the advisor asked):
 |---|---|---|
 | E0 | baseline: 600-letter windows, frozen NT-v2-50M, per-token MLP | done |
 | E1 | longer context: 6,000-letter windows | **done: big gain, kept** |
-| E1b | 2,000-letter windows (1,998), for the trend | running |
-| E2 | better head: a small 1-D U-Net over the tokens (SegmentNT-style), on 6,000 letters | running |
-| E3 | fine-tune the backbone (LoRA, then full) | to do |
+| E1b | 2,000-letter windows (1,998), for the trend | done: between 600 and 6,000 |
+| E2 | better head: a small 1-D U-Net over the tokens (SegmentNT-style), on 6,000 letters | **done: big gain, kept** |
+| E3 | fine-tune the backbone (LoRA, then full), on 6,000 letters + U-Net | next |
 | E4 | scale: NT-v2 500M, then NT 2.5B (LoRA) | to do |
 
 ## Results so far
@@ -33,9 +33,11 @@ All test genes = 3,546 MANE genes on chr1, 3, 20, 21 (95% interval over genes).
 |---|---|---:|---|---:|---|---:|---:|
 | E0 `per_position` | baseline | 0.508 | 0.501–0.515 | 0.421 | 0.414–0.428 | 76/127 (0.60) | 66/127 (0.52) |
 | E1 control `e1_ctx600` | tiled genes, 600 letters | 0.526 | 0.519–0.532 | 0.426 | 0.420–0.432 | 78/127 (0.61) | 68/127 (0.54) |
-| **E1 `e1_ctx6000`** | tiled genes, **6,000 letters** | **0.694** | 0.689–0.699 | **0.631** | 0.624–0.637 | **95/127 (0.75)** | **83/127 (0.65)** |
+| E1b `e1_ctx1998` | tiled genes, 1,998 letters | 0.647 | 0.641–0.652 | 0.588 | 0.582–0.594 | 88/127 (0.69) | 76/127 (0.60) |
+| E1 `e1_ctx6000` | tiled genes, **6,000 letters** | 0.694 | 0.689–0.699 | 0.631 | 0.624–0.637 | 95/127 (0.75) | 83/127 (0.65) |
+| **E2 `e2_unet6000`** | 6,000 letters, **U-Net head** | **0.861** | 0.857–0.865 | **0.863** | 0.859–0.867 | **111/127 (0.87)** | **115/127 (0.91)** |
 
-Best so far: **E1 `e1_ctx6000`**.
+Best so far: **E2 `e2_unet6000`**.
 
 ---
 
@@ -185,7 +187,32 @@ letters per epoch, per batch (38 windows = 75,924 letters) and in validation. Te
 hpc/submit.sh hpc/pp_experiment.sbatch e1_ctx1998 per_position_tiled6000_80_20 --window 1998 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
 ```
 
-**Results:** _running._
+**Run.** Job 76050 (4 h 35 min, one L40S, code `3b399d5`); smoke run first: job 76046. Kept
+epoch 39 of 59, 259 s per epoch.
+
+**Results** (`results/e1_ctx1998/`, `results/e1_ctx1998_genes/`):
+
+| score | E1 control (600) | **E1b (1,998)** | E1 (6,000) |
+|---|---:|---:|---:|
+| all test genes, donors top-k | 0.526 (0.519–0.532) | **0.647 (0.641–0.652)** | 0.694 (0.689–0.699) |
+| all test genes, acceptors top-k | 0.426 (0.420–0.432) | **0.588 (0.582–0.594)** | 0.631 (0.624–0.637) |
+| 15 genes, donors / acceptors | 78 / 68 | **88 / 76** | 95 / 83 |
+| test windows, top-k donor / acceptor | 0.656 / 0.556 | **0.744 / 0.682** | 0.769 / 0.704 |
+| test windows, PR-AUC donor / acceptor | 0.700 / 0.575 | **0.819 / 0.744** | 0.845 / 0.769 |
+| wrong picks: far GT/AG in an intron, donor / acceptor | 11,568 / 14,643 | **7,170 / 8,165** | 5,645 / 6,917 |
+| all wrong picks, donor / acceptor | 17,118 / 20,732 | **12,763 / 14,864** | 11,039 / 13,325 |
+| genes 100 kb and over, donor / acceptor | 0.45 / 0.36 | **0.59 / 0.53** | 0.64 / 0.58 |
+| DNA-model windows to scan all genes | 753,935 | 225,158 | 73,949 |
+
+(Test windows: 81,341 of 81,345 could be read inside 1,998 letters of genome.)
+
+What this means:
+1. **More context helps every time**, but less with each step: 600 → 2,000 letters gives
+   +0.12 donors / +0.16 acceptors; 2,000 → 6,000 gives +0.05 / +0.04 more.
+2. About three quarters of the 6,000-letter gain is already there at 2,000 letters: the most
+   useful context is the nearest 1,000 letters on each side (about one exon and its introns).
+3. 6,000 stays the best window. NT-v2 could take up to about 12,000 letters; the trend says that
+   would add only a little more, so it is not on the ladder for now.
 
 ---
 
@@ -206,4 +233,91 @@ Same backbone, data, window, recipe, early stopping and scoring as `e1_ctx6000`.
 hpc/submit.sh hpc/pp_experiment.sbatch e2_unet6000 per_position_tiled6000_80_20 --head unet --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
 ```
 
-**Results:** _running._
+**Run.** Job 76051 (6 h 57 min, one L40S, code `3b399d5`); smoke run first: job 76047. Kept
+epoch 33 of 53, 427 s per epoch (MLP: 415 s; the frozen DNA model takes almost all the time).
+
+**Results** (`results/e2_unet6000/`, `results/e2_unet6000_genes/`):
+
+| score | E0 baseline | E1 (6,000, MLP) | **E2 (6,000, U-Net)** |
+|---|---:|---:|---:|
+| all test genes, donors top-k | 0.508 (0.501–0.515) | 0.694 (0.689–0.699) | **0.861 (0.857–0.865)** |
+| all test genes, acceptors top-k | 0.421 (0.414–0.428) | 0.631 (0.624–0.637) | **0.863 (0.859–0.867)** |
+| 15 genes, donors | 76/127 | 95/127 | **111/127** |
+| 15 genes, acceptors | 66/127 | 83/127 | **115/127** |
+| test windows, top-k donor / acceptor | 0.699 / 0.603 | 0.769 / 0.704 | **0.908 / 0.903** |
+| test windows, PR-AUC donor / acceptor | 0.757 / 0.640 | 0.845 / 0.769 | **0.963 / 0.960** |
+| one-site test windows: top letter is the site, donor / acceptor | 0.79 / 0.66 | 0.91 / 0.85 | **0.95 / 0.96** |
+| wrong picks: far GT/AG in an intron, donor / acceptor | 13,718 / 16,664 | 5,645 / 6,917 | **2,002 / 2,030** |
+| wrong picks: GT/AG within 50 letters of a real site | 557 / 820 | 1,898 / 3,021 | **509 / 830** |
+| wrong picks: a site of another GENCODE transcript | | 1,707 / 1,614 | **1,288 / 1,276** |
+| all wrong picks, donor / acceptor | 17,751 / 20,910 | 11,039 / 13,325 | **5,019 / 4,958** |
+| kept epoch (of run) | 10 (30) | 40 (60) | 33 (53) |
+| head weights | 136,000 | 136,000 | 1,367,058 |
+| training time | 1.7 h | 6.9 h | 6.3 h |
+
+By gene length (all test genes, donors / acceptors top-k):
+
+| length | genes | E0 | E1 (6,000) | **E2 (U-Net)** |
+|---|---:|---|---|---|
+| under 4 kb | 271 | 0.68 / 0.56 | 0.72 / 0.65 | **0.80 / 0.82** |
+| 4–25 kb | 1,436 | 0.59 / 0.50 | 0.74 / 0.68 | **0.87 / 0.86** |
+| 25–100 kb | 1,302 | 0.52 / 0.43 | 0.70 / 0.64 | **0.87 / 0.87** |
+| 100 kb and over | 537 | 0.42 / 0.34 | 0.64 / 0.58 | **0.85 / 0.85** |
+
+Notes:
+- The gain is large, so it was checked: the test genes (chr1, 3, 20, 21) and validation (chr2)
+  are never in training (chr4–19, 22, X, Y); the U-Net only sees the DNA model's vectors of the
+  same window, never a label. Every score moves the same way (genes, test windows, PR-AUC,
+  15 genes), and so does validation (chr2) top-k at the kept epoch: E1 0.63 / 0.56, E2
+  0.83 / 0.83 (donors / acceptors).
+- The example window (`results/e2_unet6000/example_window.txt`) is one the U-Net gets wrong: the
+  AG 23 letters before the true acceptor gets 0.092, the true one 0.007 (E1 had it right). One
+  window only; over all 9,166 one-site acceptor windows the top letter is the site 96% of the time.
+- The U-Net also differs in size (10× the weights). A per-token MLP with as many weights would
+  show how much is the bigger head and how much is "seeing the neighbours". The mistakes point
+  to the neighbours: near-site GT/AG wrong picks fell 73%, which a per-token head cannot do by
+  comparing positions.
+
+What this means:
+1. **The head matters as much as the context.** Same frozen DNA model, same 6,000 letters: a head
+   that looks at ±250 letters of vectors lifts donors 0.69 → 0.86 and acceptors 0.63 → 0.86.
+   From the baseline: +0.35 donors, +0.44 acceptors.
+2. **Mistakes fall by more than half** (donors 11,039 → 5,019, acceptors 13,325 → 4,958), both
+   far intron GT/AG (−65% / −71%) and GT/AG close to real sites (−73% / −73%). A quarter of what
+   is left are real sites of other transcripts.
+3. **Long genes are no longer much harder**: 0.85 at 100 kb and over. The shortest genes
+   (under 4 kb) are now the weakest group (0.80 / 0.82).
+
+---
+
+## E3. Fine-tune the DNA model (`e3_lora6000`, `e3_full6000`)
+
+**Why.** Up to E2 the DNA model is frozen: its vectors were learned for filling in hidden
+letters, not for splice sites. Letting it change a little for this task is the usual next step
+(the NT paper fine-tunes; SegmentNT trains the whole model). Two ways, as in `finetune_ntv2`:
+- **LoRA:** the DNA model stays as it is; small extra matrices (rank 8) are added to every
+  attention and feed-forward layer and only they train (cheap, hard to break).
+- **Full:** every weight of the DNA model trains, with a small learning rate.
+
+**What changes from E2:** only that the DNA model trains. Both runs start from E2's trained
+U-Net head (`--init-head`, "linear probe, then fine-tune"), so the first steps don't push
+random head errors into the DNA model. Training recipe for the fine-tuning: AdamW, head learning
+rate 0.001 (as before, no weight decay), DNA model learning rate 0.0002 (LoRA) or 0.00002
+(full) with weight decay 0.01, gradients clipped at 1.0. Each epoch costs about 3× a frozen
+epoch, so at most 20 epochs with patience 5 (E0–E2: 100 and 20). Same data, window, letters per
+epoch and batch, validation and scoring as E2.
+
+**Precision check first.** Fine-tuning in bfloat16 is 2–3× faster and is what E4 will need, but
+it changes the DNA model's numbers slightly. Check: score E2's head, untouched, with the frozen
+DNA model in bfloat16 (`--max-epochs 0`). If all-gene top-k stays within E2's 95% interval,
+E3 uses bfloat16; otherwise float32.
+
+```bash
+# precision check (no training)
+hpc/submit.sh hpc/pp_experiment.sbatch e3_check_bf16 per_position_tiled6000_80_20 --head unet --init-head per_position_tiled6000_80_20/e2_unet6000 --amp bf16 --max-epochs 0 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
+# E3 runs (smoke runs first, with --smoke)
+hpc/submit.sh hpc/pp_experiment.sbatch e3_lora6000 per_position_tiled6000_80_20 --head unet --init-head per_position_tiled6000_80_20/e2_unet6000 --finetune lora --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
+hpc/submit.sh hpc/pp_experiment.sbatch e3_full6000 per_position_tiled6000_80_20 --head unet --init-head per_position_tiled6000_80_20/e2_unet6000 --finetune full --max-epochs 20 --patience 5 --epoch-bases 178279200 --val-bases 19197600 --min-delta 0
+```
+
+**Results:** _precision check and smoke runs first._
