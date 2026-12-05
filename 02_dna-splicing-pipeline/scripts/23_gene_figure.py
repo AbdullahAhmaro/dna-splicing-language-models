@@ -86,20 +86,21 @@ def draw(gene, fr, runs, png):
     b0, b1 = fr["transcript_span"]
     kb = lambda b: (np.asarray(b) - b0) / 1000          # noqa: E731
     n = len(runs)
-    fig, axes = plt.subplots(n + 1, 1, figsize=(11, 1.2 + 1.9 * n), facecolor=pp.SURFACE,
-                             sharex=True, gridspec_kw={"height_ratios": [0.45] + [1] * n})
+    fig, axes = plt.subplots(n + 1, 1, figsize=(11, 1.6 + 2.1 * n), facecolor=pp.SURFACE,
+                             sharex=True, gridspec_kw={"height_ratios": [0.35] + [1] * n})
     gax = axes[0]                                       # the gene: exons as boxes on a line
     gax.plot(kb([b0, b1 - 1]), [0, 0], color=pp.INK2, lw=1)
     for a, b in fr["exon_spans"]:
         a, b = max(a, b0), min(b, b1 - 1)
         if b >= a:
-            gax.add_patch(plt.Rectangle((kb(a), -0.35), max(kb(b) - kb(a), 0.02), 0.7,
+            gax.add_patch(plt.Rectangle((kb(a), -0.5), max(kb(b) - kb(a), 0.02), 1.0,
                                         color=pp.INK2, lw=0))
-    gax.set_ylim(-1, 1)
+    gax.set_ylim(-0.8, 0.8)
     gax.set_yticks([])
-    gax.text(0, 0.62, f"{gene}: exons (boxes) of the MANE transcript, {len(fr['donors'])} donors, "
-             f"{len(fr['acceptors'])} acceptors", transform=gax.transAxes, fontsize=9,
-             color=pp.INK, va="bottom")
+    gax.set_title(f"{gene}: exons (boxes) of the MANE transcript, {len(fr['donors'])} donors, "
+                  f"{len(fr['acceptors'])} acceptors", loc="left", fontsize=9.5, color=pp.INK, pad=4)
+    # inside each panel: true sites (triangles) along the top, wrong top-k picks (x) along the
+    # bottom, so nothing is drawn outside the panel
     for ax, r in zip(axes[1:], runs):
         sc = r["scores"]
         x = kb(np.arange(b0, b1))
@@ -107,16 +108,16 @@ def draw(gene, fr, runs, png):
             ax.plot(x, sc[b0:b1, pp.COL[c]], color=col, lw=1.1,
                     label=f"P({c})" if ax is axes[1] else None, zorder=3)
             sites = fr[f"{c}s"]
-            ax.plot(kb(sites), np.full(len(sites), 1.12), "v", ms=5, color=col, zorder=4,
-                    clip_on=False, label=f"true {c}" if ax is axes[1] else None)
+            ax.plot(kb(sites), np.full(len(sites), 1.17), "v", ms=5, color=col, zorder=4,
+                    label=f"true {c}" if ax is axes[1] else None)
             wrong = [p["base"] for p in r["picks"][c]["picks"] if not p["found"]]
-            ax.plot(kb(wrong), np.full(len(wrong), -0.1), "x", ms=6, mew=1.6, color=col, zorder=4,
-                    clip_on=False, label=f"wrong {c} pick" if ax is axes[1] else None)
+            ax.plot(kb(wrong), np.full(len(wrong), -0.13), "x", ms=6, mew=1.6, color=col, zorder=4,
+                    label=f"wrong {c} pick" if ax is axes[1] else None)
         h = r["picks"]
         ax.set_title(f"{r['label']}  ({r['desc']}):  found {h['donor']['hits']} of {h['donor']['k']} "
                      f"donors, {h['acceptor']['hits']} of {h['acceptor']['k']} acceptors",
-                     loc="left", fontsize=9.5, color=pp.INK, pad=12)
-        ax.set_ylim(-0.18, 1.0)
+                     loc="left", fontsize=9.5, color=pp.INK, pad=4)
+        ax.set_ylim(-0.25, 1.27)
         ax.set_yticks([0, 0.5, 1])
         ax.set_ylabel("probability", fontsize=8.5, color=pp.INK2)
     for ax in axes:
@@ -129,10 +130,12 @@ def draw(gene, fr, runs, png):
     axes[-1].set_xlim(kb(b0) - 0.05, kb(b1 - 1) + 0.05)
     axes[-1].set_xlabel("position along the transcript, in thousands of letters (gene direction)",
                         fontsize=9, color=pp.INK2)
-    axes[1].legend(frameon=False, loc="lower right", bbox_to_anchor=(1, 1.18), ncol=6, fontsize=8.5)
+    hs, ls = axes[1].get_legend_handles_labels()       # one legend for all panels, at the bottom
+    fig.legend(hs, ls, frameon=False, loc="lower center", ncol=6, fontsize=8.5,
+               bbox_to_anchor=(0.5, 0.0))
     fig.suptitle(f"{gene}: where each model puts donors and acceptors (top-k picks, k = true sites)",
                  x=0.01, ha="left", fontsize=11, color=pp.INK, fontweight="bold")
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.04, 1, 1), h_pad=0.8)
     png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(png, dpi=150, facecolor=pp.SURFACE)
     plt.close(fig)
