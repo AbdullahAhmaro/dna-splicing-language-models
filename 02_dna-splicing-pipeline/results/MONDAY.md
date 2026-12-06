@@ -1,16 +1,17 @@
 # Per-position splice-site model: what changed this week
 
-_Draft, updated as the runs finish. Every number comes from the file named next to it; the
-full record of each run (settings, commands, jobs) is in `docs/EXPERIMENTS.md`._
+_Final: every run of the ladder finished by Sunday 6 Dec, 21:36. Every number comes from the
+file named next to it; the full record of each run (settings, commands, jobs) is in
+`docs/EXPERIMENTS.md`._
 
-## The best result so far
+## The best result
 
 **E4: NT-v2-500M fine-tuned (all its weights), 6,000-letter windows, U-Net head.**
 On all 3,546 MANE test genes (chr1, 3, 20, 21) it finds **95.3% of donors and 95.6% of
 acceptors** (top-k), up from 51% and 42% at the start of the week.
-Source: `results/e4_500m_full6000_genes/report.md`.
-_The last run (NT 2.5B with LoRA) ends Sunday evening; this section changes only if it is
-better._
+Source: `results/e4_500m_full6000_genes/report.md`. Both NT 2.5B runs scored lower (see the
+ladder), so this stays the best. Every step of this model, with its shapes on one real window:
+`docs/INPUT_OUTPUT.md`, section 4b.
 
 ## The ladder: one change per step
 
@@ -31,7 +32,7 @@ interval from 2,000 bootstrap samples of genes; and hits on the earlier 15 genes
 | E4 500M frozen | **NT-v2-500M** instead of 50M, frozen, E2's head and recipe | 0.943 | 0.939–0.946 | 0.940 | 0.937–0.944 | 123 / 122 | big gain, kept | `e4_500m_unet6000_genes/` |
 | E4 500M fine-tuned | **fine-tune all of NT-v2-500M**, from E4 500M frozen | **0.953** | 0.951–0.955 | **0.956** | 0.954–0.959 | 122 / 123 | gain, kept (best) | `e4_500m_full6000_genes/` |
 | E4 2.5B frozen | **NT 2.5B** instead of 50M, frozen, E2's head and recipe | 0.936 | 0.933–0.939 | 0.932 | 0.929–0.934 | 122 / 121 | worse than 500M frozen, not kept | `e4_2b5_unet5994_genes/` |
-| E4 2.5B LoRA | fine-tune NT 2.5B with LoRA, from E4 2.5B frozen | | | | | | running | `e4_2b5_lora5994_genes/` |
+| E4 2.5B LoRA | fine-tune NT 2.5B with LoRA, from E4 2.5B frozen | 0.950 | 0.947–0.952 | 0.947 | 0.945–0.950 | 124 / 120 | worse than 500M fine-tuned, not kept | `e4_2b5_lora5994_genes/` |
 
 Paired comparisons (both runs on the same genes, 95% interval of the difference; source
 `results/compare/README.md`):
@@ -49,6 +50,9 @@ Paired comparisons (both runs on the same genes, 95% interval of the difference;
 - **E4 2.5B frozen:** beats E2 by +0.0752 donors (+0.0721 to +0.0782) and +0.0689 acceptors
   (+0.0658 to +0.0721), but is below the frozen 500M by −0.0064 (−0.0093 to −0.0033) and
   −0.0089 (−0.0117 to −0.0057).
+- **E4 2.5B LoRA:** beats the frozen 2.5B by +0.0137 donors (+0.0118 to +0.0158) and +0.0155
+  acceptors (+0.0135 to +0.0175), but is below the fine-tuned 500M by −0.0032 (−0.0052 to
+  −0.0011) and −0.0092 (−0.0112 to −0.0072).
 
 ## One example
 
@@ -96,4 +100,7 @@ equals that run's report on the 15 genes.
   against the MANE transcript counts as wrong.
   Bigger is not always better: the 2.5B model (older NT generation), left frozen, is a little
   worse than the frozen 500M (0.936 / 0.932 against 0.943 / 0.940) and takes more than twice as
-  long per epoch. _Its LoRA stage is still running._
+  long per epoch. Fine-tuning the 2.5B with LoRA lifts it about as much as fine-tuning lifted
+  the 500M (to 0.950 / 0.947), but it started lower and stays below the fine-tuned 500M
+  (−0.003 / −0.009), at 1.6 h per epoch against 44 min. For this task NT-v2-500M is the better
+  choice.

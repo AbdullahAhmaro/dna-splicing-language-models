@@ -28,7 +28,7 @@ The ladder (NT-v2 50M first, as the advisor asked):
 | E2 | better head: a small 1-D U-Net over the tokens (SegmentNT-style), on 6,000 letters | **done: big gain, kept** |
 | E2 control | a per-token MLP with as many weights as the U-Net (`e2_mlp_big`): size or neighbours? | done: size alone gives nothing; E2's gain is from the neighbours |
 | E3 | fine-tune the backbone (LoRA and full), on 6,000 letters + U-Net | **done: gain, kept (full)** |
-| E4 | scale: NT-v2 500M, then NT 2.5B (frozen + U-Net first, then fine-tuned) | 500M frozen done: gain; **500M fine-tuned done: gain, best so far**; 2.5B frozen done: worse than 500M frozen, not kept; 2.5B LoRA running |
+| E4 | scale: NT-v2 500M, then NT 2.5B (frozen + U-Net first, then fine-tuned) | 500M frozen done: gain; **500M fine-tuned done: gain, best**; 2.5B frozen and 2.5B LoRA done: both below the 500M, not kept |
 
 ## Results so far
 
@@ -47,11 +47,12 @@ All test genes = 3,546 MANE genes on chr1, 3, 20, 21 (95% interval over genes).
 | E4 500M frozen `e4_500m_unet6000` | E2 with **NT-v2-500M** (frozen) | 0.943 | 0.939–0.946 | 0.940 | 0.937–0.944 | 123/127 (0.97) | 122/127 (0.96) |
 | **E4 500M full `e4_500m_full6000`** | 500M frozen + **whole DNA model fine-tuned** | **0.953** | 0.951–0.955 | **0.956** | 0.954–0.959 | 122/127 (0.96) | 123/127 (0.97) |
 | E4 2.5B frozen `e4_2b5_unet5994` | E2 with **NT 2.5B** (frozen), 5,994 letters | 0.936 | 0.933–0.939 | 0.932 | 0.929–0.934 | 122/127 (0.96) | 121/127 (0.95) |
+| E4 2.5B LoRA `e4_2b5_lora5994` | 2.5B frozen + DNA model fine-tuned with LoRA | 0.950 | 0.947–0.952 | 0.947 | 0.945–0.950 | 124/127 (0.98) | 120/127 (0.94) |
 
-Best so far: **E4 500M full `e4_500m_full6000`** (ahead of the frozen 500M by +0.011 donors and
-+0.016 acceptors, and of E3 full by +0.028 and +0.032, in the paired comparison; see E4). The
-frozen 2.5B is worse than the frozen 500M (−0.006 / −0.009), so it is not kept; its LoRA stage
-is still running.
+Best: **E4 500M full `e4_500m_full6000`** (ahead of the frozen 500M by +0.011 donors and
++0.016 acceptors, and of E3 full by +0.028 and +0.032, in the paired comparison; see E4). Both
+2.5B runs are below the 500M, so neither is kept: frozen 2.5B −0.006 / −0.009 against frozen
+500M, LoRA 2.5B −0.003 / −0.009 against fine-tuned 500M. The ladder is finished.
 
 ---
 
@@ -729,7 +730,7 @@ By gene length (all test genes, donors / acceptors top-k):
 
 Notes:
 - **Worse than the frozen 500M** on all genes, for both site types (paired intervals below 0),
-  so it is not kept; the best stays `e4_500m_full6000`. Stage 2 (LoRA) still runs, as planned.
+  so it is not kept; the best stays `e4_500m_full6000`. Stage 2 (LoRA) ran as planned (below).
 - The 2.5B is from the first NT generation (learned positions, at most 1,000 tokens); the 500M
   is NT-v2 (rotary positions, up to 2,048 tokens). More weights alone did not help here.
 - Its windows are 6 letters shorter (5,994); that is 0.1% less context and cannot explain a gap
@@ -753,10 +754,71 @@ What this means:
 of 102 windows; it starts from the trained stage-1 head, so it already scores high (not a
 result).
 
-### Still running (Sunday 15:40)
+### E4 2.5B, stage 2: NT 2.5B fine-tuned with LoRA (`e4_2b5_lora5994`)
 
-- **2.5B stage 2, LoRA** (`e4_2b5_lora5994`, job 76086, started 07:54 Sunday): 1.64 h per epoch
-  (about 5,920 s; estimate was 1.8 h), 22.4 GB. Validation top-k 0.946 / 0.934 at epoch 3 (best
-  validation loss so far at epoch 3 or 4), below 500M fine-tuned's 0.954 / 0.953. At most 6
-  epochs, and patience 3 cannot stop it earlier, so training ends at about 17:50 Sunday; then
-  about 3 h of scoring (stage 1's job ran 3.1 h after training), so it should end at about 21:00.
+**Run.** Job 76086 (13 h 42 min, one L40S, code `44eef5a`), from the stage-1 head, with E3's
+LoRA recipe: rank 8, alpha 16, on all 192 Linear layers (11,796,480 weights train), DNA model lr
+2e-4, head lr 1e-3, passes of 1 window. 1.64 h per epoch (5,915–5,939 s; estimate was 1.8 h),
+22.4 GB. It ran all 6 epochs (the cap) and kept epoch 5 (validation loss 0.00012); epoch 6 was
+worse (0.00015). Training took 9.9 h, scoring 3.8 h.
+
+**Results** (`results/e4_2b5_lora5994/`, `results/e4_2b5_lora5994_genes/`):
+
+| score | E4 2.5B frozen | E4 500M fine-tuned (best) | **E4 2.5B LoRA** |
+|---|---:|---:|---:|
+| all test genes, donors top-k | 0.936 (0.933–0.939) | 0.953 (0.951–0.955) | **0.950 (0.947–0.952)** |
+| all test genes, acceptors top-k | 0.932 (0.929–0.934) | 0.956 (0.954–0.959) | **0.947 (0.945–0.950)** |
+| paired: 2.5B LoRA minus this run, donors (95%) | +0.0137 (+0.0118 to +0.0158) | **−0.0032 (−0.0052 to −0.0011)** | |
+| paired: 2.5B LoRA minus this run, acceptors (95%) | +0.0155 (+0.0135 to +0.0175) | **−0.0092 (−0.0112 to −0.0072)** | |
+| 15 genes, donors / acceptors | 122 / 121 | 122 / 123 | **124 / 120** |
+| test windows, top-k donor / acceptor | 0.959 / 0.953 | 0.976 / 0.974 | **0.972 / 0.967** |
+| test windows, PR-AUC donor / acceptor | 0.985 / 0.979 | 0.992 / 0.990 | **0.991 / 0.985** |
+| one-site test windows: top letter is the site, donor / acceptor | 0.974 / 0.970 | 0.982 / 0.987 | **0.983 / 0.981** |
+| wrong picks: far GT/AG in an intron, donor / acceptor | 752 / 971 | 539 / 488 | **645 / 619** |
+| wrong picks: GT/AG within 50 letters of a real site | 221 / 331 | 182 / 188 | **160 / 243** |
+| wrong picks: far GT/AG in an exon | 345 / 275 | 148 / 129 | **146 / 159** |
+| wrong picks: a site of another GENCODE transcript | 846 / 814 | 789 / 758 | **811 / 847** |
+| all wrong picks, donor / acceptor | 2,305 / 2,471 | 1,695 / 1,578 | **1,809 / 1,911** |
+| missed sites the model gives below 0.01, donor / acceptor | 723 / 930 | 428 / 498 | **478 / 742** |
+| validation (chr2) top-k at the kept epoch | 0.93 / 0.93 | 0.95 / 0.95 | **0.95 / 0.94** |
+| kept epoch (of run) | 12 (17) | 7 (11) | **5 (6)** |
+| weights that train | 1.50 M (head) | head + 498 M (all) | **head + 11.8 M (LoRA)** |
+| training time | 11.1 h | 8.1 h on top of stage 1 | **9.9 h on top of stage 1** |
+
+The paired comparison against E2 (50M frozen): +0.0889 (+0.0857 to +0.0921) donors, +0.0844
+(+0.0812 to +0.0877) acceptors.
+
+By gene length (all test genes, donors / acceptors top-k):
+
+| length | genes | E4 2.5B frozen | E4 500M fine-tuned | **E4 2.5B LoRA** |
+|---|---:|---|---|---|
+| under 4 kb | 271 | 0.90 / 0.93 | 0.95 / 0.96 | **0.95 / 0.95** |
+| 4–25 kb | 1,436 | 0.94 / 0.93 | 0.95 / 0.95 | **0.95 / 0.94** |
+| 25–100 kb | 1,302 | 0.94 / 0.94 | 0.96 / 0.96 | **0.95 / 0.95** |
+| 100 kb and over | 537 | 0.93 / 0.93 | 0.95 / 0.95 | **0.94 / 0.95** |
+
+Notes:
+- **Worse than the best** (500M fine-tuned) for both site types: both paired intervals are below
+  0. So it is not kept, and the best stays `e4_500m_full6000`.
+- LoRA lifted the 2.5B about as much as full fine-tuning lifted the 500M (+0.014 / +0.016 here,
+  +0.011 / +0.016 there). The 2.5B started lower, so it ends lower.
+- The two big models did not get the same recipe: LoRA (11.8 million weights) and at most 6
+  epochs for the 2.5B, all weights and at most 12 epochs for the 500M. This was forced by memory
+  and time. On 50M, full beat LoRA by only +0.004 / +0.002 (E3). Here epoch 6 was already worse
+  than epoch 5, so the 6-epoch cap stopped it one epoch after its best.
+- Acceptors are where it loses most (−0.009): 742 missed acceptors get below 0.01, against 498
+  for the 500M.
+- On the 15 genes it finds 124 donors, the most of any run, but 120 acceptors; 15 genes are too
+  few to separate these runs.
+- The job log's start-up check shows "max difference 1.09e+00" (the 500M: 0.27). The check
+  compares the bfloat16 path with a float32 one. The LoRA weights start at 0, so precision is
+  the only difference. Both stages of this run use bfloat16 throughout.
+
+What this means:
+1. **The 500M fine-tuned stays the best.** LoRA on NT 2.5B finds 95.0% of donors and 94.7% of
+   acceptors: −0.003 / −0.009 against it (paired, both below 0).
+2. **Fine-tuning helps every model** (+0.06 on 50M, +0.011 / +0.016 on 500M, +0.014 / +0.016 on
+   2.5B), but it does not make up for weaker starting vectors: the 2.5B starts below the 500M and
+   ends below it.
+3. **The biggest model is the slowest and not the best**: 1.64 h per epoch (500M: 44 min), 13.7 h
+   for the job. For this task NT-v2-500M is the better choice.
