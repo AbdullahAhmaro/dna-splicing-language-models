@@ -5,11 +5,11 @@ full record of each run (settings, commands, jobs) is in `docs/EXPERIMENTS.md`._
 
 ## The best result so far
 
-**E4: NT-v2-500M (frozen), 6,000-letter windows, U-Net head.**
-On all 3,546 MANE test genes (chr1, 3, 20, 21) it finds **94.3% of donors and 94.0% of
+**E4: NT-v2-500M fine-tuned (all its weights), 6,000-letter windows, U-Net head.**
+On all 3,546 MANE test genes (chr1, 3, 20, 21) it finds **95.3% of donors and 95.6% of
 acceptors** (top-k), up from 51% and 42% at the start of the week.
-Source: `results/e4_500m_unet6000_genes/report.md`.
-_Fine-tuned 500M and NT 2.5B are still running; this section changes if one of them is better._
+Source: `results/e4_500m_full6000_genes/report.md`.
+_NT 2.5B is still running; this section changes if it is better._
 
 ## The ladder: one change per step
 
@@ -27,8 +27,8 @@ interval from 2,000 bootstrap samples of genes; and hits on the earlier 15 genes
 | E2 control | per-token MLP as big as the U-Net (no neighbours) | 0.686 | 0.681–0.692 | 0.628 | 0.621–0.634 | 98 / 91 | no gain over E1 | `e2_mlp_big_genes/` |
 | E3 LoRA | fine-tune NT-v2-50M with LoRA, from E2 | 0.921 | 0.918–0.924 | 0.922 | 0.919–0.925 | 122 / 120 | gain | `e3_lora6000_genes/` |
 | E3 full | **fine-tune all of NT-v2-50M**, from E2 | 0.925 | 0.922–0.928 | 0.924 | 0.921–0.927 | 118 / 117 | gain, kept | `e3_full6000_genes/` |
-| E4 500M frozen | **NT-v2-500M** instead of 50M, frozen, E2's head and recipe | **0.943** | 0.939–0.946 | **0.940** | 0.937–0.944 | 123 / 122 | big gain, best so far | `e4_500m_unet6000_genes/` |
-| E4 500M fine-tuned | fine-tune all of NT-v2-500M, from E4 500M frozen | | | | | | running | `e4_500m_full6000_genes/` |
+| E4 500M frozen | **NT-v2-500M** instead of 50M, frozen, E2's head and recipe | 0.943 | 0.939–0.946 | 0.940 | 0.937–0.944 | 123 / 122 | big gain, kept | `e4_500m_unet6000_genes/` |
+| E4 500M fine-tuned | **fine-tune all of NT-v2-500M**, from E4 500M frozen | **0.953** | 0.951–0.955 | **0.956** | 0.954–0.959 | 122 / 123 | gain, kept (best) | `e4_500m_full6000_genes/` |
 | E4 2.5B frozen | NT 2.5B, frozen, E2's head and recipe | | | | | | running | `e4_2b5_unet5994_genes/` |
 | E4 2.5B LoRA | fine-tune NT 2.5B with LoRA, from E4 2.5B frozen | | | | | | queued | `e4_2b5_lora5994_genes/` |
 
@@ -42,10 +42,13 @@ Paired comparisons (both runs on the same genes, 95% interval of the difference;
 - **E4 500M frozen:** beats E2 by +0.0815 donors (+0.0773 to +0.0853) and +0.0777 acceptors
   (+0.0734 to +0.0817), and beats E3 full by +0.0177 (+0.0140 to +0.0209) and +0.0161 (+0.0118
   to +0.0193).
+- **E4 500M fine-tuned:** beats the frozen 500M by +0.0105 donors (+0.0078 to +0.0134) and
+  +0.0159 acceptors (+0.0129 to +0.0194), and beats E3 full by +0.0282 (+0.0258 to +0.0306) and
+  +0.0319 (+0.0295 to +0.0342).
 
 ## One example
 
-![ZNF512B scored by E0, E2 and E3](figures/gene_ZNF512B.png)
+![ZNF512B scored by E0, E2, E3 and E4](figures/gene_ZNF512B.png)
 
 ZNF512B, a test gene on chr20 (13,227 letters, transcript start to end) with 16 donors and 16 acceptors
 (`figures/gene_ZNF512B.png`, numbers in `figures/gene_ZNF512B.json`; made by
@@ -55,13 +58,14 @@ top-k picks that hit no true site.
 - **E0** (start of the week) gives many medium peaks, most of them in the wrong places: it finds
   6 of 16 donors and 8 of 16 acceptors.
 - **E2** (6,000 letters + U-Net) gives sharp peaks on almost every true site: 15 and 16.
-- **E3** (fine-tuned) is sharper still, near 1.0 on the true sites and near 0 elsewhere: 16
-  and 14 in this figure.
+- **E3** (50M fine-tuned) is sharper still, near 1.0 on the true sites and near 0 elsewhere:
+  16 and 15.
+- **E4** (500M fine-tuned) looks much like E3 on this gene: 15 and 16. Its one wrong donor pick
+  is about 10 letters from a true donor (near 3.8 thousand letters), which E3 finds. On one gene the two are equal; the
+  difference shows over all 3,546 genes (+0.03, see the ladder).
 
-_Draft note: this figure was made on a smaller GPU card (RTX 3070), where E3's bfloat16
-arithmetic differs very slightly from the L40S. One acceptor pick flips, so the figure shows
-14 acceptors where E3's report (made on the L40S) has 15. E0 and E2, which use float32, match
-their reports exactly. The final figure will be made on the L40S once a GPU is free._
+The figure was made on the L40S (job 76261), the GPU that made the reports, so every count in it
+equals that run's report on the 15 genes.
 
 ## What each step taught us
 
@@ -81,5 +85,8 @@ their reports exactly. The final figure will be made on the L40S once a GPU is f
   weights is a little better than LoRA (by 0.2–0.4 points); both cost about 3.7 h on top of E2.
   Every gene length is now at 0.90–0.93.
 - **E4, bigger DNA models.** A ten times bigger DNA model (NT-v2-500M), left frozen, beats the
-  fine-tuned small one: 0.94 for both site types, +0.08 over E2 and +0.02 over E3. Wrong picks
-  fall by another fifth. _Fine-tuned 500M and NT 2.5B are still running._
+  fine-tuned small one: 0.94 for both site types, +0.08 over E2 and +0.02 over E3. Fine-tuning
+  it adds a little more (0.95 / 0.96), less than fine-tuning gave the small model: the big
+  model's vectors already hold most of it. Every gene length is now at 0.95. Almost half of the
+  wrong picks left are real splice sites of another transcript of the gene, which top-k
+  against the MANE transcript counts as wrong. _NT 2.5B is still running._

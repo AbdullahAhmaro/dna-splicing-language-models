@@ -28,7 +28,7 @@ The ladder (NT-v2 50M first, as the advisor asked):
 | E2 | better head: a small 1-D U-Net over the tokens (SegmentNT-style), on 6,000 letters | **done: big gain, kept** |
 | E2 control | a per-token MLP with as many weights as the U-Net (`e2_mlp_big`): size or neighbours? | done: size alone gives nothing; E2's gain is from the neighbours |
 | E3 | fine-tune the backbone (LoRA and full), on 6,000 letters + U-Net | **done: gain, kept (full)** |
-| E4 | scale: NT-v2 500M, then NT 2.5B (frozen + U-Net first, then fine-tuned) | 500M frozen **done: gain, best so far**; 500M fine-tune and 2.5B frozen running; 2.5B LoRA queued |
+| E4 | scale: NT-v2 500M, then NT 2.5B (frozen + U-Net first, then fine-tuned) | 500M frozen done: gain; **500M fine-tuned done: gain, best so far**; 2.5B frozen running; 2.5B LoRA queued |
 
 ## Results so far
 
@@ -44,10 +44,12 @@ All test genes = 3,546 MANE genes on chr1, 3, 20, 21 (95% interval over genes).
 | E2 control `e2_mlp_big` | 6,000 letters, per-token MLP as big as the U-Net | 0.686 | 0.681–0.692 | 0.628 | 0.621–0.634 | 98/127 (0.77) | 91/127 (0.72) |
 | E3 LoRA `e3_lora6000` | E2 + DNA model fine-tuned with LoRA | 0.921 | 0.918–0.924 | 0.922 | 0.919–0.925 | 122/127 (0.96) | 120/127 (0.94) |
 | E3 full `e3_full6000` | E2 + **whole DNA model fine-tuned** | 0.925 | 0.922–0.928 | 0.924 | 0.921–0.927 | 118/127 (0.93) | 117/127 (0.92) |
-| **E4 500M frozen `e4_500m_unet6000`** | E2 with **NT-v2-500M** (frozen) | **0.943** | 0.939–0.946 | **0.940** | 0.937–0.944 | 123/127 (0.97) | 122/127 (0.96) |
+| E4 500M frozen `e4_500m_unet6000` | E2 with **NT-v2-500M** (frozen) | 0.943 | 0.939–0.946 | 0.940 | 0.937–0.944 | 123/127 (0.97) | 122/127 (0.96) |
+| **E4 500M full `e4_500m_full6000`** | 500M frozen + **whole DNA model fine-tuned** | **0.953** | 0.951–0.955 | **0.956** | 0.954–0.959 | 122/127 (0.96) | 123/127 (0.97) |
 
-Best so far: **E4 500M frozen `e4_500m_unet6000`** (ahead of E3 full by +0.018 donors and +0.016
-acceptors in the paired comparison, see E4). 500M fine-tuning and 2.5B are still running.
+Best so far: **E4 500M full `e4_500m_full6000`** (ahead of the frozen 500M by +0.011 donors and
++0.016 acceptors, and of E3 full by +0.028 and +0.032, in the paired comparison; see E4). NT 2.5B
+is still running.
 
 ---
 
@@ -630,11 +632,66 @@ What this means:
 3. **Every gene length is now at 0.93–0.95**, the longest genes (100 kb and over) still a little
    behind.
 
-### Still running (Sunday 01:40)
+### E4 500M, stage 2: all of NT-v2-500M fine-tuned (`e4_500m_full6000`)
 
-- **500M stage 2, full fine-tuning** (`e4_500m_full6000`, job 76084, started 18:45 Saturday):
-  44 min per epoch (estimate was 50), 25.4 GB. Validation top-k 0.958 / 0.952 at epoch 9
-  (stage 1 ended at 0.935 / 0.922). At most 12 epochs, so it should end early on Sunday.
+**Run.** Job 76084 (9 h 34 min, one L40S, code `969be69`), from the stage-1 head, E3's full
+fine-tuning recipe (AdamW, DNA model lr 2e-5, head lr 1e-3), passes of 4 windows. 44 min per
+epoch (estimate was 50), 25.4 GB. Early stop at epoch 11 (no better validation loss for 4
+epochs), kept epoch 7.
+
+**Results** (`results/e4_500m_full6000/`, `results/e4_500m_full6000_genes/`):
+
+| score | E3 full (50M fine-tuned) | E4 500M frozen | **E4 500M fine-tuned** |
+|---|---:|---:|---:|
+| all test genes, donors top-k | 0.925 (0.922–0.928) | 0.943 (0.939–0.946) | **0.953 (0.951–0.955)** |
+| all test genes, acceptors top-k | 0.924 (0.921–0.927) | 0.940 (0.937–0.944) | **0.956 (0.954–0.959)** |
+| paired gain over 500M frozen, donors / acceptors (95%) | | | **+0.0105 (+0.0078 to +0.0134) / +0.0159 (+0.0129 to +0.0194)** |
+| paired gain over E3 full, donors / acceptors (95%) | | +0.0177 / +0.0161 | **+0.0282 (+0.0258 to +0.0306) / +0.0319 (+0.0295 to +0.0342)** |
+| 15 genes, donors | 118/127 | 123/127 | 122/127 |
+| 15 genes, acceptors | 117/127 | 122/127 | **123/127** |
+| test windows, top-k donor / acceptor | 0.955 / 0.952 | 0.966 / 0.961 | **0.976 / 0.974** |
+| test windows, PR-AUC donor / acceptor | 0.987 / 0.984 | 0.988 / 0.981 | **0.992 / 0.990** |
+| one-site test windows: top letter is the site, donor / acceptor | 0.975 / 0.979 | 0.970 / 0.971 | **0.982 / 0.987** |
+| wrong picks: far GT/AG in an intron, donor / acceptor | 992 / 1,116 | 880 / 865 | **539 / 488** |
+| wrong picks: GT/AG within 50 letters of a real site | 295 / 339 | 108 / 228 | 182 / 188 |
+| wrong picks: far GT/AG in an exon | 361 / 275 | 236 / 241 | **148 / 129** |
+| wrong picks: a site of another GENCODE transcript | 1,001 / 959 | 741 / 712 | 789 / 758 |
+| all wrong picks, donor / acceptor | 2,713 / 2,731 | 2,075 / 2,151 | **1,695 / 1,578** |
+| missed sites the model gives below 0.01, donor / acceptor | 698 / 718 | 859 / 1,059 | **428 / 498** |
+| validation (chr2) top-k at the kept epoch | 0.91 / 0.91 | 0.93 / 0.92 | **0.95 / 0.95** |
+| kept epoch (of run) | 11 (16) | 20 (20) | 7 (11) |
+| weights that train | head + 55.9 M (all) | 1.40 M (head) | head + 498 M (all) |
+| training time | 3.6 h on top of E2 | 5.7 h | 8.1 h on top of stage 1 |
+
+By gene length (all test genes, donors / acceptors top-k):
+
+| length | genes | E3 full | E4 500M frozen | **E4 500M fine-tuned** |
+|---|---:|---|---|---|
+| under 4 kb | 271 | 0.90 / 0.92 | 0.95 / 0.94 | **0.95 / 0.96** |
+| 4–25 kb | 1,436 | 0.92 / 0.92 | 0.95 / 0.94 | **0.95 / 0.95** |
+| 25–100 kb | 1,302 | 0.93 / 0.93 | 0.95 / 0.94 | **0.96 / 0.96** |
+| 100 kb and over | 537 | 0.92 / 0.92 | 0.93 / 0.93 | **0.95 / 0.95** |
+
+Notes:
+- Fine-tuning gains less on the big model than on the small one: +0.011 / +0.016 here,
+  +0.064 / +0.062 for 50M (E3 over E2). The frozen 500M vectors already hold most of it.
+- Almost half of the wrong picks left (789 of 1,695 donors, 758 of 1,578 acceptors) are real
+  splice sites of another GENCODE transcript of the same gene. Top-k against the MANE transcript
+  counts them as wrong.
+- On the 15 genes it finds 122 / 123 (stage 1: 123 / 122); 15 genes are too few to separate
+  these two runs.
+
+What this means:
+1. **The best model so far.** Fine-tuning all of NT-v2-500M finds 95.3% of donors and 95.6% of
+   acceptors: +0.01 / +0.02 over the frozen 500M, +0.03 over fine-tuned 50M (E3), and
+   +0.45 / +0.54 over the baseline of the week.
+2. **Wrong picks fall by about a fifth again** (1,695 / 1,578, frozen 500M: 2,075 / 2,151), mostly GT/AG
+   letters far inside introns (−39% / −44%). Sites the model is blind to (below 0.01) halve.
+3. **Long genes have caught up**: 0.95 at 100 kb and over, the same as short genes.
+
+### Still running (Sunday 04:30)
+
 - **2.5B stage 1, frozen + U-Net** (`e4_2b5_unet5994`, job 76077, started 17:43 Saturday): 39 min
-  per epoch, 15.7 GB. Validation top-k 0.930 / 0.925 at epoch 12, about level with 500M stage 1.
-  At most 20 epochs; then 2.5B stage 2 (LoRA, jobs 76085, 76086) starts.
+  per epoch, 15.7 GB. Best validation loss at epoch 12 (top-k 0.930 / 0.925, about level with
+  500M stage 1); with patience 5 it stops at epoch 17 at the latest if nothing improves. Then
+  2.5B stage 2 (LoRA, smoke 76085, then 76086) starts.

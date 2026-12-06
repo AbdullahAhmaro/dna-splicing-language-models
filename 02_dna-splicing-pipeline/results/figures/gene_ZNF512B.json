@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-05T09:42:49+00:00",
+  "generated_utc": "2026-12-06T02:19:42+00:00",
   "gene": "ZNF512B",
   "transcript": "ENST00000369888",
   "scored_bases": 13227,
@@ -309,7 +309,7 @@
       "picks": {
         "acceptor": {
           "k": 16,
-          "hits": 14,
+          "hits": 15,
           "picks": [
             {
               "base": 3963,
@@ -372,8 +372,8 @@
               "found": false
             },
             {
-              "base": 6543,
-              "found": false
+              "base": 8593,
+              "found": true
             }
           ]
         },
@@ -387,6 +387,10 @@
             },
             {
               "base": 4091,
+              "found": true
+            },
+            {
+              "base": 6647,
               "found": true
             },
             {
@@ -426,10 +430,6 @@
               "found": true
             },
             {
-              "base": 6647,
-              "found": true
-            },
-            {
               "base": 3586,
               "found": true
             },
@@ -444,6 +444,154 @@
             {
               "base": 4826,
               "found": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "run": "per_position_tiled6000_80_20/e4_500m_full6000",
+      "label": "E4",
+      "desc": "NT-v2-500M, 6,000-letter windows, 1-D U-Net head, full fine-tuned",
+      "windows": 5,
+      "picks": {
+        "acceptor": {
+          "k": 16,
+          "hits": 16,
+          "picks": [
+            {
+              "base": 3963,
+              "found": true
+            },
+            {
+              "base": 4186,
+              "found": true
+            },
+            {
+              "base": 6750,
+              "found": true
+            },
+            {
+              "base": 7257,
+              "found": true
+            },
+            {
+              "base": 7527,
+              "found": true
+            },
+            {
+              "base": 9560,
+              "found": true
+            },
+            {
+              "base": 10828,
+              "found": true
+            },
+            {
+              "base": 3015,
+              "found": true
+            },
+            {
+              "base": 3444,
+              "found": true
+            },
+            {
+              "base": 6251,
+              "found": true
+            },
+            {
+              "base": 7054,
+              "found": true
+            },
+            {
+              "base": 8186,
+              "found": true
+            },
+            {
+              "base": 8963,
+              "found": true
+            },
+            {
+              "base": 8593,
+              "found": true
+            },
+            {
+              "base": 6576,
+              "found": true
+            },
+            {
+              "base": 7702,
+              "found": true
+            }
+          ]
+        },
+        "donor": {
+          "k": 16,
+          "hits": 15,
+          "picks": [
+            {
+              "base": 4091,
+              "found": true
+            },
+            {
+              "base": 6477,
+              "found": true
+            },
+            {
+              "base": 6896,
+              "found": true
+            },
+            {
+              "base": 7178,
+              "found": true
+            },
+            {
+              "base": 7349,
+              "found": true
+            },
+            {
+              "base": 7625,
+              "found": true
+            },
+            {
+              "base": 7872,
+              "found": true
+            },
+            {
+              "base": 8694,
+              "found": true
+            },
+            {
+              "base": 6647,
+              "found": true
+            },
+            {
+              "base": 8380,
+              "found": true
+            },
+            {
+              "base": 9658,
+              "found": true
+            },
+            {
+              "base": 3137,
+              "found": true
+            },
+            {
+              "base": 3586,
+              "found": true
+            },
+            {
+              "base": 9025,
+              "found": true
+            },
+            {
+              "base": 1153,
+              "found": true
+            },
+            {
+              "base": 4816,
+              "found": false
             }
           ]
         }
