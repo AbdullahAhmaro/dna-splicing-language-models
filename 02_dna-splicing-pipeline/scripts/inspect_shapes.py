@@ -208,10 +208,10 @@ def per_position(run):
     for hk in hooks:
         hk.remove()
     print(f"5. head    {pp.HEAD_NAMES[kind]}, {sum(p.numel() for p in head.parameters()):,} weights")
-    print(f"           {'drop <cls>, standardise':<44} -> {tuple(s.shape)}")
+    print(f"           {'drop <cls>, standardise':<49} -> {tuple(s.shape)}")
     for nm, a, o in seen:
-        print(f"           {nm:<6}{PART.get(nm, ''):<38} {a} -> {o}")
-    print(f"           {'reshape: token t -> letters 6t..6t+5':<44} -> {tuple(z.shape)} "
+        print(f"           {nm:<6}{PART.get(nm, ''):<43} {a} -> {o}")
+    print(f"           {'reshape: token t -> letters 6t..6t+5':<49} -> {tuple(z.shape)} "
           f"(batch, letters, 3 scores)")
 
     # STEP 6: probabilities: softmax over the 3 classes at each letter; keep the test window's 600
