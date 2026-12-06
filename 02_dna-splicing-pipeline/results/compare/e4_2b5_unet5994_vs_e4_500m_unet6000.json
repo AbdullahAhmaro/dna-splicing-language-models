@@ -1,0 +1,46 @@
+{
+  "generated_utc": "2026-12-06T13:40:03+00:00",
+  "base": "e4_500m_unet6000",
+  "run": "e4_2b5_unet5994",
+  "genes": 3546,
+  "base_model": "NT-v2-500M, 6,000 letters, unet, none",
+  "run_model": "NT-2.5B, 5,994 letters, unet, none",
+  "bootstrap": {
+    "samples": 2000,
+    "seed": 0,
+    "unit": "gene",
+    "paired": true
+  },
+  "donor": {
+    "k": 36103,
+    "base_hits": 34028,
+    "run_hits": 33798,
+    "base_top_k": 0.9425,
+    "run_top_k": 0.9362,
+    "difference": -0.0064,
+    "ci95": [
+      -0.0093,
+      -0.0033
+    ],
+    "share_of_samples_run_better": 0.0,
+    "genes_run_more": 425,
+    "genes_run_fewer": 666,
+    "genes_same": 2455
+  },
+  "acceptor": {
+    "k": 36103,
+    "base_hits": 33952,
+    "run_hits": 33632,
+    "base_top_k": 0.9404,
+    "run_top_k": 0.9316,
+    "difference": -0.0089,
+    "ci95": [
+      -0.0117,
+      -0.0057
+    ],
+    "share_of_samples_run_better": 0.0,
+    "genes_run_more": 408,
+    "genes_run_fewer": 740,
+    "genes_same": 2398
+  }
+}
