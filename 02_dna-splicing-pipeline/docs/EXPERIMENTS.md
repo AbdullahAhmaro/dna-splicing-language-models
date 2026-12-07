@@ -18,6 +18,45 @@ Each run has its own folders: `results/<run>/` (step 21) and `results/<run>_gene
 Jobs: `hpc/pp_experiment.sbatch` (step 21, then step 22), on the L40S, at most 2 GPUs at once,
 a smoke run before every real run.
 
+## Config files (from 7 Dec 2026)
+
+Every run of the ladder has a config file, `configs/<run>.yaml`, with all its settings: the DNA
+model (Hub name, fixed revision, most tokens, short name), the data, the window, the head, the
+fine-tuning (mode, LoRA rank and alpha, learning rate, weight decay, clipping, starting head) and
+the training (precision, class weights, epochs, patience, min delta, letters per epoch, per batch
+and in validation, micro-batch, seed). Steps 21 and 22 read it with `--config`
+(`scripts/run_config.py`); arguments given after it override it, e.g. `--smoke` or `--run`.
+
+```bash
+hpc/submit.sh hpc/pp_experiment.sbatch configs/e3_lora6000.yaml --smoke     # smoke run first
+hpc/submit.sh hpc/pp_experiment.sbatch configs/e3_lora6000.yaml             # the real run
+```
+
+**A new DNA model or run is a new YAML file, no code change:** copy a config, give the new
+model's Hub name, revision, most tokens and short name (and a new run name). The code reads
+NT-style models (6-letter tokens, an ESM-type encoder), so that is what "any model" means here.
+The commands written out further down are the runs as they were made; each now has its config.
+
+**Nothing changed: the checks** (7 Dec 2026, one L40S per smoke run; smoke runs are not results).
+Two runs are compared with `python scripts/compare_results.py <run a> <run b>`: every number in
+`runs.json` (step 21) and `genes.json` (step 22), leaving out dates, times, run names and paths.
+
+| check | result |
+|---|---|
+| `python scripts/check_configs.py`: each config file against the settings its run wrote in `results/<run>/runs.json` | **all 13 the same** |
+| E0 smoke from `configs/per_position.yaml` (job 81280) against the E0 smoke run of 4 Dec (job 71096) | step 21: **the same numbers** (losses, top-k, PR-AUC, gene counts). Only two descriptive texts are longer now, and today's `runs.json` has 22 more fields. (The 4 Dec step 22 smoke scored the real E0 head, so it cannot be compared.) |
+| E0 smoke: from the config (job 81280) against the settings given one by one, same code (job 81282) | steps 21 and 22: **identical**, every number and text |
+| E3 precision check, no training (`configs/e3_check_bf16.yaml`, job 81286, against one by one, job 81287) | steps 21 and 22: **identical** |
+| E3 LoRA smoke with `--deterministic`: from the config (job 81284) against one by one (job 81285) | steps 21 and 22: **identical** (top-k 0.8847 / 0.8661) |
+| E3 LoRA smoke without `--deterministic`: from the config (81281), one by one today (81283), one by one on 5 Dec (76066) | all three differ a little, the two one-by-one runs too: donors top-k 0.8825, 0.8847, 0.8847; acceptors 0.8638, 0.8683, 0.8661 |
+
+So the config files change nothing. The last row is not caused by them: training E3 on the GPU
+does not repeat bit for bit. Some GPU steps (for example the convolutions' gradients in cuDNN) add
+numbers up in a different order on each run, and the tiny differences grow over the training
+steps. The E0 smoke run (MLP head) repeats exactly (4 Dec and today). Step 21's `--deterministic`
+switch (PyTorch's deterministic algorithms, a little slower) makes a run repeat exactly, as the
+fifth row shows; the ladder's runs were made without it.
+
 The ladder (NT-v2 50M first, as the advisor asked):
 
 | step | change | status |

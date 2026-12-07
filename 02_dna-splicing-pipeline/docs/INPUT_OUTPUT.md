@@ -177,18 +177,19 @@ neither?" One pass of the DNA model gives 600 answers, so the site can be anywhe
 |---|---|---|---|
 | 1 | **X**: 600 letters, read in the gene's direction (− strand genes reverse-complemented) | `str`, length 600 | built by `scripts/16_genome_dataset.py:1074` (`build_per_position`), read by `:1261` (`read_pp`) |
 | 2 | **Y**: one label per letter: 0 none, 1 acceptor, 2 donor, −100 ignore (a site of another transcript, ±2 bases) | `(600,)` int8 | `scripts/16_genome_dataset.py:1054` (`pp_labels`) |
-| 3 | Tokens: `<cls>` + 100 six-letter tokens | `input_ids (batch, 101)` | `scripts/21_per_position.py:129` (`token_ids`) |
-| 4 | Frozen NT-v2-50M, last layer, under `no_grad` | `(batch, 101, 512)` | `scripts/21_per_position.py:338` (`Backbone.__call__`); for the frozen 50M it is the first run's exact call, `:343` (`get_hidden`, which runs under `no_grad`) |
-| 5 | Drop `<cls>`, standardise | `(batch, 100, 512)` | `scripts/21_per_position.py:237` |
-| 6 | The same MLP on every token: 512 → 256 → 18 (= 6 letters × 3 classes) | `(batch, 100, 18)` | `scripts/21_per_position.py:238` (built at `:233`) |
-| 7 | Reshape: token t's 18 numbers become letters 6t … 6t+5 | **output `(batch, 600, 3)`** | `scripts/21_per_position.py:240` |
-| 8 | Loss: cross-entropy at every letter, −100 left out | one number | `scripts/21_per_position.py:764` (`loss_fn`), used at `:848` |
-| 9 | Softmax → probabilities; row b = [P(none), P(acceptor), P(donor)] of letter b | `(600, 3)` per window | `scripts/21_per_position.py:373` (in `predict`, `:363`) |
+| 3 | Tokens: `<cls>` + 100 six-letter tokens | `input_ids (batch, 101)` | `scripts/21_per_position.py:156` (`token_ids`) |
+| 4 | Frozen NT-v2-50M, last layer, under `no_grad` | `(batch, 101, 512)` | `scripts/21_per_position.py:365` (`Backbone.__call__`); for the frozen 50M it is the first run's exact call, `:370` (`get_hidden`, which runs under `no_grad`) |
+| 5 | Drop `<cls>`, standardise | `(batch, 100, 512)` | `scripts/21_per_position.py:264` |
+| 6 | The same MLP on every token: 512 → 256 → 18 (= 6 letters × 3 classes) | `(batch, 100, 18)` | `scripts/21_per_position.py:265` (built at `:260`) |
+| 7 | Reshape: token t's 18 numbers become letters 6t … 6t+5 | **output `(batch, 600, 3)`** | `scripts/21_per_position.py:267` |
+| 8 | Loss: cross-entropy at every letter, −100 left out | one number | `scripts/21_per_position.py:823` (`loss_fn`), used at `:907` |
+| 9 | Softmax → probabilities; row b = [P(none), P(acceptor), P(donor)] of letter b | `(600, 3)` per window | `scripts/21_per_position.py:400` (in `predict`, `:390`) |
 
-_Line numbers checked on 6 Dec 2026 (code of commit `74ede70`). Step 21 grew for E1–E4 (longer
-windows, the U-Net head, fine-tuning, other DNA models), so the numbers above moved. For this
+_Line numbers checked on 7 Dec 2026, after the config files (`configs/`) were added. Step 21 grew
+for E1–E4 (longer windows, the U-Net head, fine-tuning, other DNA models) and for the config
+files, so the numbers above moved. For this
 first model (`--model 50m --head mlp`, frozen) the code still takes the first run's path: the
-`first_call` switch at `scripts/21_per_position.py:325`._
+`first_call` switch at `scripts/21_per_position.py:352`._
 
 So for one window: **X = 600 letters (101 token ids), Y = 600 labels, output = 600 × 3
 probabilities.** Only the head learns (136,000 weights); the DNA model never changes. One real
@@ -202,7 +203,7 @@ the true donor (base 234) is its top donor base, with a low P = 0.07.
 Run `e4_500m_full6000` (`docs/EXPERIMENTS.md`, "E4 500M, stage 2"). Same script as section 4,
 `scripts/21_per_position.py`, run with `--model 500m --head unet --finetune full --amp bf16
 --micro-batch 4 --init-head per_position_tiled6000_80_20/e4_500m_unet6000` on the 6,000-letter
-windows of `per_position_tiled6000_80_20` (the full command is in `docs/EXPERIMENTS.md`). On all
+windows of `per_position_tiled6000_80_20` (all its settings: `configs/e4_500m_full6000.yaml`). On all
 3,546 test genes it finds **95.3% of donors and 95.6% of acceptors** (top-k;
 `results/e4_500m_full6000_genes/report.md`).
 
@@ -219,15 +220,15 @@ windows of `per_position_tiled6000_80_20` (the full command is in `docs/EXPERIME
 
 | # | what | shape | where |
 |---|---|---|---|
-| 1 | **X**. Training: a 6,000-letter window. The windows are cut back to back along every MANE gene (plus 1,000 letters on each side), in the gene's direction. Test: a 600-letter test window, read inside 6,000 letters of genome. | `str`, length 6,000 | training windows built by `scripts/16_genome_dataset.py:1165` (`build_per_position_tiled`), read by `:1261` (`read_pp`), called at `scripts/21_per_position.py:700`; test windows put in their genome context by `scripts/21_per_position.py:177` (`context_windows`), called at `:720` |
+| 1 | **X**. Training: a 6,000-letter window. The windows are cut back to back along every MANE gene (plus 1,000 letters on each side), in the gene's direction. Test: a 600-letter test window, read inside 6,000 letters of genome. | `str`, length 6,000 | training windows built by `scripts/16_genome_dataset.py:1165` (`build_per_position_tiled`), read by `:1261` (`read_pp`), called at `scripts/21_per_position.py:758`; test windows put in their genome context by `scripts/21_per_position.py:204` (`context_windows`), called at `:778` |
 | 2 | **Y**: one label per letter, as in section 4 (0 none, 1 acceptor, 2 donor, −100 ignore). A test window has labels for its 600 letters only: the 5,400 letters around it are read but not scored. | training `(6000,)` int8; test `(600,)` | `scripts/16_genome_dataset.py:1054` (`pp_labels`, the same function as section 4; called for the 6,000-letter windows at `:1226`) |
-| 3 | **Token ids**: `<cls>` + 1,000 six-letter tokens | `input_ids (batch, 1001)` | `scripts/21_per_position.py:129` (`token_ids`), called at `:708` (train, val) and `:723` (test) |
-| 4 | **NT-v2-500M, fine-tuned**: last layer. Every weight trains (`:327`). It runs under bfloat16 autocast and its output is turned back into float32. Its trained weights are saved in `head.pt` and loaded back for scoring. | `(batch, 1001, 1024)` | class `Backbone`, `scripts/21_per_position.py:311`; the model call at `:346` (autocast at `:341`); weights loaded back at `:356` (`load_state`) |
-| 5 | **U-Net head** (1,399,826 weights): drop `<cls>` and standardise; per token Linear 1024→64; a 1-D U-Net over the 1,000 tokens (1,000 → 500 → 250 tokens and back up, with skip connections); per token Linear 64→18; reshape, so token t gives letters 6t … 6t+5. Each part's shape is in the output below. | `(batch, 1000, 1024)` → `(batch, 64, 1000)` → … → `(batch, 1000, 18)` → **`(batch, 6000, 3)`** | class `UNetHead`, `scripts/21_per_position.py:242`; `forward` at `:266` (drop `<cls>` `:267`, Linear `:269`, U-Net `:271–275`, Linear `:276`, reshape `:277`); built at `:739`; started from the frozen run's head at `:791–799` (`--init-head`) |
-| 6 | **Probabilities**: softmax over the 3 scores of each letter. For a test window only its middle 600 letters (2,700 … 3,299) are kept. | `(batch, 6000, 3)`; test `(600, 3)` per window | `scripts/21_per_position.py:363` (`predict`), softmax at `:373`; the test windows at `:912`, saved as `test_probs.npy` (81,334 × 600 × 3) at `:913` |
-| 7 | **Loss**: cross-entropy at every letter, −100 left out, class weights 1, 1, 1. A batch is 13 windows. They go through the model 4 at a time (4 + 4 + 4 + 1); each pass's summed loss is divided by the number of labelled letters in the whole batch, so the gradients add up to the batch's mean loss. | one number per batch | `scripts/21_per_position.py:764` (`loss_fn`) and `:771` (`loss_sum`, the one used here); the passes of 4 at `:852–864` (loss at `:861`) |
-| – | **Training loop**: AdamW (head lr 1e-3; DNA model lr 2e-5, weight decay 0.01); gradient norm clipped to 1; 29,713 windows per epoch; validation loss on 3,200 chr2 windows after each epoch; stop after 4 epochs without a better one (at most 12); the best epoch is kept (epoch 7 of 11) | | `scripts/21_per_position.py:829–893` (batches `:842`, step `:867`, validation `:873`, early stop `:880–893`); AdamW at `:811`; clipping at `:866`; checkpoint `save_ck` at `:756` |
-| 8 | **Top-k**: k = the number of true sites of a class. Take the k highest letters, skipping any within 2 letters of one already taken. A pick is a hit if a true site is within 2 letters. For whole genes: 6,000-letter windows every 3,000 letters, each letter taken from the window where it is most central. | one number per class | defined in `scripts/11_scan_report.py:100` (`top_k`). Called for the 3,546 test genes at `scripts/22_per_position_genes.py:129` (in `score_gene`, `:116`), after the gene scan at `:254` (`scan_gene`, `scripts/21_per_position.py:494`); pooled over genes with the 95% bootstrap interval at `:145` (`pooled`), called at `:267`. The 15 genes: `scripts/21_per_position.py:539`. Over test windows instead of genes: `scripts/21_per_position.py:389` (`topk_windows`), called at `:445` and `:914` |
+| 3 | **Token ids**: `<cls>` + 1,000 six-letter tokens | `input_ids (batch, 1001)` | `scripts/21_per_position.py:156` (`token_ids`), called at `:766` (train, val) and `:781` (test) |
+| 4 | **NT-v2-500M, fine-tuned**: last layer. Every weight trains (`:354`). It runs under bfloat16 autocast and its output is turned back into float32. Its trained weights are saved in `head.pt` and loaded back for scoring. | `(batch, 1001, 1024)` | class `Backbone`, `scripts/21_per_position.py:338`; the model call at `:373` (autocast at `:368`); weights loaded back at `:383` (`load_state`) |
+| 5 | **U-Net head** (1,399,826 weights): drop `<cls>` and standardise; per token Linear 1024→64; a 1-D U-Net over the 1,000 tokens (1,000 → 500 → 250 tokens and back up, with skip connections); per token Linear 64→18; reshape, so token t gives letters 6t … 6t+5. Each part's shape is in the output below. | `(batch, 1000, 1024)` → `(batch, 64, 1000)` → … → `(batch, 1000, 18)` → **`(batch, 6000, 3)`** | class `UNetHead`, `scripts/21_per_position.py:269`; `forward` at `:293` (drop `<cls>` `:294`, Linear `:296`, U-Net `:298–302`, Linear `:303`, reshape `:304`); built at `:797`; started from the frozen run's head at `:850–858` (`--init-head`) |
+| 6 | **Probabilities**: softmax over the 3 scores of each letter. For a test window only its middle 600 letters (2,700 … 3,299) are kept. | `(batch, 6000, 3)`; test `(600, 3)` per window | `scripts/21_per_position.py:390` (`predict`), softmax at `:400`; the test windows at `:971`, saved as `test_probs.npy` (81,334 × 600 × 3) at `:972` |
+| 7 | **Loss**: cross-entropy at every letter, −100 left out, class weights 1, 1, 1. A batch is 13 windows. They go through the model 4 at a time (4 + 4 + 4 + 1); each pass's summed loss is divided by the number of labelled letters in the whole batch, so the gradients add up to the batch's mean loss. | one number per batch | `scripts/21_per_position.py:823` (`loss_fn`) and `:830` (`loss_sum`, the one used here); the passes of 4 at `:911–923` (loss at `:920`) |
+| – | **Training loop**: AdamW (head lr 1e-3; DNA model lr 2e-5, weight decay 0.01); gradient norm clipped to 1; 29,713 windows per epoch; validation loss on 3,200 chr2 windows after each epoch; stop after 4 epochs without a better one (at most 12); the best epoch is kept (epoch 7 of 11) | | `scripts/21_per_position.py:888–952` (batches `:901`, step `:926`, validation `:932`, early stop `:939–952`); AdamW at `:870`; clipping at `:925`; checkpoint `save_ck` at `:814` |
+| 8 | **Top-k**: k = the number of true sites of a class. Take the k highest letters, skipping any within 2 letters of one already taken. A pick is a hit if a true site is within 2 letters. For whole genes: 6,000-letter windows every 3,000 letters, each letter taken from the window where it is most central. | one number per class | defined in `scripts/11_scan_report.py:100` (`top_k`). Called for the 3,546 test genes at `scripts/22_per_position_genes.py:129` (in `score_gene`, `:116`), after the gene scan at `:270` (`scan_gene`, `scripts/21_per_position.py:521`); pooled over genes with the 95% bootstrap interval at `:145` (`pooled`), called at `:283`. The 15 genes: `scripts/21_per_position.py:566`. Over test windows instead of genes: `scripts/21_per_position.py:416` (`topk_windows`), called at `:472` and `:973` |
 
 So for one window: **X = 6,000 letters (1,001 token ids), Y = 6,000 labels (600 for a test
 window), output = 6,000 × 3 probabilities (600 × 3 kept for a test window).**

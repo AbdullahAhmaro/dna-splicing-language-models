@@ -31,7 +31,12 @@ Numbers are from `02_dna-splicing-pipeline/results/`.
   chr20, chr21 (108,458 windows, 19.8%), validation = chr2 (42,670), train = the other 19
   chromosomes (396,711). Frozen NT-v2-50M + MLP head: test macro-F1 **0.9655 ± 0.0001** (3 seeds),
   with loss curves and confusion matrix in `results/split_80_20/`.
-- **Open:** which phase-2 direction to take (fine-tuning, longer context, per-position
+- **Per-position model** (a probability for every letter, scored with top-k on all 3,546 MANE
+  genes of the test chromosomes; college cluster, 4–6 Dec 2026): the ladder E0 → E4 lifts top-k
+  from 0.51 / 0.42 to **0.953 / 0.956** (donors / acceptors) with NT-v2-500M fine-tuned,
+  6,000-letter windows and a U-Net head. Summary: `results/MONDAY.md`; every run:
+  `docs/EXPERIMENTS.md`; each run's settings: `configs/<run>.yaml`.
+- **Open (late Nov):** which phase-2 direction to take (fine-tuning, longer context, per-position
   labels; see `03_meetings/2026-11-23/00_results_summary.pdf`). Also open: the proposal due
   date.
 
@@ -40,7 +45,7 @@ Numbers are from `02_dna-splicing-pipeline/results/`.
 | Folder | What is in it |
 |---|---|
 | `01_proposal/` | The current Hebrew proposal `.docx` (saved 17 Nov) and the department's blank template |
-| `02_dna-splicing-pipeline/` | The live work: `scripts/` (numbered steps 01–20 plus `run_all.sh`), `docs/` (plain-words notes: what goes in and out of each step, plans), `hpc/` (jobs for the college GPU cluster), `kaggle/` (notebooks run on a Kaggle GPU: the two fine-tuning ones and `compare_models.ipynb`, which compares frozen models of different sizes), `results/` (reports, figures, JSON, logs), and `requirements-frozen.txt` (exact package versions). On the laptop it also holds `data/` (dataset and embedding caches, about 2 GB) and `dna-venv/`; these are not in the repo. |
+| `02_dna-splicing-pipeline/` | The live work: `scripts/` (numbered steps 01–24 plus `run_all.sh`), `configs/` (one YAML per run of the per-position ladder: DNA model, data, window, head, fine-tuning, training settings), `docs/` (plain-words notes: what goes in and out of each step, plans, `DEBUG_WALKTHROUGH.md` for debugging one example on the laptop), `hpc/` (jobs for the college GPU cluster), `kaggle/` (notebooks run on a Kaggle GPU: the two fine-tuning ones and `compare_models.ipynb`, which compares frozen models of different sizes), `results/` (reports, figures, JSON, logs), and `requirements-frozen.txt` (exact package versions). On the laptop it also holds `data/` (dataset and embedding caches, about 2 GB) and `dna-venv/`; these are not in the repo. |
 | `03_meetings/` | Material shown at advisor meetings, one dated folder per meeting. `2026-11-23/` has copies of what was shown on Mon 23 Nov, in showing order; start with its `INDEX.md`. |
 
 ## How to reproduce
@@ -53,11 +58,18 @@ bash scripts/setup_local_env.sh   # builds dna-venv/ (needed once after cloning)
 bash scripts/run_all.sh           # the one command: reruns every step; log in results/run.log
 ```
 
+- **Per-position runs** (the ladder of `docs/EXPERIMENTS.md`) run on the college cluster, one
+  config file per run: `hpc/submit.sh hpc/pp_experiment.sbatch configs/e3_lora6000.yaml`
+  (add `--smoke` for a quick test). A new DNA model or run is a new YAML in `configs/`, no code
+  change. `python scripts/check_configs.py` checks that every config gives its run's settings.
+- **Debug one example on the laptop:** `docs/DEBUG_WALKTHROUGH.md` (F5 in VS Code).
 - **Environment:** `02_dna-splicing-pipeline/dna-venv/` (Python 3.14.4, torch 2.15.0+cpu,
   transformers 4.49.0). It runs on a CPU and needs no GPU. `run_all.sh` activates the venv
   itself, so you don't have to source anything first. The venv is not in the repo;
   `setup_local_env.sh` builds it, and `requirements-frozen.txt` lists the exact versions
-  of the working one.
+  of the working one. On the Windows laptop (ARM) the venv has the cluster's versions instead:
+  Python 3.11 (x64), torch 2.14.1+cpu, `hpc/requirements-hpc.txt`; how to build it is at the
+  end of `docs/DEBUG_WALKTHROUGH.md`.
 - **After cloning:** `data/` is not in the repo, so the first run starts from an empty
   cache: it downloads the dataset, the two models and the Ensembl gene records, and
   recomputes every embedding (see **Time**). A run from a fresh clone has not been tried

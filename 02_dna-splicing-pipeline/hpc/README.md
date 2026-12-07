@@ -58,8 +58,11 @@ then run `bash hpc/sync_to_hpc.sh` on the laptop to copy `config.local`.
 | `genome_nt2500m.py` | `kaggle/genome_nt2500m.ipynb` as a plain script; `--smoke` or `--full` | GPU node |
 | `genome_nt2500m.sbatch` | the SLURM job around it | GPU node |
 | `split_head.sbatch` | `scripts/20_split_head.py`: frozen NT-v2-50M + MLP head on the ~80/20 chromosome split (`--smoke` for a quick test) | GPU node |
-| `pp_experiment.sbatch` | one per-position experiment of `docs/EXPERIMENTS.md`: step 21 (train, score) then step 22 (all test genes); `<run> <data> [--smoke] [step 21 arguments]`; L40S | GPU node |
+| `pp_experiment.sbatch` | one per-position experiment of `docs/EXPERIMENTS.md`: step 21 (train, score) then step 22 (all test genes); `configs/<run>.yaml [--smoke] [step 21 arguments]` (the run's config file), or the older `<run> <data> [--smoke] [step 21 arguments]`; L40S | GPU node |
 | `gene_figure.sbatch` | one gene scored by several trained per-position runs, one figure (`scripts/23_gene_figure.py`): `--gene ZNF512B --runs DATA/RUN=LABEL ...`; L40S, minutes | GPU node |
+| `inspect_shapes.sbatch` | every shape of a trained per-position model on one test window (`scripts/inspect_shapes.py --per-position`); L40S, minutes | GPU node |
+| `debug_export.sbatch` | a few small test genes and the GPU's probabilities for them, for the laptop debug script (`scripts/debug_export.py` -> `data/debug/<run>/`; `docs/DEBUG_WALKTHROUGH.md`); L40S, a minute | GPU node |
+| `fetch_debug_example.sh` | copies a run's `head.pt` and `data/debug/<run>/` to the laptop (git ignores both) | laptop |
 
 `genome_nt2500m.py` is built from the notebook's code cells; the few changes are marked `# HPC:`.
 Results go to `~/dna-splicing/results/genome_nt2500m_smoke/` (SMOKE) or `.../genome_nt2500m/`,

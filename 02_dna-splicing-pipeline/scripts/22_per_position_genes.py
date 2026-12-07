@@ -6,7 +6,6 @@ Step 22: score the trained per-position model (step 21) on ALL MANE genes of the
     python scripts/22_per_position_genes.py --smoke      # 10 chr21 genes, to test the script
     python scripts/22_per_position_genes.py              # every MANE gene on chr1, chr3, chr20, chr21
     python scripts/22_per_position_genes.py --report-only   # rebuild report.md from genes.json
-    python scripts/22_per_position_genes.py --run e1_ctx6000 --data per_position_tiled6000_80_20
 On the cluster: hpc/submit.sh -p l40s hpc/per_position_genes.sbatch [arguments]
 (hpc/pp_experiment.sbatch runs step 21 and then this script for one experiment.)
 
