@@ -4,6 +4,7 @@ Step 24: is run B really better than run A on all test genes? A paired compariso
 
     python scripts/24_compare_runs.py --base e2_unet6000 --runs e3_lora6000 e3_full6000
     python scripts/24_compare_runs.py --base e3_lora6000 --runs e3_full6000
+    python scripts/24_compare_runs.py --base v1_spliceai --runs e4_500m_full6000 --chroms chr1 chr3
 
 Reads results/<run>_genes/genes.json (step 22) of each run. Both runs scored the same genes, so
 the comparison is paired: each of 2,000 bootstrap samples draws genes (with replacement) once and
@@ -39,17 +40,19 @@ def load(run):
     return d, {(g["gene"], g["transcript"]): g for g in d["genes"]}
 
 
-def compare(base, run, seed):
+def compare(base, run, seed, chroms=None):
     da, ga = load(base)
     db, gb = load(run)
     keys = sorted(set(ga) & set(gb))
     if len(keys) != len(ga) or len(keys) != len(gb):
         raise SystemExit(f"{base} has {len(ga):,} genes, {run} {len(gb):,}, shared {len(keys):,}: "
                          "not the same gene set")
+    if chroms:                                   # only the genes of these chromosomes
+        keys = [g for g in keys if ga[g]["chrom"] in chroms]
     rng = np.random.default_rng(seed)
     idx = rng.integers(len(keys), size=(N_BOOT, len(keys)))      # the same samples for both classes
     out = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "base": base, "run": run, "genes": len(keys),
+           "base": base, "run": run, "genes": len(keys), "chromosomes": chroms or "all",
            "base_model": f"{da.get('dna_model', 'NT-v2-50M')}, {da.get('window', 600):,} letters, "
                          f"{da.get('head_kind', 'mlp')}, {da.get('finetune', 'none')}",
            "run_model": f"{db.get('dna_model', 'NT-v2-50M')}, {db.get('window', 600):,} letters, "
@@ -97,7 +100,8 @@ def write_readme():
     for r in rows:
         d, a = r["donor"], r["acceptor"]
         lines.append(
-            f"| `{r['run']}` | `{r['base']}` | {d['difference']:+.4f} | {d['ci95'][0]:+.4f} to "
+            f"| `{r['run']}` | `{r['base']}`" + (f" ({', '.join(r['chromosomes'])} only)"
+            if isinstance(r.get("chromosomes"), list) else "") + f" | {d['difference']:+.4f} | {d['ci95'][0]:+.4f} to "
             f"{d['ci95'][1]:+.4f} | {d['genes_run_more']:,} / {d['genes_run_fewer']:,} | "
             f"{a['difference']:+.4f} | {a['ci95'][0]:+.4f} to {a['ci95'][1]:+.4f} | "
             f"{a['genes_run_more']:,} / {a['genes_run_fewer']:,} | {verdict(d)} / {verdict(a)} |")
@@ -109,11 +113,13 @@ def main():
     ap.add_argument("--base", required=True, help="run A (folder results/<A>_genes/)")
     ap.add_argument("--runs", nargs="+", required=True, help="runs B, each compared with A")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--chroms", nargs="+", help="only the genes of these chromosomes, e.g. chr1 chr3")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    tag = "_" + "_".join(args.chroms) if args.chroms else ""
     for run in args.runs:
-        r = compare(args.base, run, args.seed)
-        write_json_atomic(OUT / f"{run}_vs_{args.base}.json", r)
+        r = compare(args.base, run, args.seed, args.chroms)
+        write_json_atomic(OUT / f"{run}_vs_{args.base}{tag}.json", r)
         for c in COL:
             x = r[c]
             print(f"{run} vs {args.base}  {c:8s} {x['run_top_k']:.4f} - {x['base_top_k']:.4f} = "
