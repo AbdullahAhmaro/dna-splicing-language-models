@@ -872,6 +872,71 @@ every real run, an email when a job ends or fails, and no earlier result changed
 (new runs get new names; a second scan of a run writes to its own folder). Summary in plain
 words: `results/VERIFICATION.md`.
 
+## V1. The published SpliceAI on the same test genes
+
+**Question.** How good is 0.953 / 0.956? SpliceAI (Jaganathan et al., Cell 2019) is the standard
+splice-site model; run it on the same 3,546 genes with the same scoring.
+
+**How** (`scripts/25_spliceai_genes.py`, `hpc/spliceai_genes.sbatch`; env `spliceai` from
+`hpc/setup_spliceai_env.sh`: spliceai 1.3.1, TensorFlow 2.15.1). The five published Keras models
+(`spliceai1-5.h5`, SpliceAI-10k: 5,000 letters of genome on each side of every letter), averaged,
+as the spliceai package does. Genes, scored span and scoring are step 22's own code: `rec_of`,
+`gene_frame`, `score_gene` (top-k, 2-letter tolerance), `pooled` (95% interval over genes), so
+only the probabilities differ. Paired comparison: step 24 (it now takes `--chroms`).
+Smoke run job 81291, real run job 81293 (15 min on one L40S).
+
+**Same letters.** SpliceAI's highest score sits exactly on our donor (last exon letter) for
+35,653 of 35,663 true donors, and on our acceptor (first exon letter) for 35,574 of 35,676 true
+acceptors (sites where SpliceAI gives 0.1 or more within 3 letters). So no shift was needed.
+
+**What SpliceAI was trained on.** Genes of chromosomes 2, 4, 6, 8, 10–22, X and Y; tested on 1, 3,
+5, 7, 9. (This split is the one OpenSpliceAI's code uses "following SpliceAI"; the Cell paper is
+behind a paywall, so we could not read it ourselves.) So **SpliceAI has seen two of our four test
+chromosomes, chr20 and chr21, in training**; chr1 and chr3 are new to it, as to our model. It
+learned GENCODE canonical transcripts on GRCh37, not MANE. The table therefore also gives chr1 +
+chr3 alone (2,886 genes).
+
+**Results** (`results/v1_spliceai_genes/report.md`, `results/compare/`):
+
+| genes | SpliceAI | our best (E4 500M fine-tuned) | our E3 LoRA (50M) |
+|---|---:|---:|---:|
+| all 3,546, donors | 0.928 (0.926–0.931) | 0.953 | 0.921 |
+| all 3,546, acceptors | 0.930 (0.927–0.932) | 0.956 | 0.922 |
+| chr1 + chr3 (new to SpliceAI), donors | 0.927 (0.923–0.930) | 0.952 | 0.920 |
+| chr1 + chr3, acceptors | 0.929 (0.926–0.932) | 0.957 | 0.923 |
+| chr20 + chr21 (SpliceAI trained on them), donors / acceptors | 0.937 / 0.933 | | |
+
+Paired (both on the same genes, 95% interval of the difference):
+
+| | donors | acceptors |
+|---|---|---|
+| best − SpliceAI, all genes | **+0.025** (+0.022 to +0.027) | **+0.027** (+0.024 to +0.029) |
+| best − SpliceAI, chr1 + chr3 | **+0.026** (+0.022 to +0.029) | **+0.028** (+0.025 to +0.031) |
+| E3 LoRA − SpliceAI, all genes | −0.007 (−0.010 to −0.005) | −0.008 (−0.010 to −0.005) |
+
+Where they differ (all genes):
+
+| | SpliceAI | our best |
+|---|---:|---:|
+| wrong picks, donors / acceptors | 2,585 / 2,547 | 1,695 / 1,578 |
+| of these, a real site of another GENCODE transcript | 1,197 / 1,343 | 789 / 758 |
+| true sites the model gives below 0.01 | 93 / 107 | 428 / 498 |
+| genes under 4 kb, donors / acceptors | 0.872 / 0.916 | 0.949 / 0.959 |
+| genes of 100 kb and over | 0.936 / 0.935 | 0.949 / 0.952 |
+
+What this means:
+1. **Our best model beats SpliceAI on this test, also on the chromosomes SpliceAI never saw**:
+   +0.026 / +0.028 on chr1 + chr3, paired interval well above 0. The 50M models are a little
+   below SpliceAI (E3 LoRA −0.007).
+2. **Part of the gap is the labels, not skill.** The test asks for the MANE transcript's sites.
+   Our model learned MANE sites; SpliceAI learned GENCODE canonical transcripts. Almost half of
+   SpliceAI's wrong picks are real sites of another transcript (1,197 / 1,343, ours 789 / 758),
+   and SpliceAI misses almost no site completely (93 / 107 below 0.01, ours 428 / 498). When a
+   pick on any real GENCODE site of the right type counts as correct (V5), SpliceAI reaches
+   0.962 / 0.967; V5 gives the same score for our best model, the fairer comparison.
+3. SpliceAI scores higher on the chromosomes it trained on (0.937 / 0.933) than on the new ones
+   (0.927 / 0.929), as expected.
+
 ## V4. Leak check: test genes that are near-copies of training genes
 
 **Question.** If a test gene is almost the same sequence as a gene the model trained on, part of
