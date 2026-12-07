@@ -1,0 +1,46 @@
+{
+  // F5 in VS Code: run the debug script in the debugger (docs/DEBUG_WALKTHROUGH.md).
+  // Open the repo folder (dna-splicing-language-models) in VS Code, not a subfolder.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "debug_one_example (E3 LoRA, gene MAP1LC3A)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/02_dna-splicing-pipeline/scripts/debug_one_example.py",
+      "args": ["--gene", "MAP1LC3A"],
+      "cwd": "${workspaceFolder}/02_dna-splicing-pipeline",
+      "python": "${workspaceFolder}/02_dna-splicing-pipeline/dna-venv/bin/python",
+      "windows": {
+        "python": "${workspaceFolder}/02_dna-splicing-pipeline/dna-venv/Scripts/python.exe"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {"HF_HUB_DISABLE_SYMLINKS_WARNING": "1", "TOKENIZERS_PARALLELISM": "false"}
+    },
+    {
+      "name": "debug_one_example (E3 LoRA, choose a gene)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/02_dna-splicing-pipeline/scripts/debug_one_example.py",
+      "args": ["--gene", "${input:gene}"],
+      "cwd": "${workspaceFolder}/02_dna-splicing-pipeline",
+      "python": "${workspaceFolder}/02_dna-splicing-pipeline/dna-venv/bin/python",
+      "windows": {
+        "python": "${workspaceFolder}/02_dna-splicing-pipeline/dna-venv/Scripts/python.exe"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {"HF_HUB_DISABLE_SYMLINKS_WARNING": "1", "TOKENIZERS_PARALLELISM": "false"}
+    }
+  ],
+  "inputs": [
+    {
+      "id": "gene",
+      "type": "pickString",
+      "description": "Test gene (exported by scripts/debug_export.py)",
+      "options": ["MAP1LC3A", "RPS21", "LIME1", "SLPI"],
+      "default": "MAP1LC3A"
+    }
+  ]
+}

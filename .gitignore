@@ -74,7 +74,8 @@ kaggle.json
 *.swp
 *~
 .idea/
-.vscode/
+.vscode/*
+!.vscode/launch.json
 .claude/
 
 # --- Proposal documents: kept on the laptop only (they carry personal details) ---

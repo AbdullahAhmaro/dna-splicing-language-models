@@ -304,6 +304,11 @@ How to read it:
 
 ## 5. How to debug it
 
+**One example, end to end, in the debugger on the laptop:** `scripts/debug_one_example.py` takes
+one small test gene through E3 LoRA, from the letters to the top-k score, and checks its numbers
+against the saved cluster report. F5 in VS Code starts it (`.vscode/launch.json`). Breakpoints and
+what each one shows: `docs/DEBUG_WALKTHROUGH.md`.
+
 `scripts/inspect_shapes.py` loads a few windows and prints the shape after every step above,
 using the pipeline's own functions. It writes nothing.
 
@@ -338,8 +343,8 @@ Each step in the script starts with a `# STEP n` comment: the window classifier 
    `pieces[51]`. F10 runs one line, F11 steps into a function (for example into
    `sg.window_pairs`, to watch the centre token being found), and F5 runs to the next stop.
 
-To pass options such as `--per-class`, add this to `.vscode/launch.json` (that folder is
-git-ignored, so it stays on your laptop):
+To pass options such as `--per-class`, add this to `.vscode/launch.json` (in git, next to the
+`debug_one_example` entries; on Windows the venv's Python is `dna-venv/Scripts/python.exe`):
 
 ```json
 {
