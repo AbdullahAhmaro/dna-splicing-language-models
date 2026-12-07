@@ -65,6 +65,7 @@ import argparse
 import importlib
 import json
 import math
+import os
 import sys
 import time
 from collections import defaultdict
@@ -695,6 +696,9 @@ def parse_args(argv=None):
                          "add up to the whole batch's before each step (default: the whole batch)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--score-only", action="store_true", help="score the saved head again")
+    ap.add_argument("--deterministic", action="store_true",
+                    help="the same numbers on every repeat of a run (slower): PyTorch's "
+                         "deterministic algorithms, e.g. for the convolutions' gradients")
     ap.add_argument("--config", metavar="YAML",
                     help="configs/<run>.yaml: the run's model, data, window, head, fine-tuning and "
                          "training settings (scripts/run_config.py); arguments given here override "
@@ -716,10 +720,17 @@ def parse_args(argv=None):
 
 def main():
     args = parse_args()
+    if args.deterministic:                       # read when CUDA's matrix library starts
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 
     import torch
     from torch import nn
     from transformers import AutoTokenizer
+
+    if args.deterministic:   # GPU training repeats bit for bit (default: gradients are summed
+        torch.backends.cudnn.deterministic = True      # in a different order on each run)
+        torch.backends.cudnn.benchmark = False
+        torch.use_deterministic_algorithms(True, warn_only=True)
 
     w = [float(v) for v in args.class_weight.split(",")]
     run = (args.run or "per_position") + ("_smoke" if args.smoke else "")
@@ -1015,7 +1026,8 @@ def main():
            "test_context": {"letters_each_side": pad, "windows": n_test_all, "kept": int(len(kept)),
                             "left_out": int(n_test_all - len(kept)),
                             "run_600_same_windows": same},
-           "counts": counts, "seed": args.seed, "train_seconds": train_secs,
+           "counts": counts, "seed": args.seed, "deterministic": args.deterministic,
+           "train_seconds": train_secs,
            "best_epoch": best["epoch"], "epochs_run": len(hist), "best_val_loss": best["val_loss"],
            "best_val_top_k": best.get("val_top_k"), "history": hist,
            "test_windows": win, "test_top_k_per_chromosome": per_chrom, "genes": genes,
