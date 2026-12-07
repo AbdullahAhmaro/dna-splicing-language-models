@@ -31,3 +31,5 @@ Each row: run B against run A on the same 3,546 test genes. Difference = B's top
 | `e4_500m_full6000` | `v1_spliceai` (chr1, chr3 only) | +0.0256 | +0.0221 to +0.0286 | 947 / 318 | +0.0281 | +0.0253 to +0.0309 | 874 / 251 | better / better |
 | `e4_500m_unet6000` | `e2_unet6000` | +0.0815 | +0.0773 to +0.0853 | 1,925 / 168 | +0.0777 | +0.0734 to +0.0817 | 1,830 / 179 | better / better |
 | `e4_500m_unet6000` | `e3_full6000` | +0.0177 | +0.0140 to +0.0209 | 943 / 425 | +0.0161 | +0.0118 to +0.0193 | 926 / 450 | better / better |
+| `v5_e4_500m_full6000` | `v1_spliceai` (any GENCODE transcript) | +0.0134 | +0.0111 to +0.0158 | 745 / 327 | +0.0106 | +0.0085 to +0.0127 | 561 / 318 | better / better |
+| `v5_e4_500m_full6000` | `v1_spliceai` (chr1, chr3 only) (any GENCODE transcript) | +0.0147 | +0.0119 to +0.0174 | 649 / 270 | +0.0119 | +0.0096 to +0.0143 | 490 / 259 | better / better |

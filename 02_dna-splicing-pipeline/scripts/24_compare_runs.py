@@ -5,6 +5,7 @@ Step 24: is run B really better than run A on all test genes? A paired compariso
     python scripts/24_compare_runs.py --base e2_unet6000 --runs e3_lora6000 e3_full6000
     python scripts/24_compare_runs.py --base e3_lora6000 --runs e3_full6000
     python scripts/24_compare_runs.py --base v1_spliceai --runs e4_500m_full6000 --chroms chr1 chr3
+    python scripts/24_compare_runs.py --base v1_spliceai --runs v5_e4_500m_full6000 --hits hits_any_transcript
 
 Reads results/<run>_genes/genes.json (step 22) of each run. Both runs scored the same genes, so
 the comparison is paired: each of 2,000 bootstrap samples draws genes (with replacement) once and
@@ -40,7 +41,7 @@ def load(run):
     return d, {(g["gene"], g["transcript"]): g for g in d["genes"]}
 
 
-def compare(base, run, seed, chroms=None):
+def compare(base, run, seed, chroms=None, field="hits"):
     da, ga = load(base)
     db, gb = load(run)
     keys = sorted(set(ga) & set(gb))
@@ -52,7 +53,7 @@ def compare(base, run, seed, chroms=None):
     rng = np.random.default_rng(seed)
     idx = rng.integers(len(keys), size=(N_BOOT, len(keys)))      # the same samples for both classes
     out = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "base": base, "run": run, "genes": len(keys), "chromosomes": chroms or "all",
+           "base": base, "run": run, "genes": len(keys), "chromosomes": chroms or "all", "hits": field,
            "base_model": f"{da.get('dna_model', 'NT-v2-50M')}, {da.get('window', 600):,} letters, "
                          f"{da.get('head_kind', 'mlp')}, {da.get('finetune', 'none')}",
            "run_model": f"{db.get('dna_model', 'NT-v2-50M')}, {db.get('window', 600):,} letters, "
@@ -62,8 +63,8 @@ def compare(base, run, seed, chroms=None):
         k = np.array([ga[g][c]["k"] for g in keys], float)
         if not np.array_equal(k, [gb[g][c]["k"] for g in keys]):
             raise SystemExit(f"{c}: true sites differ between the runs")
-        ha = np.array([ga[g][c]["hits"] for g in keys], float)
-        hb = np.array([gb[g][c]["hits"] for g in keys], float)
+        ha = np.array([ga[g][c][field] for g in keys], float)
+        hb = np.array([gb[g][c][field] for g in keys], float)
         ks = k[idx].sum(1)
         diff = (hb[idx].sum(1) - ha[idx].sum(1)) / ks
         lo, hi = np.percentile(diff, [2.5, 97.5])
@@ -101,7 +102,8 @@ def write_readme():
         d, a = r["donor"], r["acceptor"]
         lines.append(
             f"| `{r['run']}` | `{r['base']}`" + (f" ({', '.join(r['chromosomes'])} only)"
-            if isinstance(r.get("chromosomes"), list) else "") + f" | {d['difference']:+.4f} | {d['ci95'][0]:+.4f} to "
+            if isinstance(r.get("chromosomes"), list) else "")
+            + (" (any GENCODE transcript)" if r.get("hits", "hits") != "hits" else "") + f" | {d['difference']:+.4f} | {d['ci95'][0]:+.4f} to "
             f"{d['ci95'][1]:+.4f} | {d['genes_run_more']:,} / {d['genes_run_fewer']:,} | "
             f"{a['difference']:+.4f} | {a['ci95'][0]:+.4f} to {a['ci95'][1]:+.4f} | "
             f"{a['genes_run_more']:,} / {a['genes_run_fewer']:,} | {verdict(d)} / {verdict(a)} |")
@@ -114,11 +116,14 @@ def main():
     ap.add_argument("--runs", nargs="+", required=True, help="runs B, each compared with A")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--chroms", nargs="+", help="only the genes of these chromosomes, e.g. chr1 chr3")
+    ap.add_argument("--hits", default="hits", choices=["hits", "hits_any_transcript"],
+                    help="hits_any_transcript: a pick on a real site of the same type of any GENCODE "
+                         "transcript counts too (verification V5; step 22 rows made since 7 Dec)")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    tag = "_" + "_".join(args.chroms) if args.chroms else ""
+    tag = ("_" + "_".join(args.chroms) if args.chroms else "") + ("_any" if args.hits != "hits" else "")
     for run in args.runs:
-        r = compare(args.base, run, args.seed, args.chroms)
+        r = compare(args.base, run, args.seed, args.chroms, args.hits)
         write_json_atomic(OUT / f"{run}_vs_{args.base}{tag}.json", r)
         for c in COL:
             x = r[c]

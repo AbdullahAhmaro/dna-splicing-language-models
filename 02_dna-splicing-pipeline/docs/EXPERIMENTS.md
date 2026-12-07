@@ -933,7 +933,8 @@ What this means:
    SpliceAI's wrong picks are real sites of another transcript (1,197 / 1,343, ours 789 / 758),
    and SpliceAI misses almost no site completely (93 / 107 below 0.01, ours 428 / 498). When a
    pick on any real GENCODE site of the right type counts as correct (V5), SpliceAI reaches
-   0.962 / 0.967; V5 gives the same score for our best model, the fairer comparison.
+   0.962 / 0.967 and our best model 0.975 / 0.977: still ahead, by +0.013 / +0.011 (paired
+   interval above 0; see V5). So about half of the gap is the labels, half is not.
 3. SpliceAI scores higher on the chromosomes it trained on (0.937 / 0.933) than on the new ones
    (0.927 / 0.929), as expected.
 
@@ -982,3 +983,57 @@ What this means:
    training genes.
 3. The split by chromosome works as intended. (This checks our model's training chromosomes.
    SpliceAI, V1, trained on other chromosomes: see there.)
+
+## V5. Scoring against every GENCODE transcript's sites
+
+**Question.** Top-k asks for the sites of one transcript per gene (MANE). Many genes have other
+transcripts with other sites. How many "wrong picks" are real sites of another transcript, and
+what is top-k when those count as correct? (The MANE score stays the main one.)
+
+**How.** Step 22 now also writes, for every gene and class, the genome positions of its k picks
+and `hits_any_transcript`: picks within 2 letters of a site of the same type (donor or acceptor)
+of any GENCODE v50 transcript, the MANE transcript included, each site counted once (the same
+one-to-one matching as `top_k`). The MANE fields are not touched, and the new code sits below
+`pooled()`, which stays at lines 145–152. A new option `--out` writes a second scan of a run to
+its own folder. The best model was scanned again:
+
+```bash
+hpc/submit.sh -p l40s --mem=48G hpc/per_position_genes.sbatch --config configs/e4_500m_full6000.yaml --out v5_e4_500m_full6000_genes
+```
+
+Smoke run job 81294, real run job 81295 (43 min on one L40S, code `3de3a62`).
+
+**First: the saved best result reproduces exactly.** Every number and every text of the new
+`genes.json` equals the saved `results/e4_500m_full6000_genes/genes.json` (checked value by value
+with `compare_results.diff`): 34,408 of 36,103 donors and 34,525 of 36,103 acceptors, the same
+intervals, the same mistakes. Only the new fields are added.
+
+**Results** (`results/v5_e4_500m_full6000_genes/report.md`):
+
+| | donors | acceptors |
+|---|---:|---:|
+| wrong picks (MANE score) | 1,695 | 1,578 |
+| of these, a real site of the same type of another GENCODE transcript | **789 (47%)** | **755 (48%)** |
+| top-k, MANE sites only (the main score) | 0.9531 (0.9507–0.9554) | 0.9563 (0.9540–0.9586) |
+| top-k, a site of any GENCODE transcript counts | **0.9749** (0.9732–0.9766) | **0.9772** (0.9755–0.9788) |
+| the same, chr1 / chr3 / chr20 / chr21 | 0.975 / 0.975 / 0.977 / 0.974 | 0.979 / 0.975 / 0.978 / 0.971 |
+
+The same for SpliceAI (V1, scored by the same code): 1,194 of its 1,197 donor and 1,342 of its
+1,343 acceptor "other transcript" picks are real sites of the same type; any-transcript top-k
+0.9615 / 0.9666. Paired, on the same genes (step 24 `--hits hits_any_transcript`):
+
+| best − SpliceAI, any transcript | donors | acceptors |
+|---|---|---|
+| all 3,546 genes | +0.0134 (+0.0111 to +0.0158) | +0.0106 (+0.0085 to +0.0127) |
+| chr1 + chr3 (new to SpliceAI) | +0.0147 (+0.0119 to +0.0174) | +0.0119 (+0.0096 to +0.0143) |
+
+What this means:
+1. **About half of the best model's mistakes are not really mistakes**: real splice sites of
+   another transcript of the same gene, of the right type. Counting them, it finds 97.5% of
+   donors and 97.7% of acceptors. The MANE-only score (0.953 / 0.956) stays the main, stricter
+   number.
+2. **The gap to SpliceAI halves but stays**: +0.025 / +0.027 on the MANE score, +0.013 / +0.011
+   here. So about half of V1's gap came from the labels (MANE against SpliceAI's canonical
+   transcripts), and our best model is still ahead when that is taken out.
+3. Re-scanning the saved model gives exactly the saved report, so the published numbers come from
+   the saved model and nothing else.
