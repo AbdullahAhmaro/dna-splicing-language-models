@@ -17,7 +17,8 @@ python -m pip install -q --upgrade pip
 # TensorFlow 2.15 is the last version whose Keras (2.15) reads SpliceAI's Keras 2 .h5 files
 # directly; [and-cuda] brings its CUDA libraries. numpy < 2 for TensorFlow 2.15. matplotlib and
 # PyYAML: our pipeline modules (steps 10, 11, 21, 22), which script 25 imports for genes and scoring.
-python -m pip install "tensorflow[and-cuda]==2.15.1" "spliceai==1.3.1" "numpy<2" \
+# setuptools < 81: spliceai 1.3.1 still imports pkg_resources, which newer setuptools left out.
+python -m pip install "tensorflow[and-cuda]==2.15.1" "spliceai==1.3.1" "numpy<2" "setuptools<81" \
     "matplotlib<3.10" "PyYAML==6.0.3"
 
 echo "---- installed ----"
