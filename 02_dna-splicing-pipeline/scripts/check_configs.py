@@ -58,7 +58,11 @@ def main():
     files = sorted((ROOT / "configs").glob("*.yaml"))
     for path in files:
         mine = settings_of(path)
-        rec = json.loads((ROOT / "results" / mine["run"] / "runs.json").read_text())
+        done = ROOT / "results" / mine["run"] / "runs.json"
+        if not done.exists():
+            print(f"{path.name:<24} not run yet (no results/{mine['run']}/runs.json)")
+            continue
+        rec = json.loads(done.read_text())
         diffs = []
         for key, v in mine.items():
             if key == "backbone_text":                  # wd, clip, LoRA: in runs.json's text
@@ -76,7 +80,8 @@ def main():
         if diffs:
             bad += 1
         print(f"{path.name:<24} " + ("same settings as its run" if not diffs else "DIFFERENT: " + "; ".join(diffs)))
-    print(f"{len(files) - bad} of {len(files)} config files give their run's settings")
+    print(f"{bad} config files differ from their run's settings (of {len(files)}; runs not made "
+          f"yet are not checked)")
     return 1 if bad else 0
 
 
