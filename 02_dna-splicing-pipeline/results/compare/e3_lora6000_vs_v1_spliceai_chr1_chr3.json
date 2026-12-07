@@ -1,0 +1,50 @@
+{
+  "generated_utc": "2026-12-07T17:18:38+00:00",
+  "base": "v1_spliceai",
+  "run": "e3_lora6000",
+  "genes": 2886,
+  "chromosomes": [
+    "chr1",
+    "chr3"
+  ],
+  "base_model": "SpliceAI-10k, 6,000 letters, spliceai, none",
+  "run_model": "NT-v2-50M, 6,000 letters, unet, lora",
+  "bootstrap": {
+    "samples": 2000,
+    "seed": 0,
+    "unit": "gene",
+    "paired": true
+  },
+  "donor": {
+    "k": 29913,
+    "base_hits": 27720,
+    "run_hits": 27511,
+    "base_top_k": 0.9267,
+    "run_top_k": 0.9197,
+    "difference": -0.007,
+    "ci95": [
+      -0.01,
+      -0.004
+    ],
+    "share_of_samples_run_better": 0.0,
+    "genes_run_more": 552,
+    "genes_run_fewer": 649,
+    "genes_same": 1685
+  },
+  "acceptor": {
+    "k": 29913,
+    "base_hits": 27782,
+    "run_hits": 27602,
+    "base_top_k": 0.9288,
+    "run_top_k": 0.9227,
+    "difference": -0.006,
+    "ci95": [
+      -0.0089,
+      -0.0031
+    ],
+    "share_of_samples_run_better": 0.0,
+    "genes_run_more": 505,
+    "genes_run_fewer": 638,
+    "genes_same": 1743
+  }
+}

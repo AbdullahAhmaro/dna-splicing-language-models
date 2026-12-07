@@ -861,3 +861,59 @@ What this means:
    ends below it.
 3. **The biggest model is the slowest and not the best**: 1.64 h per epoch (500M: 44 min), 13.7 h
    for the job. For this task NT-v2-500M is the better choice.
+
+---
+
+# Verification (week of 7 Dec 2026)
+
+The advisor may show these results to others, so this week checks them, one block per item
+(V1–V5). Rules as for the ladder: the config files, at most 2 L40S at once, a smoke run before
+every real run, an email when a job ends or fails, and no earlier result changed or overwritten
+(new runs get new names; a second scan of a run writes to its own folder). Summary in plain
+words: `results/VERIFICATION.md`.
+
+## V4. Leak check: test genes that are near-copies of training genes
+
+**Question.** If a test gene is almost the same sequence as a gene the model trained on, part of
+its test score could be memory. How many such genes are there, and what is top-k without them?
+
+**How** (`scripts/27_leak_check.py`, `hpc/leak_check.sbatch`, job 81304, CPU on an RTX 3070 node,
+1 min). The 3,546 test transcripts are compared with the 13,419 MANE transcripts of the training
+chromosomes (chr4–19, 22, X, Y; the training windows were cut from these genes):
+- **mRNA** (exons joined): close paralogs, with minimap2 2.31 (`-x map-ont -c`, the preset
+  OpenSpliceAI uses to remove paralogs) and again with MMseqs2 (nucleotide search, more
+  sensitive), to be sure minimap2 misses none near the threshold;
+- **genome region** (introns included): near-duplicate genes, with minimap2.
+
+A test gene is **flagged** when one alignment covers at least 80% of it at 80% identity or more
+(OpenSpliceAI's rule), in any of the three. A looser rule (80% identity over 50%) is counted too.
+Top-k without the flagged genes uses step 22's own `pooled()` (95% interval over genes).
+
+**Results** (`results/v4_leak/report.md`, the genes in `results/v4_leak/flagged_genes.tsv`):
+
+| rule | mRNA, minimap2 | mRNA, MMseqs2 | region | flagged (any) |
+|---|---:|---:|---:|---:|
+| identity ≥ 80%, coverage ≥ 80% | 12 | 12 | 7 | **12 of 3,546 (0.3%)** |
+| identity ≥ 80%, coverage ≥ 50% | 23 | 22 | 15 | 30 |
+
+The 12 are known paralog pairs: DHFR2 (DHFR), FRG2C (FRG2B), GGTLC1 (GGTLC3), HNRNPCL1, HNRNPCL2
+and HNRNPCL3 (HNRNPC), OR4F5 (OR4F17), POTED (POTEC), RPSA (RPSA2), TMA7 (TMA7B), TPTE (TPTE2),
+ZC3H11B (ZC3H11C). Together they have 57 donors and 57 acceptors (of 36,103 each).
+
+| run | donors: all genes | without the 12 | the 12 alone | acceptors: all | without the 12 | the 12 alone |
+|---|---:|---:|---:|---:|---:|---:|
+| E4 500M fine-tuned (best) | 0.9531 | 0.9531 (0.9507–0.9554) | 54/57 = 0.947 | 0.9563 | 0.9563 (0.9541–0.9585) | 55/57 = 0.965 |
+| E4 500M frozen | 0.9425 | 0.9426 | 0.877 | 0.9404 | 0.9406 | 0.842 |
+| E3 full | 0.9249 | 0.9250 | 0.860 | 0.9244 | 0.9243 | 0.965 |
+| E3 LoRA | 0.9210 | 0.9211 | 0.877 | 0.9220 | 0.9220 | 0.930 |
+| E2 | 0.8610 | 0.8611 | 0.772 | 0.8627 | 0.8627 | 0.842 |
+| E0 | 0.5083 | 0.5083 | 0.544 | 0.4208 | 0.4209 | 0.368 |
+
+What this means:
+1. **Almost no test gene copies a training gene**: 12 of 3,546. Removing them changes no score
+   by more than 0.0002.
+2. **The 12 are not easier** for the models: the best model finds 54 of their 57 donors (0.947,
+   against 0.953 on the rest), most runs score lower on them. No sign that the models remember
+   training genes.
+3. The split by chromosome works as intended. (This checks our model's training chromosomes.
+   SpliceAI, V1, trained on other chromosomes: see there.)

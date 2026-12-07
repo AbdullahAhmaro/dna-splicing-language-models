@@ -1,0 +1,1059 @@
+{
+  "generated_utc": "2026-12-07T17:06:51+00:00",
+  "minimap2": "2.31-r1302",
+  "preset": "map-ont, -c (base-level alignment)",
+  "mmseqs2": "20.ae60e",
+  "rules": {
+    "strict": {
+      "identity": 0.8,
+      "coverage": 0.8
+    },
+    "loose": {
+      "identity": 0.8,
+      "coverage": 0.5
+    }
+  },
+  "prepare": {
+    "test_transcripts": 3546,
+    "train_transcripts": 13419,
+    "letters": {
+      "test_mrna": 13595409,
+      "test_region": 219627139,
+      "train_mrna": 50433420,
+      "train_region": 852798916
+    },
+    "train_chromosomes": [
+      "chr4",
+      "chr5",
+      "chr6",
+      "chr7",
+      "chr8",
+      "chr9",
+      "chr10",
+      "chr11",
+      "chr12",
+      "chr13",
+      "chr14",
+      "chr15",
+      "chr16",
+      "chr17",
+      "chr18",
+      "chr19",
+      "chr22",
+      "chrX",
+      "chrY"
+    ],
+    "train_flank": 1000
+  },
+  "counts": {
+    "strict": {
+      "mrna": 12,
+      "region": 7,
+      "mrna_mmseqs": 12,
+      "any": 12
+    },
+    "loose": {
+      "mrna": 23,
+      "region": 15,
+      "mrna_mmseqs": 22,
+      "any": 30
+    }
+  },
+  "test_genes_with_any_alignment": {
+    "mrna": 433,
+    "region": 2564,
+    "mrna_mmseqs": 1921
+  },
+  "top_k": {
+    "e4_500m_full6000": {
+      "all test genes": {
+        "acceptor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 34525,
+          "top_k": 0.9563,
+          "ci95": [
+            0.954,
+            0.9586
+          ]
+        },
+        "donor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 34408,
+          "top_k": 0.9531,
+          "ci95": [
+            0.9507,
+            0.9554
+          ]
+        }
+      },
+      "not flagged": {
+        "acceptor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 34470,
+          "top_k": 0.9563,
+          "ci95": [
+            0.9541,
+            0.9585
+          ]
+        },
+        "donor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 34354,
+          "top_k": 0.9531,
+          "ci95": [
+            0.9507,
+            0.9554
+          ]
+        }
+      },
+      "flagged": {
+        "acceptor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 55,
+          "top_k": 0.9649,
+          "ci95": [
+            0.9403,
+            1.0
+          ]
+        },
+        "donor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 54,
+          "top_k": 0.9474,
+          "ci95": [
+            0.8667,
+            1.0
+          ]
+        }
+      }
+    },
+    "e4_500m_unet6000": {
+      "all test genes": {
+        "acceptor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 33952,
+          "top_k": 0.9404,
+          "ci95": [
+            0.9368,
+            0.9438
+          ]
+        },
+        "donor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 34028,
+          "top_k": 0.9425,
+          "ci95": [
+            0.9387,
+            0.946
+          ]
+        }
+      },
+      "not flagged": {
+        "acceptor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 33904,
+          "top_k": 0.9406,
+          "ci95": [
+            0.9371,
+            0.9438
+          ]
+        },
+        "donor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 33978,
+          "top_k": 0.9426,
+          "ci95": [
+            0.9391,
+            0.9461
+          ]
+        }
+      },
+      "flagged": {
+        "acceptor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 48,
+          "top_k": 0.8421,
+          "ci95": [
+            0.75,
+            0.9149
+          ]
+        },
+        "donor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 50,
+          "top_k": 0.8772,
+          "ci95": [
+            0.8,
+            0.9434
+          ]
+        }
+      }
+    },
+    "e3_full6000": {
+      "all test genes": {
+        "acceptor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 33372,
+          "top_k": 0.9244,
+          "ci95": [
+            0.9214,
+            0.9272
+          ]
+        },
+        "donor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 33390,
+          "top_k": 0.9249,
+          "ci95": [
+            0.9221,
+            0.9277
+          ]
+        }
+      },
+      "not flagged": {
+        "acceptor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 33317,
+          "top_k": 0.9243,
+          "ci95": [
+            0.9214,
+            0.9272
+          ]
+        },
+        "donor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 33341,
+          "top_k": 0.925,
+          "ci95": [
+            0.9222,
+            0.9278
+          ]
+        }
+      },
+      "flagged": {
+        "acceptor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 55,
+          "top_k": 0.9649,
+          "ci95": [
+            0.9,
+            1.0
+          ]
+        },
+        "donor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 49,
+          "top_k": 0.8596,
+          "ci95": [
+            0.75,
+            0.92
+          ]
+        }
+      }
+    },
+    "e3_lora6000": {
+      "all test genes": {
+        "acceptor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 33286,
+          "top_k": 0.922,
+          "ci95": [
+            0.9189,
+            0.9249
+          ]
+        },
+        "donor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 33251,
+          "top_k": 0.921,
+          "ci95": [
+            0.9182,
+            0.9238
+          ]
+        }
+      },
+      "not flagged": {
+        "acceptor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 33233,
+          "top_k": 0.922,
+          "ci95": [
+            0.9191,
+            0.9249
+          ]
+        },
+        "donor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 33201,
+          "top_k": 0.9211,
+          "ci95": [
+            0.9183,
+            0.9239
+          ]
+        }
+      },
+      "flagged": {
+        "acceptor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 53,
+          "top_k": 0.9298,
+          "ci95": [
+            0.8478,
+            0.975
+          ]
+        },
+        "donor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 50,
+          "top_k": 0.8772,
+          "ci95": [
+            0.7826,
+            0.9217
+          ]
+        }
+      }
+    },
+    "e2_unet6000": {
+      "all test genes": {
+        "acceptor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 31145,
+          "top_k": 0.8627,
+          "ci95": [
+            0.8586,
+            0.8665
+          ]
+        },
+        "donor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 31084,
+          "top_k": 0.861,
+          "ci95": [
+            0.8574,
+            0.8646
+          ]
+        }
+      },
+      "not flagged": {
+        "acceptor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 31097,
+          "top_k": 0.8627,
+          "ci95": [
+            0.8588,
+            0.8666
+          ]
+        },
+        "donor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 31040,
+          "top_k": 0.8611,
+          "ci95": [
+            0.8576,
+            0.865
+          ]
+        }
+      },
+      "flagged": {
+        "acceptor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 48,
+          "top_k": 0.8421,
+          "ci95": [
+            0.7368,
+            0.9032
+          ]
+        },
+        "donor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 44,
+          "top_k": 0.7719,
+          "ci95": [
+            0.6511,
+            0.8542
+          ]
+        }
+      }
+    },
+    "per_position": {
+      "all test genes": {
+        "acceptor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 15193,
+          "top_k": 0.4208,
+          "ci95": [
+            0.414,
+            0.4277
+          ]
+        },
+        "donor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 18352,
+          "top_k": 0.5083,
+          "ci95": [
+            0.5012,
+            0.5153
+          ]
+        }
+      },
+      "not flagged": {
+        "acceptor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 15172,
+          "top_k": 0.4209,
+          "ci95": [
+            0.4139,
+            0.4279
+          ]
+        },
+        "donor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 18321,
+          "top_k": 0.5083,
+          "ci95": [
+            0.5015,
+            0.5157
+          ]
+        }
+      },
+      "flagged": {
+        "acceptor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 21,
+          "top_k": 0.3684,
+          "ci95": [
+            0.2632,
+            0.5263
+          ]
+        },
+        "donor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 31,
+          "top_k": 0.5439,
+          "ci95": [
+            0.4535,
+            0.7728
+          ]
+        }
+      }
+    }
+  },
+  "flagged_genes": [
+    {
+      "gene": "ACTA1",
+      "transcript": "NM_001100.4",
+      "chrom": "chr1",
+      "strict": false,
+      "mrna": {
+        "identity": 0.8672,
+        "coverage": 0.7357,
+        "training_gene": "ACTG1"
+      },
+      "region": {
+        "identity": 0.6626,
+        "coverage": 0.5544,
+        "training_gene": "ACTG1"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.845,
+        "coverage": 0.765,
+        "training_gene": "ACTA2"
+      }
+    },
+    {
+      "gene": "ALG1L2",
+      "transcript": "NM_001136152.1",
+      "chrom": "chr3",
+      "strict": false,
+      "mrna": {
+        "identity": 0.9055,
+        "coverage": 0.7884,
+        "training_gene": "ALG1"
+      },
+      "region": {
+        "identity": 0.9199,
+        "coverage": 0.4322,
+        "training_gene": "ALG1"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.9,
+        "coverage": 0.615,
+        "training_gene": "ALG1"
+      }
+    },
+    {
+      "gene": "ATP1A2",
+      "transcript": "NM_000702.4",
+      "chrom": "chr1",
+      "strict": false,
+      "mrna": {
+        "identity": 0.8239,
+        "coverage": 0.5487,
+        "training_gene": "ATP1A3"
+      },
+      "region": {
+        "identity": 0.8986,
+        "coverage": 0.0074,
+        "training_gene": "ATP1A3"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.822,
+        "coverage": 0.549,
+        "training_gene": "ATP1A3"
+      }
+    },
+    {
+      "gene": "DAZL",
+      "transcript": "NM_001351.4",
+      "chrom": "chr3",
+      "strict": false,
+      "mrna": {
+        "identity": 0.8201,
+        "coverage": 0.7603,
+        "training_gene": "DAZ2"
+      },
+      "region": {
+        "identity": 0.7889,
+        "coverage": 0.5209,
+        "training_gene": "DAZ1"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.875,
+        "coverage": 0.265,
+        "training_gene": "DAZ2"
+      }
+    },
+    {
+      "gene": "DHFR2",
+      "transcript": "NM_176815.5",
+      "chrom": "chr3",
+      "strict": true,
+      "mrna": {
+        "identity": 0.8836,
+        "coverage": 0.9059,
+        "training_gene": "DHFR"
+      },
+      "region": {
+        "identity": 0.8833,
+        "coverage": 0.7023,
+        "training_gene": "PSMA8"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.882,
+        "coverage": 0.906,
+        "training_gene": "DHFR"
+      }
+    },
+    {
+      "gene": "ERVH48-1",
+      "transcript": "NM_001308491.2",
+      "chrom": "chr21",
+      "strict": false,
+      "region": {
+        "identity": 0.8069,
+        "coverage": 0.719,
+        "training_gene": "ZHX2"
+      }
+    },
+    {
+      "gene": "FRG2C",
+      "transcript": "NM_001124759.5",
+      "chrom": "chr3",
+      "strict": true,
+      "mrna": {
+        "identity": 0.9413,
+        "coverage": 1.0,
+        "training_gene": "FRG2B"
+      },
+      "region": {
+        "identity": 0.9489,
+        "coverage": 1.0,
+        "training_gene": "FRG2B"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.94,
+        "coverage": 1.0,
+        "training_gene": "FRG2"
+      }
+    },
+    {
+      "gene": "GGTLC1",
+      "transcript": "NM_178311.3",
+      "chrom": "chr20",
+      "strict": true,
+      "mrna": {
+        "identity": 0.9553,
+        "coverage": 0.8327,
+        "training_gene": "GGTLC3"
+      },
+      "region": {
+        "identity": 0.8886,
+        "coverage": 1.0,
+        "training_gene": "GGTLC2"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.954,
+        "coverage": 0.836,
+        "training_gene": "GGTLC3"
+      }
+    },
+    {
+      "gene": "HMGN2",
+      "transcript": "NM_005517.4",
+      "chrom": "chr1",
+      "strict": false,
+      "mrna": {
+        "identity": 0.8849,
+        "coverage": 0.6165,
+        "training_gene": "TRMT5"
+      },
+      "region": {
+        "identity": 0.9861,
+        "coverage": 0.2051,
+        "training_gene": "HS3ST4"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.929,
+        "coverage": 0.433,
+        "training_gene": "TRMT5"
+      }
+    },
+    {
+      "gene": "HNRNPCL1",
+      "transcript": "NM_001013631.3",
+      "chrom": "chr1",
+      "strict": true,
+      "mrna": {
+        "identity": 0.9117,
+        "coverage": 0.9559,
+        "training_gene": "HNRNPC"
+      },
+      "region": {
+        "identity": 0.8525,
+        "coverage": 0.753,
+        "training_gene": "DLG2"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.91,
+        "coverage": 0.956,
+        "training_gene": "HNRNPC"
+      }
+    },
+    {
+      "gene": "HNRNPCL2",
+      "transcript": "NM_001136561.3",
+      "chrom": "chr1",
+      "strict": true,
+      "mrna": {
+        "identity": 0.9033,
+        "coverage": 0.9343,
+        "training_gene": "HNRNPC"
+      },
+      "region": {
+        "identity": 0.8427,
+        "coverage": 0.7381,
+        "training_gene": "DLG2"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.902,
+        "coverage": 0.934,
+        "training_gene": "HNRNPC"
+      }
+    },
+    {
+      "gene": "HNRNPCL3",
+      "transcript": "NM_001382358.1",
+      "chrom": "chr1",
+      "strict": true,
+      "mrna": {
+        "identity": 0.9151,
+        "coverage": 0.9093,
+        "training_gene": "HNRNPC"
+      },
+      "region": {
+        "identity": 0.8195,
+        "coverage": 0.8156,
+        "training_gene": "KIAA0586"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.913,
+        "coverage": 0.909,
+        "training_gene": "HNRNPC"
+      }
+    },
+    {
+      "gene": "IQCF1",
+      "transcript": "NM_152397.3",
+      "chrom": "chr3",
+      "strict": false,
+      "region": {
+        "identity": 0.8429,
+        "coverage": 0.7008,
+        "training_gene": "RNGTT"
+      }
+    },
+    {
+      "gene": "MAGOH",
+      "transcript": "NM_002370.4",
+      "chrom": "chr1",
+      "strict": false,
+      "mrna": {
+        "identity": 0.8783,
+        "coverage": 0.6387,
+        "training_gene": "MAGOHB"
+      },
+      "region": {
+        "identity": 0.8397,
+        "coverage": 0.0185,
+        "training_gene": "TMEM220"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.865,
+        "coverage": 0.678,
+        "training_gene": "MAGOHB"
+      }
+    },
+    {
+      "gene": "MYL3",
+      "transcript": "NM_000258.3",
+      "chrom": "chr3",
+      "strict": false,
+      "mrna": {
+        "identity": 0.801,
+        "coverage": 0.6565,
+        "training_gene": "MYL4"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.79,
+        "coverage": 0.656,
+        "training_gene": "MYL4"
+      }
+    },
+    {
+      "gene": "OR4F5",
+      "transcript": "NM_001005484.2",
+      "chrom": "chr1",
+      "strict": true,
+      "mrna": {
+        "identity": 0.9961,
+        "coverage": 0.9683,
+        "training_gene": "OR4F17"
+      },
+      "region": {
+        "identity": 0.9871,
+        "coverage": 1.0,
+        "training_gene": "OR4F17"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.996,
+        "coverage": 0.968,
+        "training_gene": "OR4F17"
+      }
+    },
+    {
+      "gene": "POTED",
+      "transcript": "NM_174981.6",
+      "chrom": "chr21",
+      "strict": true,
+      "mrna": {
+        "identity": 0.9837,
+        "coverage": 0.9998,
+        "training_gene": "POTEC"
+      },
+      "region": {
+        "identity": 0.9804,
+        "coverage": 1.0,
+        "training_gene": "POTEC"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.983,
+        "coverage": 1.0,
+        "training_gene": "POTEC"
+      }
+    },
+    {
+      "gene": "PRAMEF17",
+      "transcript": "NM_001099851.3",
+      "chrom": "chr1",
+      "strict": false,
+      "region": {
+        "identity": 0.9517,
+        "coverage": 0.504,
+        "training_gene": "NLN"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.864,
+        "coverage": 0.037,
+        "training_gene": "PIGBOS1"
+      }
+    },
+    {
+      "gene": "PYCR2",
+      "transcript": "NM_013328.4",
+      "chrom": "chr1",
+      "strict": false,
+      "mrna": {
+        "identity": 0.8307,
+        "coverage": 0.5298,
+        "training_gene": "PYCR1"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.816,
+        "coverage": 0.571,
+        "training_gene": "PYCR1"
+      }
+    },
+    {
+      "gene": "RAB42",
+      "transcript": "NM_001193532.3",
+      "chrom": "chr1",
+      "strict": false,
+      "region": {
+        "identity": 0.966,
+        "coverage": 0.5523,
+        "training_gene": "EFCAB11"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.849,
+        "coverage": 0.148,
+        "training_gene": "ENTPD1"
+      }
+    },
+    {
+      "gene": "RPL39L",
+      "transcript": "NM_052969.3",
+      "chrom": "chr3",
+      "strict": false,
+      "mrna": {
+        "identity": 0.9181,
+        "coverage": 0.4019,
+        "training_gene": "RPL39"
+      },
+      "region": {
+        "identity": 0.8386,
+        "coverage": 0.0219,
+        "training_gene": "FAR1"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.833,
+        "coverage": 0.523,
+        "training_gene": "ZNF813"
+      }
+    },
+    {
+      "gene": "RPSA",
+      "transcript": "NM_002295.6",
+      "chrom": "chr3",
+      "strict": true,
+      "mrna": {
+        "identity": 0.9942,
+        "coverage": 0.9088,
+        "training_gene": "RPSA2"
+      },
+      "region": {
+        "identity": 0.9881,
+        "coverage": 0.0289,
+        "training_gene": "RPSA2"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.994,
+        "coverage": 0.909,
+        "training_gene": "RPSA2"
+      }
+    },
+    {
+      "gene": "SETMAR",
+      "transcript": "NM_006515.4",
+      "chrom": "chr3",
+      "strict": false,
+      "mrna": {
+        "identity": 0.8734,
+        "coverage": 0.5014,
+        "training_gene": "PGM3"
+      },
+      "region": {
+        "identity": 0.8734,
+        "coverage": 0.0857,
+        "training_gene": "PCCA"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.869,
+        "coverage": 0.51,
+        "training_gene": "PGM3"
+      }
+    },
+    {
+      "gene": "SNRPB",
+      "transcript": "NM_003091.4",
+      "chrom": "chr20",
+      "strict": false,
+      "mrna": {
+        "identity": 0.8226,
+        "coverage": 0.6303,
+        "training_gene": "SNRPN"
+      },
+      "region": {
+        "identity": 0.9,
+        "coverage": 0.0175,
+        "training_gene": "SNRPN"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.819,
+        "coverage": 0.644,
+        "training_gene": "SNRPN"
+      }
+    },
+    {
+      "gene": "TMA7",
+      "transcript": "NM_015933.6",
+      "chrom": "chr3",
+      "strict": true,
+      "mrna": {
+        "identity": 0.9413,
+        "coverage": 0.9911,
+        "training_gene": "TMA7B"
+      },
+      "region": {
+        "identity": 0.9399,
+        "coverage": 0.0911,
+        "training_gene": "TMA7B"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.941,
+        "coverage": 0.991,
+        "training_gene": "TMA7B"
+      }
+    },
+    {
+      "gene": "TPTE",
+      "transcript": "NM_199261.4",
+      "chrom": "chr21",
+      "strict": true,
+      "mrna": {
+        "identity": 0.9126,
+        "coverage": 0.8702,
+        "training_gene": "TPTE2"
+      },
+      "region": {
+        "identity": 0.8035,
+        "coverage": 0.9885,
+        "training_gene": "TPTE2"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.937,
+        "coverage": 0.823,
+        "training_gene": "TPTE2"
+      }
+    },
+    {
+      "gene": "WFDC2",
+      "transcript": "NM_006103.4",
+      "chrom": "chr20",
+      "strict": false,
+      "region": {
+        "identity": 0.858,
+        "coverage": 0.5515,
+        "training_gene": "MBNL3"
+      }
+    },
+    {
+      "gene": "ZC3H11A",
+      "transcript": "NM_001376342.1",
+      "chrom": "chr1",
+      "strict": false,
+      "mrna": {
+        "identity": 0.973,
+        "coverage": 0.7702,
+        "training_gene": "ZC3H11C"
+      },
+      "region": {
+        "identity": 0.8195,
+        "coverage": 0.0343,
+        "training_gene": "AKAP10"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.973,
+        "coverage": 0.77,
+        "training_gene": "ZC3H11C"
+      }
+    },
+    {
+      "gene": "ZC3H11B",
+      "transcript": "NM_001355457.3",
+      "chrom": "chr1",
+      "strict": true,
+      "mrna": {
+        "identity": 0.9934,
+        "coverage": 1.0,
+        "training_gene": "ZC3H11C"
+      },
+      "region": {
+        "identity": 0.9929,
+        "coverage": 1.0,
+        "training_gene": "ZC3H11C"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.993,
+        "coverage": 1.0,
+        "training_gene": "ZC3H11C"
+      }
+    },
+    {
+      "gene": "ZNF860",
+      "transcript": "NM_001137674.3",
+      "chrom": "chr3",
+      "strict": false,
+      "mrna": {
+        "identity": 0.6994,
+        "coverage": 0.6929,
+        "training_gene": "ZNF578"
+      },
+      "region": {
+        "identity": 0.9622,
+        "coverage": 0.0184,
+        "training_gene": "DPP6"
+      },
+      "mrna_mmseqs": {
+        "identity": 0.815,
+        "coverage": 0.63,
+        "training_gene": "ZNF813"
+      }
+    }
+  ]
+}
