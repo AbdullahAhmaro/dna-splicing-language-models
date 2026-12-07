@@ -1,0 +1,33 @@
+# V3: E4 500M stage 2 (all of NT-v2-500M fine-tuned, the best run) again, with seed 1
+# docs/EXPERIMENTS.md, "V3"; configs/e4_500m_full6000.yaml with another seed, from stage 1 of the same seed.
+# Run: hpc/submit.sh hpc/pp_experiment.sbatch configs/v3_500m_full6000_s1.yaml [--smoke]
+run: v3_500m_full6000_s1
+model:
+  hub: InstaDeepAI/nucleotide-transformer-v2-500m-multi-species
+  revision: 06615c1660c892fc199840c18123f8385b3542a8
+  max_tokens: 2048
+  name: NT-v2-500M
+data:
+  train: per_position_tiled6000_80_20
+  test: per_position_80_20
+  window: 6000
+head: unet
+finetune:
+  mode: full
+  lora_rank: 8
+  lora_alpha: 16
+  lr_backbone: 0.00002
+  wd_backbone: 0.01
+  clip: 1.0
+  init_head: per_position_tiled6000_80_20/v3_500m_unet6000_s1
+training:
+  amp: bf16
+  class_weight: [1, 1, 1]
+  max_epochs: 12
+  patience: 4
+  min_delta: 0
+  epoch_bases: 178279200
+  batch_bases: 76800
+  val_bases: 19197600
+  micro_batch: 4
+  seed: 1
