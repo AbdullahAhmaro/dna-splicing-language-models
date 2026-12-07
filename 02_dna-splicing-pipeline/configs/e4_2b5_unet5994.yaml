@@ -1,0 +1,33 @@
+# E4 2.5B stage 1: frozen NT 2.5B + U-Net head, 5,994 letters
+# docs/EXPERIMENTS.md; results/e4_2b5_unet5994/ and results/e4_2b5_unet5994_genes/ (job 76077).
+# Run: hpc/submit.sh hpc/pp_experiment.sbatch configs/e4_2b5_unet5994.yaml [--smoke]
+run: e4_2b5_unet5994
+model:
+  hub: InstaDeepAI/nucleotide-transformer-2.5b-multi-species
+  revision: b746b125aacd1b0970c05a32fd71ba726754542e
+  max_tokens: 1000
+  name: NT-2.5B
+data:
+  train: per_position_tiled6000_80_20
+  test: per_position_80_20
+  window: 5994
+head: unet
+finetune:
+  mode: none
+  lora_rank: 8
+  lora_alpha: 16
+  lr_backbone: null
+  wd_backbone: 0.01
+  clip: 1.0
+  init_head: null
+training:
+  amp: bf16
+  class_weight: [1, 1, 1]
+  max_epochs: 20
+  patience: 5
+  min_delta: 0
+  epoch_bases: 178279200
+  batch_bases: 76800
+  val_bases: 19197600
+  micro_batch: null
+  seed: 0

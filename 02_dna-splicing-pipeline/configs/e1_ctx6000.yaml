@@ -1,0 +1,33 @@
+# E1: 6,000-letter windows
+# docs/EXPERIMENTS.md; results/e1_ctx6000/ and results/e1_ctx6000_genes/ (job 73069).
+# Run: hpc/submit.sh hpc/pp_experiment.sbatch configs/e1_ctx6000.yaml [--smoke]
+run: e1_ctx6000
+model:
+  hub: InstaDeepAI/nucleotide-transformer-v2-50m-multi-species
+  revision: 81b29e5786726d891dbf929404ef20adca5b36f1
+  max_tokens: 2048
+  name: NT-v2-50M
+data:
+  train: per_position_tiled6000_80_20
+  test: per_position_80_20
+  window: 6000
+head: mlp
+finetune:
+  mode: none
+  lora_rank: 8
+  lora_alpha: 16
+  lr_backbone: null
+  wd_backbone: 0.01
+  clip: 1.0
+  init_head: null
+training:
+  amp: fp32
+  class_weight: [1, 1, 1]
+  max_epochs: 100
+  patience: 20
+  min_delta: 0
+  epoch_bases: 178279200
+  batch_bases: 76800
+  val_bases: 19197600
+  micro_batch: null
+  seed: 0

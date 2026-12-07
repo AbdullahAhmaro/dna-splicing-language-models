@@ -40,7 +40,7 @@ def scan_run(spec, seq, torch, nn, dev):
     """(L, 3) probabilities along the gene from the head of data/run `spec`, and a short name."""
     from transformers import AutoTokenizer
     ck = torch.load(find_head(spec), map_location=dev)
-    pp.use_model(pp.model_key(ck.get("model", pp.MODEL)))
+    pp.use_checkpoint_model(ck)
     tok = AutoTokenizer.from_pretrained(pp.MODEL, revision=pp.REVISION, trust_remote_code=True)
     lora = ck.get("lora") or {}
     bb = pp.Backbone(torch, dev, ck.get("finetune", "none"), lora.get("rank", 8),

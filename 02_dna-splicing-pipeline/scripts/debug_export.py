@@ -61,7 +61,7 @@ def main():
     head_path = found[0]
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ck = torch.load(head_path, map_location=dev)
-    pp.use_model(pp.model_key(ck["model"]))
+    pp.use_checkpoint_model(ck)
     W = ck["window"]
     lora = ck.get("lora") or {}
     tok = AutoTokenizer.from_pretrained(pp.MODEL, revision=pp.REVISION, trust_remote_code=True)

@@ -2,6 +2,12 @@
 """
 Step 21: the per-position ("where") model, version 1 of docs/PER_POSITION_PLAN.md.
 
+    python scripts/21_per_position.py --config configs/e3_lora6000.yaml          # one run of the ladder
+    python scripts/21_per_position.py --config configs/e3_lora6000.yaml --smoke  # its smoke run
+(configs/: one YAML per run, with the DNA model, data, window, head, fine-tuning and training
+settings; scripts/run_config.py reads it. A new DNA model or run = a new YAML file.)
+The same settings can also be given one by one, as for the runs before the config files:
+
     python scripts/21_per_position.py --smoke                 # a few windows, 2 epochs, 2 genes
     python scripts/21_per_position.py                         # the real run
     python scripts/21_per_position.py --class-weight 1,10,10 --run per_position_w10
@@ -67,6 +73,7 @@ from itertools import product
 
 import numpy as np
 
+import run_config                                       # configs/<run>.yaml (--config)
 from phase1_common import (EMB_DIR, GENOME_DIR, RESULTS_DIR, ROOT, model_slug, save_loss_curve,
                            write_json_atomic)
 
@@ -105,6 +112,25 @@ def model_key(repo):
         if v[0] == repo:
             return k
     raise SystemExit(f"unknown DNA model {repo}")
+
+
+def use_model_spec(hub, revision, max_tokens, name):
+    """Switch to the DNA model a config file names (configs/*.yaml): any NT-style model on the
+    Hub, no entry in MODELS needed. A model that is in MODELS keeps its key, so it runs exactly
+    as with --model."""
+    global MODEL_KEY, MODEL, REVISION, MAX_TOKENS, MODEL_NAME
+    MODEL, REVISION, MAX_TOKENS, MODEL_NAME = hub, revision, int(max_tokens), name
+    MODEL_KEY = next((k for k, v in MODELS.items() if v[:2] == (hub, revision)), name)
+
+
+def use_checkpoint_model(ck):
+    """Switch to the DNA model a head.pt was trained with (it saves the model's details since
+    the config files; older ones only its Hub name, looked up in MODELS; the first run's none:
+    NT-v2-50M)."""
+    if "max_tokens" in ck:
+        use_model_spec(ck["model"], ck["revision"], ck["max_tokens"], ck["model_name"])
+    else:
+        use_model(model_key(ck.get("model", MODELS["50m"][0])))
 IGNORE = -100
 CLASS_NAMES = ["none", "acceptor", "donor"]
 COL = {"acceptor": 1, "donor": 2}
@@ -621,7 +647,9 @@ def example_window(i, seq, name, y, P, out):
 
 
 # ----------------------------------------------------------------------------- main
-def main():
+def parse_args(argv=None):
+    """Step 21's settings: from the command line (argv; None = sys.argv), and from the config
+    file if --config is given. Also switches the module to the run's DNA model."""
     ap = argparse.ArgumentParser(description="Per-position ('where') model, version 1.")
     ap.add_argument("--data", default="per_position_80_20",
                     help="folder in data/genome/ with train.parquet and val.parquet")
@@ -667,8 +695,27 @@ def main():
                          "add up to the whole batch's before each step (default: the whole batch)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--score-only", action="store_true", help="score the saved head again")
-    args = ap.parse_args()
-    use_model(args.model)
+    ap.add_argument("--config", metavar="YAML",
+                    help="configs/<run>.yaml: the run's model, data, window, head, fine-tuning and "
+                         "training settings (scripts/run_config.py); arguments given here override "
+                         "it, except --model")
+    argv = sys.argv[1:] if argv is None else argv
+    cfg_path = ap.parse_known_args(argv)[0].config
+    if cfg_path:
+        if any(a == "--model" or a.startswith("--model=") for a in argv):
+            raise SystemExit("--config names the DNA model; leave out --model")
+        cfg_model, cfg_args = run_config.load(cfg_path)
+        ap.set_defaults(**cfg_args)
+    args = ap.parse_args(argv)
+    if cfg_path:
+        use_model_spec(**cfg_model)
+    else:
+        use_model(args.model)
+    return args
+
+
+def main():
+    args = parse_args()
 
     import torch
     from torch import nn
@@ -759,7 +806,8 @@ def main():
                     "data_window": D, "head": args.head, "finetune": args.finetune,
                     "lora": {"rank": args.lora_rank, "alpha": args.lora_alpha}, "amp": args.amp,
                     "backbone": bb.state(), "init_head": args.init_head,
-                    "model_key": MODEL_KEY, "micro_batch": mb}, head_path)
+                    "model_key": MODEL_KEY, "micro_batch": mb, "max_tokens": MAX_TOKENS,
+                    "model_name": MODEL_NAME, "config": args.config}, head_path)
     hist, best, train_secs = [], None, None
     loss_fn = nn.CrossEntropyLoss(weight=torch.tensor(w, device=dev), ignore_index=IGNORE)
     n_train = len(y["train"])
@@ -938,8 +986,8 @@ def main():
     ex["context_letters_each_side"] = pad
 
     res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "smoke": args.smoke, "run": run, "data": args.data, "test_data": args.test_data,
-           "model": MODEL, "revision": REVISION,
+           "smoke": args.smoke, "run": run, "config": args.config, "data": args.data,
+           "test_data": args.test_data, "model": MODEL, "revision": REVISION,
            "backbone": "frozen (no_grad in every step, weights unchanged)" if not ft else
                        (f"fine-tuned: {args.finetune}"
                         + (f" (LoRA rank {args.lora_rank}, alpha {args.lora_alpha}, on "

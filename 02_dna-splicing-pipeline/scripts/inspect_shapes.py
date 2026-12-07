@@ -117,7 +117,7 @@ def per_position(run):
     data_name = head_path.parent.parent.name
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ck = torch.load(head_path, map_location="cpu")
-    pp.use_model(pp.model_key(ck["model"]))
+    pp.use_checkpoint_model(ck)
     if ck.get("revision", pp.REVISION) != pp.REVISION:
         raise SystemExit(f"{pp.rel(head_path)} was trained on another revision of {pp.MODEL}")
     W, kind, ft = ck.get("window", pp.WINDOW), ck.get("head", "mlp"), ck.get("finetune", "none")

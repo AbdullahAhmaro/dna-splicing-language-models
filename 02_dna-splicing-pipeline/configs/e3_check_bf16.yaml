@@ -1,0 +1,33 @@
+# E3 precision check: E2's head, untouched, DNA model in bfloat16 (no training)
+# docs/EXPERIMENTS.md; results/e3_check_bf16/ and results/e3_check_bf16_genes/ (job 76061).
+# Run: hpc/submit.sh hpc/pp_experiment.sbatch configs/e3_check_bf16.yaml [--smoke]
+run: e3_check_bf16
+model:
+  hub: InstaDeepAI/nucleotide-transformer-v2-50m-multi-species
+  revision: 81b29e5786726d891dbf929404ef20adca5b36f1
+  max_tokens: 2048
+  name: NT-v2-50M
+data:
+  train: per_position_tiled6000_80_20
+  test: per_position_80_20
+  window: 6000
+head: unet
+finetune:
+  mode: none
+  lora_rank: 8
+  lora_alpha: 16
+  lr_backbone: null
+  wd_backbone: 0.01
+  clip: 1.0
+  init_head: per_position_tiled6000_80_20/e2_unet6000
+training:
+  amp: bf16
+  class_weight: [1, 1, 1]
+  max_epochs: 0
+  patience: 20
+  min_delta: 0
+  epoch_bases: 178279200
+  batch_bases: 76800
+  val_bases: 19197600
+  micro_batch: null
+  seed: 0

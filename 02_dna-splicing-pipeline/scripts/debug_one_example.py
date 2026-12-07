@@ -53,7 +53,7 @@ t_start = time.time()
 # "head" = "unet", "finetune" = "lora", "lora" = {rank 8, alpha 16}, "amp" = "bf16", "epoch" = 11.
 head_file = sorted(EMB_DIR.glob(f"*/*/{args.run}/head.pt"))[0]
 checkpoint = torch.load(head_file, map_location=device)
-pp.use_model(pp.model_key(checkpoint["model"]))          # step 21 now uses this DNA model (NT-v2-50M)
+pp.use_checkpoint_model(checkpoint)                      # step 21 now uses this DNA model (NT-v2-50M)
 window = checkpoint["window"]                             # 6000 letters per pass of the model
 print(f"STEP 0  model file {pp.rel(head_file)}")
 print(f"        {pp.MODEL_NAME}, fine-tuning {checkpoint['finetune']}, head {checkpoint['head']}, "

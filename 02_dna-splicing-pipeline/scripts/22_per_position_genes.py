@@ -2,6 +2,7 @@
 """
 Step 22: score the trained per-position model (step 21) on ALL MANE genes of the test chromosomes.
 
+    python scripts/22_per_position_genes.py --config configs/e3_lora6000.yaml   # one run of the ladder
     python scripts/22_per_position_genes.py --smoke      # 10 chr21 genes, to test the script
     python scripts/22_per_position_genes.py              # every MANE gene on chr1, chr3, chr20, chr21
     python scripts/22_per_position_genes.py --report-only   # rebuild report.md from genes.json
@@ -179,6 +180,14 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--report-only", action="store_true",
                     help="rebuild report.md (and the length table) from genes.json; no GPU, no scan")
+    ap.add_argument("--config", metavar="YAML",
+                    help="configs/<run>.yaml (as step 21): run, data and seed come from it; "
+                         "--run, --data, --seed given here override it")
+    cfg_path = ap.parse_known_args()[0].config
+    cfg_model = None
+    if cfg_path:
+        cfg_model, cfg_args = pp.run_config.load(cfg_path)
+        ap.set_defaults(run=cfg_args["run"], data=cfg_args["data"], seed=cfg_args["seed"])
     args = ap.parse_args()
 
     out = RESULTS_DIR / (("per_position_genes" if args.run == "per_position" else f"{args.run}_genes")
@@ -207,7 +216,15 @@ def main():
         head_path = smoke_head
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ck = torch.load(head_path, map_location=dev)
-    pp.use_model(pp.model_key(ck.get("model", pp.MODEL)))
+    if cfg_model:                                  # the config's DNA model must be the head's
+        first = pp.MODELS["50m"]                   # the first run's head.pt names no model
+        trained = (ck.get("model", first[0]), ck.get("revision", first[1]))
+        if (cfg_model["hub"], cfg_model["revision"]) != trained:
+            raise SystemExit(f"{pp.rel(head_path)} was trained with {trained[0]} at "
+                             f"{trained[1]}, not the model of {cfg_path}")
+        pp.use_model_spec(**cfg_model)
+    else:
+        pp.use_checkpoint_model(ck)
     tok = AutoTokenizer.from_pretrained(pp.MODEL, revision=pp.REVISION, trust_remote_code=True)
     lora = ck.get("lora") or {}
     bb = pp.Backbone(torch, dev, ck.get("finetune", "none"), lora.get("rank", 8),
@@ -291,7 +308,7 @@ def main():
         print(f"  {cls} mistakes: {mist[cls]}", flush=True)
 
     res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "smoke": args.smoke, "run": args.run, "data": args.data, "window": W,
+           "smoke": args.smoke, "run": args.run, "config": args.config, "data": args.data, "window": W,
            "head_file": pp.rel(head_path), "head_epoch": ck["epoch"], "head_kind": ck.get("head", "mlp"),
            "finetune": ck.get("finetune", "none"), "amp": ck.get("amp", "fp32"),
            "model": pp.MODEL, "revision": pp.REVISION, "dna_model": pp.MODEL_NAME, "chromosomes": chroms,
