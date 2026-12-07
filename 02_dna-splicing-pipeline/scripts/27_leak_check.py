@@ -19,9 +19,11 @@ Two comparisons, both with minimap2 -x map-ont -c (the preset OpenSpliceAI uses 
 between its training and test genes):
   mRNA     the spliced MANE transcript (exons joined, in the gene's direction): close paralogs
   region   the transcript's genome region, introns included: near-duplicate genes
+A third search, MMseqs2 (nucleotide, more sensitive than minimap2) on the mRNAs, checks that
+minimap2 misses no paralog near the 80% line.
 A test gene is FLAGGED when one alignment to a training gene covers at least 80% of it with at
 least 80% identity (OpenSpliceAI's thresholds; identity = matching letters / alignment length,
-gaps included), in either comparison. The report also counts a looser rule (80% identity over 50%).
+gaps included), in any of the three. The report also counts a looser rule (80% identity over 50%).
 
 Then, for each run whose step-22 genes.json exists: top-k on all genes, on the genes NOT flagged,
 and on the flagged genes alone, with step 22's pooled() (95% interval, 2,000 bootstrap samples of
@@ -117,6 +119,16 @@ def best_hits(paf):
     return hits
 
 
+def mmseqs_hits(m8):
+    """The same as best_hits, from MMseqs2's table (query, target, fident, qcov, alnlen, qlen)."""
+    hits = {}
+    for line in open(m8):
+        q, t, fid, qcov, aln, qlen = line.rstrip("\n").split("\t")
+        hits.setdefault(q, []).append({"identity": round(float(fid), 4), "coverage": round(float(qcov), 4),
+                                       "target": t, "aligned": int(aln), "query_len": int(qlen)})
+    return hits
+
+
 def flagged(hits, rule):
     ident, cov = RULES[rule]
     return {q for q, hs in hits.items() if any(h["identity"] >= ident and h["coverage"] >= cov
@@ -129,11 +141,13 @@ def top(hs):
     return max(good, key=lambda h: h["coverage"]) if good else max(hs, key=lambda h: h["identity"])
 
 
-def score(minimap2_version):
+def score(minimap2_version, mmseqs_version):
     info = json.loads((WORK / "prepare.json").read_text())
     hits = {kind: best_hits(WORK / f"{kind}.paf") for kind in ("mrna", "region")}
+    if (WORK / "mrna_mmseqs.m8").exists():
+        hits["mrna_mmseqs"] = mmseqs_hits(WORK / "mrna_mmseqs.m8")
     flags = {rule: {kind: flagged(hits[kind], rule) for kind in hits} for rule in RULES}
-    strict = flags["strict"]["mrna"] | flags["strict"]["region"]
+    strict = set().union(*flags["strict"].values())
     tx_of = lambda q: q.split("|")[1]                                        # noqa: E731
     flag_tx = {tx_of(q) for q in strict}
 
@@ -150,10 +164,10 @@ def score(minimap2_version):
         runs[run] = {name: {cls: g22.pooled(rs, cls, rng) for cls in pp.COL}
                      for name, rs in sets.items() if rs}
     table = []
-    for q in sorted(strict | flags["loose"]["mrna"] | flags["loose"]["region"]):
+    for q in sorted(strict | set().union(*flags["loose"].values())):
         row = {"gene": q.split("|")[0], "transcript": tx_of(q), "chrom": q.split("|")[2],
                "strict": q in strict}
-        for kind in ("mrna", "region"):
+        for kind in hits:
             if q in hits[kind]:
                 h = top(hits[kind][q])
                 row[kind] = {"identity": h["identity"], "coverage": h["coverage"],
@@ -161,23 +175,23 @@ def score(minimap2_version):
         table.append(row)
     res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "minimap2": minimap2_version, "preset": "map-ont, -c (base-level alignment)",
+           "mmseqs2": mmseqs_version if "mrna_mmseqs" in hits else None,
            "rules": {k: {"identity": v[0], "coverage": v[1]} for k, v in RULES.items()},
            "prepare": info,
-           "counts": {rule: {"mrna": len(flags[rule]["mrna"]), "region": len(flags[rule]["region"]),
-                             "either": len(flags[rule]["mrna"] | flags[rule]["region"])}
-                      for rule in RULES},
+           "counts": {rule: {**{kind: len(v) for kind, v in flags[rule].items()},
+                             "any": len(set().union(*flags[rule].values()))} for rule in RULES},
            "test_genes_with_any_alignment": {k: len(v) for k, v in hits.items()},
            "top_k": runs, "flagged_genes": table}
     OUT.mkdir(parents=True, exist_ok=True)
     write_json_atomic(OUT / "leak.json", res)
     with open(OUT / "flagged_genes.tsv", "w") as fh:
-        fh.write("gene\ttranscript\tchrom\tstrict\tmrna_identity\tmrna_coverage\tmrna_training_gene"
-                 "\tregion_identity\tregion_coverage\tregion_training_gene\n")
+        kinds = list(hits)
+        fh.write("gene\ttranscript\tchrom\tstrict\t" + "\t".join(
+            f"{k}_{f}" for k in kinds for f in ("identity", "coverage", "training_gene")) + "\n")
         for r in table:
-            m, g = r.get("mrna", {}), r.get("region", {})
-            fh.write("\t".join(str(x) for x in (r["gene"], r["transcript"], r["chrom"], r["strict"],
-                     m.get("identity", ""), m.get("coverage", ""), m.get("training_gene", ""),
-                     g.get("identity", ""), g.get("coverage", ""), g.get("training_gene", ""))) + "\n")
+            fh.write("\t".join(str(x) for x in [r["gene"], r["transcript"], r["chrom"], r["strict"]]
+                     + [r.get(k, {}).get(f, "") for k in kinds
+                        for f in ("identity", "coverage", "training_gene")]) + "\n")
     write_report(res)
     print(json.dumps(res["counts"]))
     for run, s in runs.items():
@@ -190,16 +204,17 @@ def write_report(r):
     md = ["# V4: test genes that are near-copies of training genes", "",
           f"_Made by `scripts/27_leak_check.py` on {r['generated_utc'][:16]} UTC; every number is in "
           f"`leak.json`, the genes in `flagged_genes.tsv`._", "",
-          f"minimap2 {r['minimap2']} ({r['preset']}). {r['prepare']['test_transcripts']:,} test "
+          f"minimap2 {r['minimap2']} ({r['preset']}), MMseqs2 {r['mmseqs2']} on the mRNAs. "
+          f"{r['prepare']['test_transcripts']:,} test "
           f"transcripts against {r['prepare']['train_transcripts']:,} training transcripts "
           f"(MANE, chromosomes {', '.join(r['prepare']['train_chromosomes'])}). Flagged: one "
           "alignment covers at least 80% of the test sequence at 80% identity or more.", "",
-          "| rule | mRNA (paralogs) | region with introns (near-duplicates) | either |",
-          "|---|---:|---:|---:|"]
+          "| rule | mRNA, minimap2 (paralogs) | mRNA, MMseqs2 | region with introns (near-duplicates) | any |",
+          "|---|---:|---:|---:|---:|"]
     for rule, (i, v) in ((k, (x["identity"], x["coverage"])) for k, x in r["rules"].items()):
-        md.append(f"| identity ≥ {i}, coverage ≥ {v} | {c[rule]['mrna']:,} | {c[rule]['region']:,} | "
-                  f"{c[rule]['either']:,} |")
-    md += ["", "Top-k without the flagged genes (strict rule, either comparison):", "",
+        md.append(f"| identity ≥ {i}, coverage ≥ {v} | {c[rule]['mrna']:,} | "
+                  f"{c[rule].get('mrna_mmseqs', '–')} | {c[rule]['region']:,} | {c[rule]['any']:,} |")
+    md += ["", "Top-k without the flagged genes (strict rule, any of the three):", "",
            "| run | genes | donors: all | not flagged | flagged | acceptors: all | not flagged | flagged |",
            "|---|---|---:|---:|---:|---:|---:|---:|"]
     for run, s in r["top_k"].items():
@@ -218,8 +233,12 @@ def main():
     ap = argparse.ArgumentParser(description="V4 leak check: test genes that copy training genes.")
     ap.add_argument("stage", choices=["prepare", "score"])
     ap.add_argument("--minimap2", default="?", help="minimap2's version, for the report")
+    ap.add_argument("--mmseqs", default="?", help="MMseqs2's version, for the report")
     args = ap.parse_args()
-    prepare() if args.stage == "prepare" else score(args.minimap2)
+    if args.stage == "prepare":
+        prepare()
+    else:
+        score(args.minimap2, args.mmseqs)
     return 0
 
 

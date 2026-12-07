@@ -1,6 +1,6 @@
 #!/bin/bash
 # Verification V4: test genes that are near-copies of training genes (scripts/27_leak_check.py).
-# CPU only (minimap2 from the env "tools", hpc/setup_tools_env.sh); runs on an RTX 3070 node so
+# CPU only (minimap2 and MMseqs2 from the env "tools", hpc/setup_tools_env.sh); runs on an RTX 3070 node so
 # the L40S cards stay free. From ~/dna-splicing/02_dna-splicing-pipeline:
 #     hpc/submit.sh hpc/leak_check.sbatch
 # Results: ~/dna-splicing/results/v4_leak/. Log: ~/dna-splicing/logs/job-<id>.out
@@ -29,5 +29,14 @@ for kind in mrna region; do
         data/v4_leak/train_$kind.fa data/v4_leak/test_$kind.fa > data/v4_leak/$kind.paf
     echo "$(wc -l < data/v4_leak/$kind.paf) alignments"
 done
-python -u scripts/27_leak_check.py score --minimap2 "$VERSION"
+# a second, more sensitive search of the mRNAs (MMseqs2, nucleotide), to check that minimap2 misses
+# no paralog near the 80% line
+MS="$HOME/.conda/envs/tools/bin/mmseqs"
+echo "=== mmseqs2 mrna, version $("$MS" version) ($(date '+%H:%M'))"
+rm -rf data/v4_leak/mmseqs_tmp
+"$MS" easy-search data/v4_leak/test_mrna.fa data/v4_leak/train_mrna.fa data/v4_leak/mrna_mmseqs.m8 \
+    data/v4_leak/mmseqs_tmp --search-type 3 --threads "$SLURM_CPUS_PER_TASK" -v 1 \
+    --format-output "query,target,fident,qcov,alnlen,qlen"
+echo "$(wc -l < data/v4_leak/mrna_mmseqs.m8) alignments"
+python -u scripts/27_leak_check.py score --minimap2 "$VERSION" --mmseqs "$("$MS" version)"
 echo "finished $(date '+%Y-%m-%d %H:%M')"
