@@ -133,6 +133,7 @@ def main():
     if args.smoke:
         mane = mane[:g22.SMOKE_GENES]
     gc_sites, _, _ = gdata.parse_gencode()
+    typed = g22.gencode_typed()                      # V5's scoring too (any GENCODE transcript)
     print(f"  {len(mane):,} MANE Select transcripts with an intron on {', '.join(chroms)}", flush=True)
 
     rows, skipped, t0 = [], {"off_chromosome": [], "not_ACGT": []}, time.time()
@@ -168,7 +169,7 @@ def main():
             a, b = np.searchsorted(ann, [rec["region_start"], rec["region_end"] + 1])
             mane_sites = {e for s_, e in t["exons"][:-1]} | {s_ for s_, e in t["exons"][1:]}
             other = [p for p in ann[a:b].tolist() if p not in mane_sites]
-            rows.append(g22.score_gene(t, rec, sc, nb, other))
+            rows.append(g22.any_transcript(g22.score_gene(t, rec, sc, nb, other), t, rec, sc, typed[c]))
             if (i + 1) % 200 == 0 or i + 1 == len(gc):
                 print(f"  {c:<6} {i + 1:>5}/{len(gc)} genes  ({time.time() - t0:.0f}s)", flush=True)
         del seq
@@ -181,6 +182,8 @@ def main():
     summary = {name: {cls: g22.pooled(rs, cls, rng) for cls in pp.COL}
                for name, rs in sets.items() if rs}
     mist = {cls: g22.mistakes(rows, cls) for cls in pp.COL}
+    any_tx = {name: {cls: g22.pooled_any(rs, cls, rng) for cls in pp.COL}
+              for name, rs in sets.items() if rs}
     off = {cls: {str(k): v for k, v in sorted(offs[cls].items())} for cls in pp.COL}
     for name, s in summary.items():
         print(f"  {name:<45} genes {s['donor']['genes']:>5}  donors {s['donor']['top_k']} "
@@ -199,7 +202,7 @@ def main():
            "tolerance_bases": pp.rep.TOL,
            "bootstrap": {"samples": g22.N_BOOT, "seed": args.seed, "unit": "gene"},
            "near_bases": g22.NEAR, "summary": summary, "by_length": g22.by_length(rows, args.seed),
-           "mistakes": mist, "genes": rows}
+           "mistakes": mist, "summary_any_transcript": any_tx, "genes": rows}
     write_json_atomic(out / "genes.json", res)
     write_report(out, res)
     print(f"wrote {pp.rel(out)}/")
