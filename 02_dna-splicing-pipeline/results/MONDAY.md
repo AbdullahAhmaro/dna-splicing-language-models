@@ -4,7 +4,32 @@ _Final: every run of the ladder finished by Sunday 6 Dec, 21:36. Every number co
 file named next to it; the full record of each run (settings, commands, jobs) is in
 `docs/EXPERIMENTS.md`._
 
-## The best result
+## After the checks (9 Dec 2026): the final numbers
+
+The advisor asked to check the results before showing them to others. Five checks were made
+(SpliceAI on the same genes, LoRA on the 500M, three training seeds, a leak check, every
+GENCODE transcript); the summary is `results/VERIFICATION.md`, the details are in
+`docs/EXPERIMENTS.md`, "Verification".
+
+| model, all 3,546 test genes (top-k) | donors | acceptors | source |
+|---|---:|---:|---|
+| **NT-v2-500M + LoRA, mean of 3 seeds (final model)** | **0.962** (seeds 0.9611–0.9625) | **0.964** (seeds 0.9628–0.9648) | `v3_seeds/` |
+| NT-v2-500M, all weights fine-tuned, mean of 3 seeds | 0.955 (0.9530–0.9576) | 0.955 (0.9529–0.9572) | `v3_seeds/` |
+| the best run shown on 7 Dec (all weights fine-tuned, seed 0) | 0.953 | 0.956 | `e4_500m_full6000_genes/` |
+| SpliceAI (published, 10,000-letter context), same genes and scoring | 0.928 | 0.930 | `v1_spliceai_genes/` |
+| final model, when sites of any GENCODE transcript count | 0.982 | 0.982 | `v3_seeds/` |
+
+- **LoRA beats full fine-tuning in every seed** (+0.007 / +0.009 on the means), with 1% of the
+  weights training. So the final model is LoRA, the advisor's preference.
+- **Ahead of SpliceAI by +0.033 / +0.035** (paired, interval above 0), also on chr1 + chr3, which
+  SpliceAI never trained on (+0.034 / +0.036). About half of that gap is the labels: counting
+  sites of any transcript, the lead is +0.020 / +0.016.
+- **No leak**: only 12 of 3,546 test genes are near-copies of training genes; without them the
+  score does not change.
+- **Seeds**: two runs of one recipe differ by up to about 0.005, so differences between single
+  runs below that are not reliable. The big steps of the ladder below are much larger.
+
+## The best result (7 Dec; see the final numbers above)
 
 **E4: NT-v2-500M fine-tuned (all its weights), 6,000-letter windows, U-Net head.**
 On all 3,546 MANE test genes (chr1, 3, 20, 21) it finds **95.3% of donors and 95.6% of

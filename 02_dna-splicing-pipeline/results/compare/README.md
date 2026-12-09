@@ -37,8 +37,15 @@ Each row: run B against run A on the same 3,546 test genes. Difference = B's top
 | `v2_500m_lora6000` | `v1_spliceai` (chr1, chr3 only) | +0.0347 | +0.0319 to +0.0376 | 1,061 / 219 | +0.0339 | +0.0311 to +0.0367 | 920 / 197 | better / better |
 | `v2_500m_lora6000` | `v3_500m_full6000_s2` | +0.0049 | +0.0033 to +0.0066 | 454 / 321 | +0.0056 | +0.0039 to +0.0073 | 470 / 298 | better / better |
 | `v2_500m_lora6000` | `v5_e4_500m_full6000` (any GENCODE transcript) | +0.0066 | +0.0051 to +0.0081 | 389 / 194 | +0.0044 | +0.0029 to +0.0059 | 341 / 212 | better / better |
+| `v3_500m_full6000_s1` | `e4_500m_full6000` | +0.0000 | -0.0019 to +0.0018 | 456 / 484 | -0.0034 | -0.0052 to -0.0016 | 387 / 488 | no clear difference / worse |
 | `v3_500m_full6000_s2` | `e4_500m_full6000` | +0.0045 | +0.0028 to +0.0062 | 491 / 349 | +0.0009 | -0.0009 to +0.0027 | 430 / 400 | better / no clear difference |
 | `v3_500m_full6000_s2` | `v5_e4_500m_full6000` (any GENCODE transcript) | +0.0034 | +0.0019 to +0.0048 | 344 / 237 | +0.0006 | -0.0008 to +0.0021 | 318 / 298 | better / no clear difference |
+| `v3_500m_lora6000_s1` | `v2_500m_lora6000` | -0.0014 | -0.0030 to +0.0001 | 318 / 358 | +0.0020 | +0.0006 to +0.0034 | 334 / 271 | no clear difference / better |
+| `v3_500m_lora6000_s1` | `v3_500m_full6000_s1` | +0.0081 | +0.0063 to +0.0099 | 557 / 289 | +0.0119 | +0.0102 to +0.0136 | 574 / 201 | better / better |
+| `v3_500m_lora6000_s1` | `v3_500m_full6000_s1` (any GENCODE transcript) | +0.0070 | +0.0056 to +0.0085 | 422 / 190 | +0.0083 | +0.0069 to +0.0097 | 396 / 136 | better / better |
+| `v3_500m_lora6000_s2` | `v2_500m_lora6000` | -0.0009 | -0.0024 to +0.0006 | 334 / 365 | +0.0020 | +0.0005 to +0.0035 | 340 / 281 | no clear difference / better |
+| `v3_500m_lora6000_s2` | `v3_500m_full6000_s2` | +0.0040 | +0.0023 to +0.0058 | 448 / 335 | +0.0076 | +0.0061 to +0.0091 | 466 / 235 | better / better |
+| `v3_500m_lora6000_s2` | `v3_500m_full6000_s2` (any GENCODE transcript) | +0.0035 | +0.0021 to +0.0051 | 327 / 224 | +0.0053 | +0.0039 to +0.0067 | 331 / 170 | better / better |
 | `v3_500m_unet6000_s1` | `e4_500m_unet6000` | +0.0049 | +0.0033 to +0.0066 | 382 / 241 | -0.0008 | -0.0025 to +0.0007 | 265 / 277 | better / no clear difference |
 | `v3_500m_unet6000_s2` | `e4_500m_unet6000` | -0.0066 | -0.0107 to -0.0033 | 276 / 386 | -0.0120 | -0.0141 to -0.0100 | 174 / 505 | worse / worse |
 | `v5_e4_500m_full6000` | `v1_spliceai` (any GENCODE transcript) | +0.0134 | +0.0111 to +0.0158 | 745 / 327 | +0.0106 | +0.0085 to +0.0127 | 561 / 318 | better / better |

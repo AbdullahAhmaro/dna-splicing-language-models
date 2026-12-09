@@ -1,54 +1,57 @@
-# Can the results be trusted? Five checks (week of 7 Dec 2026)
+# Can the results be trusted? Five checks (7–9 Dec 2026)
 
-_Draft of 8 Dec: V3 is still running (seed 1's fine-tuning). Every number comes from the file
-named next to it; how each check was made is in `docs/EXPERIMENTS.md`, "Verification"._
+_Every number comes from the file named next to it (in `results/`); how each check was made is in
+`docs/EXPERIMENTS.md`, "Verification". Top-k on all 3,546 MANE test genes of chr1, 3, 20 and 21,
+donors / acceptors._
 
-The result being checked: **E4, NT-v2-500M fine-tuned** (`e4_500m_full6000`) finds **95.3% of
-donors and 95.6% of acceptors** (top-k) on all 3,546 MANE test genes of chr1, 3, 20 and 21.
+**Final model: NT-v2-500M with LoRA** (6,000-letter windows, U-Net head). Over three training
+seeds it finds **96.2% of donors and 96.4% of acceptors** (mean; the seeds differ by at most 0.14
+and 0.20 points). The result shown on 7 Dec (full fine-tuning, one run: 95.3% / 95.6%) holds up
+and is beaten by LoRA.
 
-| check | question | answer | source |
+| check | question | result | source |
 |---|---|---|---|
-| V1 | How does the published SpliceAI do on the same genes, with the same scoring? | SpliceAI 0.928 / 0.930. Our best is ahead by **+0.025 / +0.027** (paired, 95% interval +0.022 to +0.027 / +0.024 to +0.029), and by +0.026 / +0.028 on chr1 + chr3, which SpliceAI never saw. | `v1_spliceai_genes/`, `compare/` |
-| V2 | LoRA instead of full fine-tuning on NT-v2-500M? | LoRA is **better**: **0.9625 / 0.9628**, +0.009 / +0.007 over the best run (paired, +0.0075 to +0.0113 / +0.0048 to +0.0082), +0.005 / +0.006 over full fine-tuning with seed 2. One LoRA run so far. | `v2_500m_lora6000_genes/`, `compare/` |
-| V3 | Is the best result stable over training seeds? | Full fine-tuning with seed 2: 0.9576 / 0.9572, +0.0045 / +0.0009 against seed 0. So two runs of one recipe differ by about **0.005**. Seed 1 still running. One stage-1 run (seed 2) broke down for a while and stopped early. | `v3_500m_*`, `compare/` |
-| V4 | Are some test genes near-copies of training genes? | **12 of 3,546** (known paralog pairs). Without them: 0.9531 / 0.9563, unchanged. They are not easier for the model. | `v4_leak/` |
-| V5 | How many wrong picks are real sites of another transcript? | **47% / 48%** of them (789 / 755). Counting those: **0.975 / 0.977**. SpliceAI the same way: 0.962 / 0.967, so we are still ahead by +0.013 / +0.011. A new scan of the saved model gives the saved report exactly. | `v5_e4_500m_full6000_genes/` |
+| V1 | How does the published SpliceAI do on the same genes, with the same scoring? | SpliceAI **0.928 / 0.930** (on chr1 + chr3, which it never trained on: 0.927 / 0.929). Our final model is ahead by **+0.033 / +0.035** (3-seed mean, paired 95% interval +0.031 to +0.036 / +0.032 to +0.037), and by +0.034 / +0.036 on chr1 + chr3. | `v1_spliceai_genes/`, `v3_seeds/` |
+| V2 | LoRA instead of full fine-tuning on NT-v2-500M? | LoRA **0.9625 / 0.9628** against 0.9531 / 0.9563: **+0.009 / +0.007** (paired, +0.008 to +0.011 / +0.005 to +0.008). Better for every seed (below). | `v2_500m_lora6000_genes/`, `compare/` |
+| V3 | Do the results hold over training seeds? | Full fine-tuning, 3 seeds: **0.9545 / 0.9554** (SD 0.0026 / 0.0023). LoRA, 3 seeds: **0.9617 / 0.9641** (SD 0.0007 / 0.0011). LoRA beats full in each seed (+0.0040 to +0.0094 donors, +0.0065 to +0.0119 acceptors, every paired interval above 0), +0.007 / +0.009 on the means. | `v3_seeds/`, `compare/` |
+| V4 | Are some test genes near-copies of training genes? | **12 of 3,546** (known paralog pairs, e.g. POTED / POTEC). Without them: 0.9531 / 0.9563, unchanged. The model does not score higher on them. | `v4_leak/` |
+| V5 | How many wrong picks are real sites of another transcript? | About **half** (789 of 1,695 donors, 755 of 1,578 acceptors, seed 0 full). If they count as correct: final model **0.982 / 0.982** (3 seeds), SpliceAI 0.962 / 0.967, still +0.020 / +0.016. Scanning the saved best model again gives its saved report exactly. | `v5_e4_500m_full6000_genes/`, `v3_seeds/` |
 
 What each check shows:
 
-- **V1.** Our best model beats SpliceAI on these genes, also on the chromosomes SpliceAI never
-  trained on. Part of the gap comes from the labels: the test asks for the MANE transcript's
-  sites, which our model learned and SpliceAI did not (see V5).
+- **V1.** Our model beats the standard splice-site model on these genes, also on the chromosomes
+  SpliceAI never saw; about half of the gap comes from the labels (we test on MANE sites, which
+  our model learned and SpliceAI did not), the other half remains (V5).
 - **V2.** On the 500M, LoRA (1% of the weights train) beats full fine-tuning, so the advisor's
-  preference is also the better choice here; it is the highest score so far.
-- **V3.** Training randomness moves a result by about 0.005, more than the gene intervals show;
-  the big steps of the ladder are far larger, but differences under about 0.005 need more than
-  one run to be trusted.
+  preference is also the better choice.
+- **V3.** Repeating a run with another seed moves its score by up to about 0.005, so only
+  differences larger than that count; LoRA's lead is larger and holds in every seed, and LoRA
+  varies least.
 - **V4.** Almost no test gene copies a training gene, and removing those that do changes nothing,
   so the score is not memory.
-- **V5.** About half of the remaining "mistakes" are real splice sites of another transcript; the
-  stricter MANE-only score stays the main number. Re-scanning the saved model reproduces the
-  saved report value for value.
+- **V5.** Half of the remaining "mistakes" are real splice sites of another transcript, and the
+  saved model reproduces its saved report value for value; the stricter MANE-only score stays the
+  main number.
 
 ## Things to be careful about
 
 These do not make the results wrong, but they matter when the numbers are shown to others.
 
-1. **The best run was picked on the test genes.** The ladder compared 12 runs on the same test
-   set and kept the best. Picking the best of several on the test set makes its score a little
-   optimistic. The big steps of the ladder (+0.17 for the U-Net head, +0.06 for fine-tuning) are
-   far larger than this; the small ones are not (see the next point).
-2. **The 95% intervals cover the choice of genes, not training randomness.** Each ladder run was
-   trained once. V3 shows that the same recipe with another seed moves top-k by about 0.005
-   (donors +0.0045, outside the gene interval). So small differences between runs, e.g. full
-   against LoRA on 50M (+0.004 / +0.002) or the 500M against the 2.5B with LoRA (+0.003 donors),
-   cannot be called real. One of them already turned around: on the 500M, LoRA beats full (V2).
+1. **The models were chosen on the test genes.** The ladder kept the best of 12 runs by their test
+   score, and LoRA (V2) was also judged on the test genes, so the best numbers are a little
+   optimistic. LoRA's lead is the same on chr1 + chr3 alone (+0.007 / +0.009) and in all three
+   seeds, so it is not a lucky pick.
+2. **The 95% intervals cover the choice of genes, not training randomness.** Two runs of one recipe
+   can differ by about 0.005 (V3), more than these intervals show. Small differences between
+   single runs in the ladder cannot be called real: e.g. on 50M the ladder kept full fine-tuning
+   over LoRA for +0.004 / +0.002, and on the 500M three seeds show the opposite.
 3. **A fine-tuning run cannot be repeated bit for bit** on the GPU without `--deterministic`
-   (found while checking the config files, 7 Dec): two runs of the same command give slightly
-   different numbers. Fine for the conclusions, but a rerun will not match to the last digit.
+   (found on 7 Dec): a rerun gives slightly different numbers, within the seed spread.
 4. **The frozen stage can break down.** With seed 2, stage 1 had a sudden loss spike at epoch 4
-   (training loss 0.0003 → 0.061) and early stopping kept epoch 3. It trains without gradient
-   clipping (fine-tuning has it). Not changed here; worth adding before more runs.
+   (training loss 0.0003 → 0.061), and early stopping kept epoch 3. It trains without gradient
+   clipping (fine-tuning has it). Both stage-2 runs from that head still reached normal scores.
+   Worth adding clipping before more runs.
 5. **SpliceAI was trained on two of our test chromosomes** (chr20, chr21) and on other labels
    (GENCODE canonical transcripts, GRCh37). The fair comparisons are chr1 + chr3 and the
-   any-transcript score (V5); both still favour our best model.
+   any-transcript score (V5); both still favour our model. (SpliceAI's training chromosomes are
+   taken from OpenSpliceAI's code, which follows SpliceAI; we could not read the paper itself.)

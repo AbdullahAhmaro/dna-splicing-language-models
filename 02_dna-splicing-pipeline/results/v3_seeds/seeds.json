@@ -1,0 +1,457 @@
+{
+  "generated_utc": "2026-12-09T20:03:31+00:00",
+  "recipes": {
+    "full": {
+      "name": "NT-v2-500M, full fine-tuning",
+      "runs": [
+        "e4_500m_full6000",
+        "v3_500m_full6000_s1",
+        "v3_500m_full6000_s2"
+      ],
+      "top_k": {
+        "donor": {
+          "seeds": [
+            0.9531,
+            0.953,
+            0.9576
+          ],
+          "mean": 0.9545,
+          "sd": 0.0026,
+          "min": 0.953,
+          "max": 0.9576
+        },
+        "acceptor": {
+          "seeds": [
+            0.9563,
+            0.9529,
+            0.9572
+          ],
+          "mean": 0.9554,
+          "sd": 0.0023,
+          "min": 0.9529,
+          "max": 0.9572
+        }
+      },
+      "any_transcript": {
+        "donor": {
+          "seeds": [
+            0.9749,
+            0.9746,
+            0.9783
+          ],
+          "mean": 0.9759,
+          "sd": 0.002,
+          "min": 0.9746,
+          "max": 0.9783
+        },
+        "acceptor": {
+          "seeds": [
+            0.9772,
+            0.9738,
+            0.9778
+          ],
+          "mean": 0.9763,
+          "sd": 0.0021,
+          "min": 0.9738,
+          "max": 0.9778
+        }
+      }
+    },
+    "lora": {
+      "name": "NT-v2-500M, LoRA",
+      "runs": [
+        "v2_500m_lora6000",
+        "v3_500m_lora6000_s1",
+        "v3_500m_lora6000_s2"
+      ],
+      "top_k": {
+        "donor": {
+          "seeds": [
+            0.9625,
+            0.9611,
+            0.9616
+          ],
+          "mean": 0.9617,
+          "sd": 0.0007,
+          "min": 0.9611,
+          "max": 0.9625
+        },
+        "acceptor": {
+          "seeds": [
+            0.9628,
+            0.9647,
+            0.9648
+          ],
+          "mean": 0.9641,
+          "sd": 0.0011,
+          "min": 0.9628,
+          "max": 0.9648
+        }
+      },
+      "any_transcript": {
+        "donor": {
+          "seeds": [
+            0.9815,
+            0.9816,
+            0.9818
+          ],
+          "mean": 0.9816,
+          "sd": 0.0001,
+          "min": 0.9815,
+          "max": 0.9818
+        },
+        "acceptor": {
+          "seeds": [
+            0.9816,
+            0.9822,
+            0.9831
+          ],
+          "mean": 0.9823,
+          "sd": 0.0008,
+          "min": 0.9816,
+          "max": 0.9831
+        }
+      }
+    },
+    "frozen": {
+      "name": "NT-v2-500M frozen + U-Net (stage 1)",
+      "runs": [
+        "e4_500m_unet6000",
+        "v3_500m_unet6000_s1",
+        "v3_500m_unet6000_s2"
+      ],
+      "top_k": {
+        "donor": {
+          "seeds": [
+            0.9425,
+            0.9474,
+            0.936
+          ],
+          "mean": 0.942,
+          "sd": 0.0057,
+          "min": 0.936,
+          "max": 0.9474
+        },
+        "acceptor": {
+          "seeds": [
+            0.9404,
+            0.9396,
+            0.9284
+          ],
+          "mean": 0.9361,
+          "sd": 0.0067,
+          "min": 0.9284,
+          "max": 0.9404
+        }
+      }
+    }
+  },
+  "comparisons": [
+    {
+      "a": "full",
+      "b": "lora",
+      "score": "hits",
+      "genes": "all test genes",
+      "n": 3546,
+      "donor": {
+        "a": 0.9545,
+        "b": 0.9617,
+        "difference": 0.0072,
+        "ci95": [
+          0.0061,
+          0.0083
+        ]
+      },
+      "acceptor": {
+        "a": 0.9554,
+        "b": 0.9641,
+        "difference": 0.0087,
+        "ci95": [
+          0.0077,
+          0.0097
+        ]
+      }
+    },
+    {
+      "a": "full",
+      "b": "lora",
+      "score": "hits",
+      "genes": "chr1 + chr3",
+      "n": 2886,
+      "donor": {
+        "a": 0.9536,
+        "b": 0.9609,
+        "difference": 0.0073,
+        "ci95": [
+          0.0061,
+          0.0085
+        ]
+      },
+      "acceptor": {
+        "a": 0.9556,
+        "b": 0.9643,
+        "difference": 0.0087,
+        "ci95": [
+          0.0076,
+          0.0099
+        ]
+      }
+    },
+    {
+      "a": "full",
+      "b": "lora",
+      "score": "hits_any_transcript",
+      "genes": "all test genes",
+      "n": 3546,
+      "donor": {
+        "a": 0.9759,
+        "b": 0.9816,
+        "difference": 0.0057,
+        "ci95": [
+          0.0048,
+          0.0067
+        ]
+      },
+      "acceptor": {
+        "a": 0.9763,
+        "b": 0.9823,
+        "difference": 0.006,
+        "ci95": [
+          0.0052,
+          0.0069
+        ]
+      }
+    },
+    {
+      "a": "full",
+      "b": "lora",
+      "score": "hits_any_transcript",
+      "genes": "chr1 + chr3",
+      "n": 2886,
+      "donor": {
+        "a": 0.9758,
+        "b": 0.9815,
+        "difference": 0.0058,
+        "ci95": [
+          0.0047,
+          0.0068
+        ]
+      },
+      "acceptor": {
+        "a": 0.9764,
+        "b": 0.9823,
+        "difference": 0.006,
+        "ci95": [
+          0.005,
+          0.0069
+        ]
+      }
+    },
+    {
+      "a": "spliceai",
+      "b": "lora",
+      "score": "hits",
+      "genes": "all test genes",
+      "n": 3546,
+      "donor": {
+        "a": 0.9284,
+        "b": 0.9617,
+        "difference": 0.0333,
+        "ci95": [
+          0.0311,
+          0.0357
+        ]
+      },
+      "acceptor": {
+        "a": 0.9295,
+        "b": 0.9641,
+        "difference": 0.0346,
+        "ci95": [
+          0.0322,
+          0.037
+        ]
+      }
+    },
+    {
+      "a": "spliceai",
+      "b": "lora",
+      "score": "hits",
+      "genes": "chr1 + chr3",
+      "n": 2886,
+      "donor": {
+        "a": 0.9267,
+        "b": 0.9609,
+        "difference": 0.0342,
+        "ci95": [
+          0.0314,
+          0.0369
+        ]
+      },
+      "acceptor": {
+        "a": 0.9288,
+        "b": 0.9643,
+        "difference": 0.0355,
+        "ci95": [
+          0.033,
+          0.0382
+        ]
+      }
+    },
+    {
+      "a": "spliceai",
+      "b": "lora",
+      "score": "hits_any_transcript",
+      "genes": "all test genes",
+      "n": 3546,
+      "donor": {
+        "a": 0.9615,
+        "b": 0.9816,
+        "difference": 0.0202,
+        "ci95": [
+          0.0183,
+          0.0222
+        ]
+      },
+      "acceptor": {
+        "a": 0.9666,
+        "b": 0.9823,
+        "difference": 0.0157,
+        "ci95": [
+          0.0136,
+          0.0177
+        ]
+      }
+    },
+    {
+      "a": "spliceai",
+      "b": "lora",
+      "score": "hits_any_transcript",
+      "genes": "chr1 + chr3",
+      "n": 2886,
+      "donor": {
+        "a": 0.96,
+        "b": 0.9815,
+        "difference": 0.0216,
+        "ci95": [
+          0.0192,
+          0.0239
+        ]
+      },
+      "acceptor": {
+        "a": 0.9655,
+        "b": 0.9823,
+        "difference": 0.0168,
+        "ci95": [
+          0.0146,
+          0.0191
+        ]
+      }
+    },
+    {
+      "a": "spliceai",
+      "b": "full",
+      "score": "hits",
+      "genes": "all test genes",
+      "n": 3546,
+      "donor": {
+        "a": 0.9284,
+        "b": 0.9545,
+        "difference": 0.0261,
+        "ci95": [
+          0.0238,
+          0.0286
+        ]
+      },
+      "acceptor": {
+        "a": 0.9295,
+        "b": 0.9554,
+        "difference": 0.026,
+        "ci95": [
+          0.0237,
+          0.0283
+        ]
+      }
+    },
+    {
+      "a": "spliceai",
+      "b": "full",
+      "score": "hits",
+      "genes": "chr1 + chr3",
+      "n": 2886,
+      "donor": {
+        "a": 0.9267,
+        "b": 0.9536,
+        "difference": 0.0269,
+        "ci95": [
+          0.0241,
+          0.0296
+        ]
+      },
+      "acceptor": {
+        "a": 0.9288,
+        "b": 0.9556,
+        "difference": 0.0268,
+        "ci95": [
+          0.0244,
+          0.0294
+        ]
+      }
+    },
+    {
+      "a": "spliceai",
+      "b": "full",
+      "score": "hits_any_transcript",
+      "genes": "all test genes",
+      "n": 3546,
+      "donor": {
+        "a": 0.9615,
+        "b": 0.9759,
+        "difference": 0.0144,
+        "ci95": [
+          0.0125,
+          0.0166
+        ]
+      },
+      "acceptor": {
+        "a": 0.9666,
+        "b": 0.9763,
+        "difference": 0.0097,
+        "ci95": [
+          0.0077,
+          0.0116
+        ]
+      }
+    },
+    {
+      "a": "spliceai",
+      "b": "full",
+      "score": "hits_any_transcript",
+      "genes": "chr1 + chr3",
+      "n": 2886,
+      "donor": {
+        "a": 0.96,
+        "b": 0.9758,
+        "difference": 0.0158,
+        "ci95": [
+          0.0133,
+          0.0183
+        ]
+      },
+      "acceptor": {
+        "a": 0.9655,
+        "b": 0.9764,
+        "difference": 0.0108,
+        "ci95": [
+          0.0087,
+          0.013
+        ]
+      }
+    }
+  ],
+  "bootstrap": {
+    "samples": 2000,
+    "seed": 0,
+    "unit": "gene",
+    "paired": true
+  }
+}

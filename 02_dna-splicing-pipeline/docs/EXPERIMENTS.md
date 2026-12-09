@@ -980,57 +980,87 @@ Paired, on the same 3,546 genes (95% interval of the difference):
 
 What this means:
 1. **On NT-v2-500M, LoRA is better than full fine-tuning**: 0.9625 / 0.9628, ahead of both full
-   runs (by +0.005 to +0.009), with 1% of the weights training and less GPU memory. It is the
-   highest score so far. One LoRA run so far; V3 repeats it if the advisor wants (see V3).
+   runs (by +0.005 to +0.009), with 1% of the weights training and less GPU memory. V3 repeats it
+   with two more seeds: every LoRA run beats every full run (mean 0.9617 / 0.9641 against
+   0.9545 / 0.9554).
 2. On 50M, E3 found the opposite (full +0.004 / +0.002 over LoRA). V3 shows that two runs of the
    same recipe can differ by that much, so E3's choice of full was within training noise.
 3. Fewer wrong picks of every kind (1,355 / 1,344 against 1,695 / 1,578), but slightly more true
    sites near 0. Its lead over SpliceAI grows to +0.034 / +0.033.
 
-## V3. Seeds: the best configuration again, with seeds 1 and 2
+## V3. Seeds: the best configuration and LoRA again, with seeds 1 and 2
 
 **Question.** Each run of the ladder was trained once. How much does a run change when only the
 seed changes? The 95% intervals cover the choice of genes, not this.
 
-**How.** `configs/v3_500m_unet6000_s{1,2}.yaml` and `configs/v3_500m_full6000_s{1,2}.yaml`: the
-best configuration, both stages (frozen 500M + U-Net head, then full fine-tuning from that head),
-again with seed 1 and seed 2 (seed 0 = the original runs). The seed changes the head's starting
-weights, the order of the training windows, dropout and the seeded subset of chr2 validation
-windows. Each run had its smoke run first. Jobs: seed 2 stage 1 81297, stage 2 81299; seed 1
-stage 1 81301, stage 2 81303 (still running on 8 Dec). All on one L40S each.
+**How.** The best configuration, both stages (frozen 500M + U-Net head, then fine-tuning from
+that head), again with seed 1 and seed 2 (seed 0 = the original runs): stage 1
+`configs/v3_500m_unet6000_s{1,2}.yaml`, stage 2 with full fine-tuning
+`configs/v3_500m_full6000_s{1,2}.yaml`. Because LoRA beat full fine-tuning in V2, LoRA was
+repeated too, from the same seeds' stage-1 heads: `configs/v3_500m_lora6000_s{1,2}.yaml`. So for
+each seed, LoRA and full fine-tuning start from the same head and can be compared seed by seed.
+The seed changes the head's starting weights, the order of the training windows, dropout and the
+seeded subset of chr2 validation windows. Every run had its smoke run first; one L40S each.
+Jobs: stage 1 81297 (seed 2), 81301 (seed 1); full 81299 (seed 2), 81303 (seed 1); LoRA 86900
+(seed 2), 86902 (seed 1). Mean, spread and the seed-mean comparisons: `scripts/28_seed_summary.py`
+→ `results/v3_seeds/`.
 
-**Results so far** (all test genes, donors / acceptors top-k; `results/v3_*`, `results/compare/`):
+**Results** (all 3,546 test genes, top-k donors / acceptors; `results/v3_seeds/report.md`):
 
-| stage | seed 0 (original) | seed 1 | seed 2 |
-|---|---|---|---|
-| stage 1: frozen 500M + U-Net | 0.9425 / 0.9404 | 0.9474 / 0.9396 | 0.9360 / 0.9284 (stopped early, see below) |
-| stage 2: full fine-tuning | 0.9531 / 0.9563 | _running_ | 0.9576 / 0.9572 |
+| recipe | seed 0 | seed 1 | seed 2 | **mean** | SD | range |
+|---|---|---|---|---|---|---|
+| stage 1: frozen 500M + U-Net | 0.9425 / 0.9404 | 0.9474 / 0.9396 | 0.9360 / 0.9284 (broke down, below) | 0.9420 / 0.9361 | 0.0057 / 0.0067 | 0.9360–0.9474 / 0.9284–0.9404 |
+| stage 2: full fine-tuning | 0.9531 / 0.9563 | 0.9530 / 0.9529 | 0.9576 / 0.9572 | **0.9545 / 0.9554** | 0.0026 / 0.0023 | 0.9530–0.9576 / 0.9529–0.9572 |
+| stage 2: **LoRA** | 0.9625 / 0.9628 | 0.9611 / 0.9647 | 0.9616 / 0.9648 | **0.9617 / 0.9641** | 0.0007 / 0.0011 | 0.9611–0.9625 / 0.9628–0.9648 |
+| LoRA, any GENCODE transcript (V5) | 0.9815 / 0.9816 | 0.9816 / 0.9822 | 0.9818 / 0.9831 | **0.9816 / 0.9823** | 0.0001 / 0.0008 | |
+| full, any GENCODE transcript (V5) | 0.9749 / 0.9772 | 0.9746 / 0.9738 | 0.9783 / 0.9778 | 0.9759 / 0.9763 | 0.0020 / 0.0021 | |
 
-Paired against seed 0: stage 1 seed 1 +0.0049 (+0.0033 to +0.0066) / −0.0008 (no clear
-difference); stage 1 seed 2 −0.0066 / −0.0120 (worse); stage 2 seed 2 **+0.0045** (+0.0028 to
-+0.0062) / +0.0009 (−0.0009 to +0.0027).
+LoRA against full fine-tuning, seed by seed (same stage-1 head; paired over genes, step 24):
+
+| seed | donors | acceptors |
+|---|---|---|
+| 0 | +0.0094 (+0.0075 to +0.0113) | +0.0065 (+0.0048 to +0.0082) |
+| 1 | +0.0081 (+0.0063 to +0.0099) | +0.0119 (+0.0102 to +0.0136) |
+| 2 | +0.0040 (+0.0023 to +0.0058) | +0.0076 (+0.0061 to +0.0091) |
+| **mean of the seeds** (per gene, the 3 seeds' hits averaged) | **+0.0072** (+0.0061 to +0.0083) | **+0.0087** (+0.0077 to +0.0097) |
+
+With the seed means against SpliceAI (V1; paired over genes):
+
+| | donors | acceptors |
+|---|---|---|
+| LoRA − SpliceAI, all genes | **+0.0333** (+0.0311 to +0.0357) | **+0.0346** (+0.0322 to +0.0370) |
+| LoRA − SpliceAI, chr1 + chr3 (new to SpliceAI) | +0.0342 (+0.0314 to +0.0369) | +0.0355 (+0.0330 to +0.0382) |
+| LoRA − SpliceAI, any GENCODE transcript, all genes | +0.0202 (+0.0183 to +0.0222) | +0.0157 (+0.0136 to +0.0177) |
+| LoRA − SpliceAI, any GENCODE transcript, chr1 + chr3 | +0.0216 (+0.0192 to +0.0239) | +0.0168 (+0.0146 to +0.0191) |
+| full − SpliceAI, all genes | +0.0261 (+0.0238 to +0.0286) | +0.0260 (+0.0237 to +0.0283) |
 
 **Stage 1 with seed 2 broke down for a while.** At epoch 4 the training loss jumped from 0.0003
 to 0.061 and validation top-k fell from 0.93 / 0.91 to 0.04 / 0.05. It recovered (0.92 / 0.91 by
 epoch 8), but early stopping (patience 5) had stopped the run by then and kept epoch 3. So this
 stage-1 head is undertrained (kept epoch 3 of 8, not 20). The frozen stage trains with Adam at
-lr 1e-3 and, unlike fine-tuning, no gradient clipping; one bad step can throw it off. Its stage 2
-still reached 0.9576 / 0.9572.
+lr 1e-3 and, unlike fine-tuning, no gradient clipping; one bad step can throw it off. Both stage-2
+runs from this head still reached their recipe's usual score (full 0.9576 / 0.9572, LoRA 0.9616 /
+0.9648). (LoRA seed 1 had a smaller jump at its epoch 3, training loss 0.0001 → 0.0005, and
+recovered at once.)
 
-What this means so far:
-1. **Two runs of the same recipe differ by about 0.005**: full fine-tuning seed 2 − seed 0 =
-   +0.0045 donors, outside the gene interval (+0.0028 to +0.0062). So the gene intervals alone
-   are too narrow for comparing two runs: differences under about 0.005 in the ladder (E3 full
-   against LoRA, 500M full against 2.5B LoRA for donors) cannot be called real from one run each.
-2. **The big steps stand**: context (+0.17 / +0.21), the U-Net head (+0.17 / +0.23), fine-tuning
-   50M (+0.06) and the 500M model (+0.08 over 50M frozen) are 10 to 40 times this spread. The
-   smallest kept step, fine-tuning the 500M (+0.011 / +0.016 over the frozen 500M), is only two to
-   three times it.
-3. **Stage 1 is fragile**: a loss spike can end it early. Gradient clipping in the frozen stage too
-   (as in fine-tuning) would likely prevent it; not changed here.
-4. Mean and spread over the three seeds follow when seed 1's stage 2 ends. Because LoRA (V2)
-   beat full fine-tuning, the plan says to repeat V2 with seeds 1 and 2 as well (from the same
-   stage-1 heads); not submitted yet.
+What this means:
+1. **LoRA is the better recipe on NT-v2-500M, for every seed**: all three LoRA runs score higher
+   than all three full runs, +0.007 / +0.009 on the seed means. Over three seeds it finds **96.2% of
+   donors and 96.4% of acceptors** (98.2% / 98.2% when sites of any GENCODE transcript count).
+2. **LoRA is also steadier**: its three runs lie within 0.0014 / 0.0020 of each other, full
+   fine-tuning's within 0.0046 / 0.0043. Two runs of one recipe can differ by about 0.005, more
+   than the gene intervals show. So differences under about 0.005 between single runs in the
+   ladder (E3 full against LoRA on 50M, 500M full against 2.5B LoRA for donors) cannot be called
+   real; the one on 50M (full ahead by +0.004 / +0.002) is the opposite of what three seeds show on
+   500M.
+3. **The big steps stand**: context (+0.17 / +0.21), the U-Net head (+0.17 / +0.23), fine-tuning
+   50M (+0.06) and the 500M model (+0.08 over 50M frozen) are 10 to 40 times the seed spread. The
+   smallest kept step, fine-tuning the 500M (+0.011 / +0.016 over the frozen 500M), is two to three
+   times it, and holds over three seeds (full mean 0.9545 / 0.9554, frozen mean 0.9420 / 0.9361).
+4. **The lead over SpliceAI holds with the seed means**: +0.033 / +0.035 (LoRA), +0.034 / +0.036
+   on chr1 + chr3, +0.020 / +0.016 when other transcripts' sites count.
+5. **Stage 1 is fragile**: a loss spike can end it early. Gradient clipping in the frozen stage
+   too (as in fine-tuning) would likely prevent it; not changed here.
 
 ## V4. Leak check: test genes that are near-copies of training genes
 

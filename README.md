@@ -32,9 +32,11 @@ Numbers are from `02_dna-splicing-pipeline/results/`.
   chromosomes (396,711). Frozen NT-v2-50M + MLP head: test macro-F1 **0.9655 ± 0.0001** (3 seeds),
   with loss curves and confusion matrix in `results/split_80_20/`.
 - **Per-position model** (a probability for every letter, scored with top-k on all 3,546 MANE
-  genes of the test chromosomes; college cluster, 4–6 Dec 2026): the ladder E0 → E4 lifts top-k
-  from 0.51 / 0.42 to **0.953 / 0.956** (donors / acceptors) with NT-v2-500M fine-tuned,
-  6,000-letter windows and a U-Net head. Summary: `results/MONDAY.md`; every run:
+  genes of the test chromosomes; college cluster, 4–9 Dec 2026): the ladder E0 → E4 lifts top-k
+  from 0.51 / 0.42 to 0.953 / 0.956 (donors / acceptors) with NT-v2-500M fine-tuned,
+  6,000-letter windows and a U-Net head; with LoRA instead (mean of 3 seeds) **0.962 / 0.964**,
+  ahead of the published SpliceAI (0.928 / 0.930) on the same genes. Checks (SpliceAI, seeds,
+  leaks, other transcripts): `results/VERIFICATION.md`. Summary: `results/MONDAY.md`; every run:
   `docs/EXPERIMENTS.md`; each run's settings: `configs/<run>.yaml`.
 - **Open (late Nov):** which phase-2 direction to take (fine-tuning, longer context, per-position
   labels; see `03_meetings/2026-11-23/00_results_summary.pdf`). Also open: the proposal due
