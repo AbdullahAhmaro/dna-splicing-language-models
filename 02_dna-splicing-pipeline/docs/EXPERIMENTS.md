@@ -1248,3 +1248,28 @@ What this means:
    bar, so by the rule they do not count there.
 4. Cost: token shifts read every gene 6 times, the ensemble 3 times; both together 18 times
    (window offsets add nothing and can be left out).
+
+## Rule added on 11 Dec 2026, before I4's result
+
+**The first I3 run is confounded.** Its stage 1 (`i3_500m_unet12282`, job 88445) broke down at epoch
+4: the training loss jumped from 0.00022 to 0.145 and validation top-k fell to 0.33 / 0.31; early
+stopping then kept epoch 2. Its stage 2 (`i3_500m_lora12282`, job 88447) starts from that weak
+head. So this run mixes two things, the long windows and a broken stage 1. It is reported, but
+**not as a verdict on long windows**. I3 is run again (`i3b`, below) with a healthy stage 1.
+
+A stage 1 **collapses** when, after epoch 2, validation top-k falls below 0.5 for donors or
+acceptors, or the training loss jumps to more than 10 times the previous epoch's. (Both breakdowns
+so far did: V3 seed 2, 0.0003 → 0.061 and top-k 0.04; I3, 0.00022 → 0.145 and top-k 0.33.)
+
+From now on:
+1. **I5, I6 and I3 again wait for I4's result, then use the I4 recipe** (gradient clipping in stage 1
+   too, warm-up + cosine learning rate, stage 1 up to 40 epochs). Each is compared on chr2 with the
+   I4 run itself (same recipe, same seed, same stage-1 head where it keeps one), so each still
+   changes one thing.
+2. **If I4 helps** on chr2, its recipe becomes the default.
+3. **If I4 gives "no change" on chr2 but its stage 1 does not collapse, we still adopt gradient
+   clipping in stage 1 as the default: for stability, not for score.** Clipping then gives no
+   measurable gain on chr2, but without it 2 of the last 5 stage-1 runs broke down (V3 seed 2, I3),
+   and one breakdown can spoil a whole two-stage run. The rest of the I4 recipe (warm-up, cosine,
+   the 40-epoch cap) is then not adopted, and the reports say plainly why clipping is kept.
+4. **If I4 is worse** on chr2, nothing else is run until we decide.
