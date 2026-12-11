@@ -494,13 +494,17 @@ def predict(head, bb, ids, torch, batch=None, keep=None):
     return out
 
 
-def loss_sums(P, y, w):
+def loss_sums(P, y, w, gamma=0.0):
     """Weighted cross-entropy as nn.CrossEntropyLoss(weight=w, ignore_index=-100) computes it:
-    sum(w_y * -log p_y) / sum(w_y), from probabilities (for the validation loss)."""
+    sum(w_y * -log p_y) / sum(w_y), from probabilities (for the validation loss). gamma > 0
+    (focal loss, I6): sum(w_y * (1 - p_y)^gamma * -log p_y) / sum(w_y), the training loss."""
     m = y != IGNORE
     yy = y[m].astype(np.int64)
     p = P[m][np.arange(len(yy)), yy].astype(np.float64)
     ww = np.asarray(w, np.float64)[yy]
+    if gamma:
+        ww = ww * (1 - p) ** gamma
+        return float((ww * -np.log(np.clip(p, 1e-12, None))).sum() / np.asarray(w, np.float64)[yy].sum())
     return float((ww * -np.log(np.clip(p, 1e-12, None))).sum() / ww.sum())
 
 
@@ -986,7 +990,7 @@ def main():
         if max_ep == 0:                     # --max-epochs 0: score the starting head as it is
             Pv = predict(head, bb, ids["val"], torch)
             vt = {c: topk_windows(Pv, y["val"], c)["top_k"] for c in COL}
-            best = {"val_loss": loss_sums(Pv, y["val"], w), "epoch": 0, "val_top_k": vt}
+            best = {"val_loss": loss_sums(Pv, y["val"], w, args.focal_gamma), "epoch": 0, "val_top_k": vt}
             save_ck(0)
             print(f"  not trained: val loss {best['val_loss']:.5f}  val top-k {vt}", flush=True)
         order, pos = None, n_train          # windows are drawn from a shuffled pass, pass after pass
@@ -1037,7 +1041,7 @@ def main():
                 raise SystemExit(f"epoch {ep}: the training loss is not a number")
             bb.train(False)
             Pv = predict(head, bb, ids["val"], torch)
-            vl = loss_sums(Pv, y["val"], w)
+            vl = loss_sums(Pv, y["val"], w, args.focal_gamma)
             vt = {c: topk_windows(Pv, y["val"], c)["top_k"] for c in COL}
             h = {"epoch": ep, "train_loss": round(tot / nb, 5), "val_loss": round(vl, 5),
                  "val_top_k_donor": vt["donor"], "val_top_k_acceptor": vt["acceptor"],
