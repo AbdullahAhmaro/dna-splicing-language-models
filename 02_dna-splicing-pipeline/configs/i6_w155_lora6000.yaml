@@ -1,3 +1,5 @@
+# NOT RUN (smoke only): replaced by configs/i6b_w155_lora6000.yaml, the same change on the I4 recipe
+# (rule of 11 Dec, docs/EXPERIMENTS.md).
 # I6: the final model's stage 2 (LoRA, from the same stage-1 head) with class weights
 # none 1, acceptor 5, donor 5. docs/EXPERIMENTS.md, "Improvements", I6.
 # Run: hpc/submit.sh hpc/pp_variant.sbatch configs/i6_w155_lora6000.yaml [--smoke]

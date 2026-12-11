@@ -1273,3 +1273,14 @@ From now on:
    and one breakdown can spoil a whole two-stage run. The rest of the I4 recipe (warm-up, cosine,
    the 40-epoch cap) is then not adopted, and the reports say plainly why clipping is kept.
 4. **If I4 is worse** on chr2, nothing else is run until we decide.
+
+Configs for the runs after I4 (all on the I4 recipe; each differs from its I4 config in one thing):
+
+| item | change against the I4 run | config |
+|---|---|---|
+| I3 again | 12,282-letter windows, both stages | `configs/i3b_500m_unet12282.yaml`, `configs/i3b_500m_lora12282.yaml` |
+| I5 | the letter head, both stages | `configs/i5b_500m_unetletters6000.yaml`, `configs/i5b_500m_lora_letters6000.yaml` |
+| I6 | focal loss (gamma 2), stage 2 from I4's stage-1 head | `configs/i6b_focal2_lora6000.yaml` |
+| I6 | class weights 1, 5, 5, stage 2 from I4's stage-1 head | `configs/i6b_w155_lora6000.yaml` |
+
+The first I5 / I6 configs (`i5_*`, `i6_*`, old recipe) had only their smoke runs and are not run.

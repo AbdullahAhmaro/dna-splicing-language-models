@@ -1,3 +1,5 @@
+# NOT RUN (smoke only): replaced by configs/i5b_500m_unetletters6000.yaml, the same change on the I4 recipe
+# (rule of 11 Dec, docs/EXPERIMENTS.md).
 # I5 stage 1: E4 500M stage 1 with the U-Net head plus a letter part (one-hot letter and its
 # place in the token, head unet_letters). docs/EXPERIMENTS.md, "Improvements", I5.
 # Run: hpc/submit.sh hpc/pp_variant.sbatch configs/i5_500m_unetletters6000.yaml [--smoke]

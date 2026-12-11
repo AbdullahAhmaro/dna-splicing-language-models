@@ -1,3 +1,5 @@
+# NOT RUN (smoke only): replaced by configs/i5b_500m_lora_letters6000.yaml, the same change on the I4 recipe
+# (rule of 11 Dec, docs/EXPERIMENTS.md).
 # I5 stage 2: the final model's recipe (LoRA) with the letter head, from I5 stage 1.
 # docs/EXPERIMENTS.md, "Improvements", I5.
 # Run: hpc/submit.sh hpc/pp_variant.sbatch configs/i5_500m_lora_letters6000.yaml [--smoke]
