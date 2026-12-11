@@ -1195,3 +1195,56 @@ scored the usual way; for training variants (I3–I6) the final model's seed-0 r
 | I4 | recipe: clipping also in stage 1, warm-up + cosine learning rate, stage 1 up to 40 epochs | `configs/i4_500m_unet6000.yaml`, `configs/i4_500m_lora6000.yaml` |
 | I5 | head sees single letters: U-Net + letter part (one-hot letter, place in token) | `configs/i5_500m_unetletters6000.yaml`, `configs/i5_500m_lora_letters6000.yaml` |
 | I6 | loss: focal (gamma 2) or class weights 1, 5, 5 (stage 2) | `configs/i6_focal2_lora6000.yaml`, `configs/i6_w155_lora6000.yaml` |
+
+## I1 and I2. Ensemble of the 3 seeds, and shifted windows (no training)
+
+**How** (`scripts/29_scan_variants.py`, `hpc/scan_variants.sbatch`). Each LoRA seed
+(`v2_500m_lora6000`, `v3_500m_lora6000_s1`, `v3_500m_lora6000_s2`) scans every chr2 gene 12 times:
+window offsets 0 and 1,500 letters × token shifts of 0–5 letters (with windows every 3,000
+letters, offsets 3,000 and 4,500 would repeat 0 and 1,500). Each scan keeps step 22's rule (every
+letter from the window where it is most central). The probabilities are saved per scan; a CPU
+step averages them over scans and seeds and scores every variant with step 22's own code. Scan
+jobs 88441 (seed 0), 88439 (seed 1), 88442 (seed 2), 4.5 h each on one L40S; combine job 88443
+(13 min). Smoke runs first (jobs 88429–88432).
+
+**Check: the scanner's offset 0, shift 0 is exactly step 22.** Step 22 scored seed 0 on chr2 the
+usual way (`--split val`, job 88440). The scanner's `i12_s0_base` gives the same row for every one
+of the 1,175 genes, and the same summary, mistakes and intervals (no number differs). (3 of the
+1,178 chr2 genes, SH3RF3, INPP5D and TWIST2, have letters other than A/C/G/T and are skipped by
+both.)
+
+**Results on the validation genes** (chr2, 1,175 genes, top-k donors / acceptors;
+`results/i12_*_valgenes/`):
+
+| | seed 0 | seed 1 | seed 2 | ensemble (mean of the 3 seeds' probabilities) |
+|---|---|---|---|---|
+| step 22's scan (the baseline) | 0.9639 / 0.9653 | 0.9596 / 0.9655 | 0.9622 / 0.9655 | 0.9681 / 0.9705 |
+| token shifts (6 scans) | 0.9709 / 0.9712 | 0.9668 / 0.9707 | 0.9696 / 0.9712 | 0.9729 / 0.9743 |
+| window offsets (2 scans) | 0.9644 / 0.9662 | 0.9604 / 0.9668 | 0.9629 / 0.9667 | 0.9688 / 0.9712 |
+| both (12 scans) | 0.9717 / 0.9712 | 0.9670 / 0.9715 | 0.9705 / 0.9714 | **0.9729 / 0.9740** |
+
+Paired, on the same genes (step 24 `--split val`; "mean of 3 seeds" = each gene's hits averaged
+over the three seeds), and the verdict by the rule above:
+
+| change | against | donors | 95% | acceptors | 95% | verdict |
+|---|---|---:|---|---:|---|---|
+| I1: ensemble | mean of 3 seeds | +0.0062 | +0.0050 to +0.0076 | +0.0050 | +0.0039 to +0.0062 | **helped** (mean +0.0056) |
+| I2: token shifts | mean of 3 seeds | +0.0072 | +0.0059 to +0.0085 | +0.0056 | +0.0043 to +0.0067 | **helped** (+0.0064) |
+| I2: window offsets | mean of 3 seeds | +0.0007 | +0.0001 to +0.0013 | +0.0011 | +0.0005 to +0.0017 | no change (+0.0009) |
+| I2: both | mean of 3 seeds | +0.0078 | +0.0065 to +0.0091 | +0.0059 | +0.0047 to +0.0072 | **helped** (+0.0069) |
+| I1 + I2: ensemble, both | mean of 3 seeds | **+0.0109** | +0.0093 to +0.0126 | **+0.0085** | +0.0070 to +0.0101 | **helped** (+0.0097) |
+| I2 on top of I1: ensemble, both | ensemble | +0.0047 | +0.0031 to +0.0063 | +0.0035 | +0.0021 to +0.0050 | no change by the rule (+0.0041) |
+
+Each seed alone shows the same: token shifts +0.007 / +0.005 to +0.006, offsets about +0.001.
+
+What this means:
+1. **Reading each gene with the tokens shifted by 1–5 letters and averaging helps as much as an
+   ensemble of 3 trained models** (+0.006 each), at no training cost: NT-v2 reads 6-letter tokens,
+   and a site at a different place inside a token is read a little differently.
+2. **Moving the windows by 1,500 letters adds almost nothing** (+0.001): the most-central-window
+   rule already gives every letter a well-placed window.
+3. **Together, ensemble + token shifts gain +0.011 / +0.009** on chr2 (0.973 / 0.974). The shifts
+   still add +0.004 / +0.004 on top of the ensemble, clear (interval above 0) but under the 0.005
+   bar, so by the rule they do not count there.
+4. Cost: token shifts read every gene 6 times, the ensemble 3 times; both together 18 times
+   (window offsets add nothing and can be left out).

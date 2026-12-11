@@ -1,0 +1,49 @@
+{
+  "generated_utc": "2026-12-11T17:11:10+00:00",
+  "base": "i12_s0_base+i12_s1_base+i12_s2_base",
+  "run": "i12_s0_off+i12_s1_off+i12_s2_off",
+  "genes": 1175,
+  "chromosomes": "all",
+  "hits": "hits",
+  "split": "val",
+  "base_model": "NT-v2-500M, 6,000 letters, unet, lora",
+  "run_model": "NT-v2-500M, 6,000 letters, unet, lora",
+  "bootstrap": {
+    "samples": 2000,
+    "seed": 0,
+    "unit": "gene",
+    "paired": true
+  },
+  "donor": {
+    "k": 14220,
+    "base_hits": 13678.33,
+    "run_hits": 13688,
+    "base_top_k": 0.9619,
+    "run_top_k": 0.9626,
+    "difference": 0.0007,
+    "ci95": [
+      0.0001,
+      0.0013
+    ],
+    "share_of_samples_run_better": 0.9895,
+    "genes_run_more": 85,
+    "genes_run_fewer": 58,
+    "genes_same": 1032
+  },
+  "acceptor": {
+    "k": 14220,
+    "base_hits": 13729,
+    "run_hits": 13744.67,
+    "base_top_k": 0.9655,
+    "run_top_k": 0.9666,
+    "difference": 0.0011,
+    "ci95": [
+      0.0005,
+      0.0017
+    ],
+    "share_of_samples_run_better": 1.0,
+    "genes_run_more": 76,
+    "genes_run_fewer": 41,
+    "genes_same": 1058
+  }
+}

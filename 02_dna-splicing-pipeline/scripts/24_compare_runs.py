@@ -6,6 +6,9 @@ Step 24: is run B really better than run A on all test genes? A paired compariso
     python scripts/24_compare_runs.py --base e3_lora6000 --runs e3_full6000
     python scripts/24_compare_runs.py --base v1_spliceai --runs e4_500m_full6000 --chroms chr1 chr3
     python scripts/24_compare_runs.py --base v1_spliceai --runs v5_e4_500m_full6000 --hits hits_any_transcript
+    python scripts/24_compare_runs.py --split val --base i12_s0_base+i12_s1_base+i12_s2_base --runs i12_ens_base
+A name joined with "+" stands for the mean of those runs: for every gene, their hits are averaged
+(e.g. three training seeds); both sides of a comparison can be such a mean.
 
 Reads results/<run>_genes/genes.json (step 22) of each run. Both runs scored the same genes, so
 the comparison is paired: each of 2,000 bootstrap samples draws genes (with replacement) once and
@@ -32,6 +35,20 @@ OUT = RESULTS_DIR / "compare"
 
 
 def load(run, split="test"):
+    """One run's genes.json and rows by gene; "a+b+c": the mean of those runs (hits averaged per
+    gene, as floats; the rest from the first run)."""
+    if "+" in run:
+        parts = [load(r, split) for r in run.split("+")]
+        d, g0 = parts[0]
+        if any(sorted(g) != sorted(g0) for _, g in parts):
+            raise SystemExit(f"{run}: the runs do not have the same genes")
+        rows = {}
+        for key, row in g0.items():
+            rows[key] = {**row, **{c: {**row[c], **{f: float(np.mean([g[key][c][f] for _, g in parts]))
+                                                    for f in ("hits", "hits_any_transcript")
+                                                    if all(f in g[key][c] for _, g in parts)}}
+                                   for c in COL}}
+        return {**d, "smoke": any(x.get("smoke") for x, _ in parts)}, rows
     p = RESULTS_DIR / (f"{run}_genes" if split == "test" else f"{run}_valgenes") / "genes.json"
     if not p.exists():
         raise SystemExit(f"missing {p}")
@@ -68,7 +85,8 @@ def compare(base, run, seed, chroms=None, field="hits", split="test"):
         ks = k[idx].sum(1)
         diff = (hb[idx].sum(1) - ha[idx].sum(1)) / ks
         lo, hi = np.percentile(diff, [2.5, 97.5])
-        out[c] = {"k": int(k.sum()), "base_hits": int(ha.sum()), "run_hits": int(hb.sum()),
+        num = lambda x: int(x) if float(x).is_integer() else round(float(x), 2)   # noqa: E731
+        out[c] = {"k": int(k.sum()), "base_hits": num(ha.sum()), "run_hits": num(hb.sum()),
                   "base_top_k": round(float(ha.sum() / k.sum()), 4),
                   "run_top_k": round(float(hb.sum() / k.sum()), 4),
                   "difference": round(float((hb.sum() - ha.sum()) / k.sum()), 4) + 0.0,  # no -0.0
@@ -128,7 +146,8 @@ def main():
            + ("_val" if args.split == "val" else ""))
     for run in args.runs:
         r = compare(args.base, run, args.seed, args.chroms, args.hits, args.split)
-        write_json_atomic(OUT / f"{run}_vs_{args.base}{tag}.json", r)
+        name = lambda x: x.replace("+", "__")                         # noqa: E731
+        write_json_atomic(OUT / f"{name(run)}_vs_{name(args.base)}{tag}.json", r)
         for c in COL:
             x = r[c]
             print(f"{run} vs {args.base}  {c:8s} {x['run_top_k']:.4f} - {x['base_top_k']:.4f} = "

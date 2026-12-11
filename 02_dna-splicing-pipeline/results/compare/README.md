@@ -31,6 +31,23 @@ Each row: run B against run A on the same 3,546 test genes. Difference = B's top
 | `e4_500m_full6000` | `v1_spliceai` (chr1, chr3 only) | +0.0256 | +0.0221 to +0.0286 | 947 / 318 | +0.0281 | +0.0253 to +0.0309 | 874 / 251 | better / better |
 | `e4_500m_unet6000` | `e2_unet6000` | +0.0815 | +0.0773 to +0.0853 | 1,925 / 168 | +0.0777 | +0.0734 to +0.0817 | 1,830 / 179 | better / better |
 | `e4_500m_unet6000` | `e3_full6000` | +0.0177 | +0.0140 to +0.0209 | 943 / 425 | +0.0161 | +0.0118 to +0.0193 | 926 / 450 | better / better |
+| `i12_ens_base` | `i12_s0_base+i12_s1_base+i12_s2_base` (validation genes, chr2) | +0.0062 | +0.0050 to +0.0076 | 273 / 98 | +0.0050 | +0.0039 to +0.0062 | 236 / 86 | better / better |
+| `i12_ens_both` | `i12_ens_base` (validation genes, chr2) | +0.0047 | +0.0031 to +0.0063 | 96 / 33 | +0.0035 | +0.0021 to +0.0050 | 75 / 29 | better / better |
+| `i12_ens_both` | `i12_s0_base+i12_s1_base+i12_s2_base` (validation genes, chr2) | +0.0109 | +0.0093 to +0.0126 | 328 / 73 | +0.0085 | +0.0070 to +0.0101 | 277 / 75 | better / better |
+| `i12_ens_off` | `i12_ens_base` (validation genes, chr2) | +0.0007 | -0.0001 to +0.0015 | 22 / 12 | +0.0007 | -0.0001 to +0.0015 | 21 / 11 | no clear difference / no clear difference |
+| `i12_ens_tok` | `i12_ens_base` (validation genes, chr2) | +0.0047 | +0.0031 to +0.0063 | 94 / 31 | +0.0038 | +0.0023 to +0.0052 | 77 / 27 | better / better |
+| `i12_s0_both+i12_s1_both+i12_s2_both` | `i12_s0_base+i12_s1_base+i12_s2_base` (validation genes, chr2) | +0.0078 | +0.0065 to +0.0091 | 260 / 56 | +0.0059 | +0.0047 to +0.0072 | 217 / 62 | better / better |
+| `i12_s0_both` | `i12_s0_base` (validation genes, chr2) | +0.0077 | +0.0060 to +0.0095 | 132 / 30 | +0.0058 | +0.0040 to +0.0077 | 117 / 38 | better / better |
+| `i12_s0_off+i12_s1_off+i12_s2_off` | `i12_s0_base+i12_s1_base+i12_s2_base` (validation genes, chr2) | +0.0007 | +0.0001 to +0.0013 | 85 / 58 | +0.0011 | +0.0005 to +0.0017 | 76 / 41 | better / better |
+| `i12_s0_off` | `i12_s0_base` (validation genes, chr2) | +0.0005 | -0.0004 to +0.0014 | 25 / 18 | +0.0008 | -0.0001 to +0.0018 | 32 / 20 | no clear difference / no clear difference |
+| `i12_s0_tok+i12_s1_tok+i12_s2_tok` | `i12_s0_base+i12_s1_base+i12_s2_base` (validation genes, chr2) | +0.0072 | +0.0059 to +0.0085 | 248 / 60 | +0.0056 | +0.0043 to +0.0067 | 210 / 62 | better / better |
+| `i12_s0_tok` | `i12_s0_base` (validation genes, chr2) | +0.0070 | +0.0052 to +0.0087 | 118 / 27 | +0.0059 | +0.0040 to +0.0077 | 120 / 41 | better / better |
+| `i12_s1_both` | `i12_s1_base` (validation genes, chr2) | +0.0075 | +0.0056 to +0.0094 | 140 / 43 | +0.0060 | +0.0043 to +0.0078 | 112 / 33 | better / better |
+| `i12_s1_off` | `i12_s1_base` (validation genes, chr2) | +0.0008 | -0.0001 to +0.0018 | 31 / 19 | +0.0013 | +0.0003 to +0.0022 | 33 / 15 | no clear difference / better |
+| `i12_s1_tok` | `i12_s1_base` (validation genes, chr2) | +0.0072 | +0.0053 to +0.0092 | 134 / 39 | +0.0051 | +0.0035 to +0.0069 | 100 / 33 | better / better |
+| `i12_s2_both` | `i12_s2_base` (validation genes, chr2) | +0.0083 | +0.0064 to +0.0102 | 138 / 25 | +0.0059 | +0.0044 to +0.0076 | 105 / 28 | better / better |
+| `i12_s2_off` | `i12_s2_base` (validation genes, chr2) | +0.0007 | -0.0004 to +0.0018 | 38 / 28 | +0.0012 | +0.0003 to +0.0021 | 30 / 14 | no clear difference / better |
+| `i12_s2_tok` | `i12_s2_base` (validation genes, chr2) | +0.0074 | +0.0056 to +0.0092 | 125 / 25 | +0.0056 | +0.0040 to +0.0073 | 105 / 31 | better / better |
 | `v2_500m_lora6000` | `e4_500m_full6000` | +0.0094 | +0.0075 to +0.0113 | 581 / 296 | +0.0065 | +0.0048 to +0.0082 | 492 / 296 | better / better |
 | `v2_500m_lora6000` | `v1_spliceai` | +0.0341 | +0.0316 to +0.0366 | 1,276 / 264 | +0.0333 | +0.0309 to +0.0358 | 1,111 / 237 | better / better |
 | `v2_500m_lora6000` | `v1_spliceai` (any GENCODE transcript) | +0.0200 | +0.0180 to +0.0224 | 823 / 232 | +0.0150 | +0.0128 to +0.0171 | 602 / 253 | better / better |
