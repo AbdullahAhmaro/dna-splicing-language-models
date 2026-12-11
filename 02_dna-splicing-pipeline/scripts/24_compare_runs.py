@@ -31,8 +31,8 @@ N_BOOT = 2000
 OUT = RESULTS_DIR / "compare"
 
 
-def load(run):
-    p = RESULTS_DIR / f"{run}_genes" / "genes.json"
+def load(run, split="test"):
+    p = RESULTS_DIR / (f"{run}_genes" if split == "test" else f"{run}_valgenes") / "genes.json"
     if not p.exists():
         raise SystemExit(f"missing {p}")
     d = json.loads(p.read_text())
@@ -41,9 +41,9 @@ def load(run):
     return d, {(g["gene"], g["transcript"]): g for g in d["genes"]}
 
 
-def compare(base, run, seed, chroms=None, field="hits"):
-    da, ga = load(base)
-    db, gb = load(run)
+def compare(base, run, seed, chroms=None, field="hits", split="test"):
+    da, ga = load(base, split)
+    db, gb = load(run, split)
     keys = sorted(set(ga) & set(gb))
     if len(keys) != len(ga) or len(keys) != len(gb):
         raise SystemExit(f"{base} has {len(ga):,} genes, {run} {len(gb):,}, shared {len(keys):,}: "
@@ -53,7 +53,7 @@ def compare(base, run, seed, chroms=None, field="hits"):
     rng = np.random.default_rng(seed)
     idx = rng.integers(len(keys), size=(N_BOOT, len(keys)))      # the same samples for both classes
     out = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "base": base, "run": run, "genes": len(keys), "chromosomes": chroms or "all", "hits": field,
+           "base": base, "run": run, "genes": len(keys), "chromosomes": chroms or "all", "hits": field, "split": split,
            "base_model": f"{da.get('dna_model', 'NT-v2-50M')}, {da.get('window', 600):,} letters, "
                          f"{da.get('head_kind', 'mlp')}, {da.get('finetune', 'none')}",
            "run_model": f"{db.get('dna_model', 'NT-v2-50M')}, {db.get('window', 600):,} letters, "
@@ -103,7 +103,8 @@ def write_readme():
         lines.append(
             f"| `{r['run']}` | `{r['base']}`" + (f" ({', '.join(r['chromosomes'])} only)"
             if isinstance(r.get("chromosomes"), list) else "")
-            + (" (any GENCODE transcript)" if r.get("hits", "hits") != "hits" else "") + f" | {d['difference']:+.4f} | {d['ci95'][0]:+.4f} to "
+            + (" (any GENCODE transcript)" if r.get("hits", "hits") != "hits" else "")
+            + (" (validation genes, chr2)" if r.get("split") == "val" else "") + f" | {d['difference']:+.4f} | {d['ci95'][0]:+.4f} to "
             f"{d['ci95'][1]:+.4f} | {d['genes_run_more']:,} / {d['genes_run_fewer']:,} | "
             f"{a['difference']:+.4f} | {a['ci95'][0]:+.4f} to {a['ci95'][1]:+.4f} | "
             f"{a['genes_run_more']:,} / {a['genes_run_fewer']:,} | {verdict(d)} / {verdict(a)} |")
@@ -119,11 +120,14 @@ def main():
     ap.add_argument("--hits", default="hits", choices=["hits", "hits_any_transcript"],
                     help="hits_any_transcript: a pick on a real site of the same type of any GENCODE "
                          "transcript counts too (verification V5; step 22 rows made since 7 Dec)")
+    ap.add_argument("--split", default="test", choices=["test", "val"],
+                    help="val: compare on the validation genes (chr2; folders <run>_valgenes)")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    tag = ("_" + "_".join(args.chroms) if args.chroms else "") + ("_any" if args.hits != "hits" else "")
+    tag = (("_" + "_".join(args.chroms) if args.chroms else "") + ("_any" if args.hits != "hits" else "")
+           + ("_val" if args.split == "val" else ""))
     for run in args.runs:
-        r = compare(args.base, run, args.seed, args.chroms, args.hits)
+        r = compare(args.base, run, args.seed, args.chroms, args.hits, args.split)
         write_json_atomic(OUT / f"{run}_vs_{args.base}{tag}.json", r)
         for c in COL:
             x = r[c]

@@ -234,6 +234,9 @@ def any_transcript(row, t, rec, sc, typed):
     return row
 
 
+VAL_CHROMS = ["chr2"]          # the validation chromosome: --split val (choosing between variants)
+
+
 def pooled_any(rows, cls, rng):
     """pooled() with hits_any_transcript as the hits (V5): picks on a real site of another
     GENCODE transcript of the same type also count as correct."""
@@ -254,6 +257,10 @@ def main():
                          "--run, --data, --seed given here override it")
     ap.add_argument("--out", help="results folder name (default <run>_genes): a second scan of a "
                     "run, e.g. verification V5, must not overwrite the run's saved report")
+    ap.add_argument("--split", default="test", choices=["test", "val"],
+                    help="test: the MANE genes of chr1, 3, 20, 21 (default); val: those of chr2, the "
+                         "validation chromosome, to choose between variants without the test genes "
+                         "(default folder <run>_valgenes)")
     cfg_path = ap.parse_known_args()[0].config
     cfg_model = None
     if cfg_path:
@@ -261,8 +268,9 @@ def main():
         ap.set_defaults(run=cfg_args["run"], data=cfg_args["data"], seed=cfg_args["seed"])
     args = ap.parse_args()
 
-    out = RESULTS_DIR / ((args.out or ("per_position_genes" if args.run == "per_position"
-                                        else f"{args.run}_genes")) + ("_smoke" if args.smoke else ""))
+    default_out = (("per_position_genes" if args.run == "per_position" else f"{args.run}_genes")
+                   if args.split == "test" else f"{args.run}_valgenes")
+    out = RESULTS_DIR / ((args.out or default_out) + ("_smoke" if args.smoke else ""))
     if args.report_only:
         res = json.loads((out / "genes.json").read_text())
         res["by_length"] = by_length(res["genes"], res["bootstrap"]["seed"])
@@ -313,7 +321,10 @@ def main():
           f"{ck.get('amp', 'fp32')}, device {dev}" + ("  [SMOKE: not a result]" if args.smoke else ""),
           flush=True)
 
-    chroms = ["chr21"] if args.smoke else TEST_CHROMS
+    if args.split == "test":
+        chroms = ["chr21"] if args.smoke else TEST_CHROMS
+    else:
+        chroms = VAL_CHROMS
     print("Parsing MANE and GENCODE ...", flush=True)
     mane = [t for t in gdata.parse_mane() if t["chrom"] in chroms and len(t["exons"]) >= 2]
     mane.sort(key=lambda t: (gdata.CHROMS.index(t["chrom"]), t["start"], t["transcript_id"]))
@@ -350,9 +361,12 @@ def main():
         del seq
 
     rng = np.random.default_rng(args.seed)
-    sets = {"all test genes": rows,
-            "chr20 + chr21": [r for r in rows if r["chrom"] in OLD_CHROMS],
-            **{c: [r for r in rows if r["chrom"] == c] for c in chroms}}
+    if args.split == "test":
+        sets = {"all test genes": rows,
+                "chr20 + chr21": [r for r in rows if r["chrom"] in OLD_CHROMS],
+                **{c: [r for r in rows if r["chrom"] == c] for c in chroms}}
+    else:
+        sets = {"all validation genes": rows}
     summary = {name: {cls: pooled(rs, cls, rng) for cls in pp.COL}
                for name, rs in sets.items() if rs}
     mist = {cls: mistakes(rows, cls) for cls in pp.COL}
@@ -362,7 +376,7 @@ def main():
     # the earlier 15 genes, now with their MANE transcript, next to step 21's numbers
     run21 = args.run + ("_smoke" if args.smoke and (RESULTS_DIR / f"{args.run}_smoke").exists() else "")
     prev, cross = RESULTS_DIR / run21 / "runs.json", []
-    if prev.exists():
+    if prev.exists() and args.split == "test":
         old = {g["gene"]: g for g in json.loads(prev.read_text())["genes"]["genes"]}
         ps = json.loads((ROOT / "results" / "position_scan.json").read_text())["genes"]
         by = {r["gene"]: r for r in rows}
@@ -382,7 +396,8 @@ def main():
         print(f"  {cls} mistakes: {mist[cls]}", flush=True)
 
     res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "smoke": args.smoke, "run": args.run, "config": args.config, "data": args.data, "window": W,
+           "smoke": args.smoke, "run": args.run, "config": args.config, "split": args.split,
+           "data": args.data, "window": W,
            "head_file": pp.rel(head_path), "head_epoch": ck["epoch"], "head_kind": ck.get("head", "mlp"),
            "finetune": ck.get("finetune", "none"), "amp": ck.get("amp", "fp32"),
            "model": pp.MODEL, "revision": pp.REVISION, "dna_model": pp.MODEL_NAME, "chromosomes": chroms,
@@ -399,7 +414,8 @@ def main():
 
 
 def write_report(out, r):
-    md = [f"# Per-position model on all MANE genes of the test chromosomes"
+    md = [("# Per-position model on all MANE genes of the test chromosomes" if r.get("split", "test")
+           == "test" else "# Per-position model on all MANE genes of the validation chromosome (chr2)")
           + (" (SMOKE: not a result)" if r["smoke"] else ""), "",
           f"_Made by `scripts/22_per_position_genes.py` on {r['generated_utc'][:16]} UTC; every "
           f"number is in `genes.json`._", "",
