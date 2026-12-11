@@ -248,7 +248,7 @@ def head_text(kind, dim):
     return HEADS[kind].replace("512", str(dim))
 
 
-def build_head(torch, nn, kind="mlp", dim=512):
+def build_head(torch, nn, kind="mlp", dim=512, tok=None):
     class PerPositionHead(nn.Module):
         """(batch, T+1, 512) last-layer vectors -> (batch, 6T, 3) scores (T = 100 for 600 letters).
         The same weights for any T: the MLP works on one token at a time."""
@@ -302,9 +302,67 @@ def build_head(torch, nn, kind="mlp", dim=512):
             d1 = self.dec1(torch.cat([self.up1(d2), e1], 1))
             out = self.out(d1[:, :, :t].transpose(1, 2))        # (B, T, 18)
             return out.reshape(b, t, K, 3).reshape(b, t * K, 3)
+
+    class UNetLettersHead(UNetHead):
+        """Improvement I5: the U-Net head, plus a part that works letter by letter. The U-Net's
+        output for each token (C channels) is copied to its 6 letters and joined with the letter
+        itself (one-hot A/C/G/T) and its place in the token (one-hot 0-5); a small convolution
+        over the letters (kernel 9) turns that into 3 scores that are added to the U-Net's
+        scores. Its last layer starts at 0, so before training the head equals the U-Net head.
+        Needs the token ids (the letters): forward(h, ids)."""
+        letters = True
+
+        def __init__(self, dim, lut, c=UNET_CHANNELS, hidden=32, k=9):
+            super().__init__(dim)
+            self.register_buffer("lut", lut, persistent=False)            # (vocab, 6, 4)
+            self.register_buffer("pos", torch.eye(K), persistent=False)    # place in the token
+            self.letter = nn.Sequential(nn.Conv1d(c + 4 + K, hidden, k, padding=k // 2), nn.GELU(),
+                                        nn.Conv1d(hidden, 3, 1))
+            nn.init.zeros_(self.letter[2].weight)
+            nn.init.zeros_(self.letter[2].bias)
+
+        def forward(self, h, ids):
+            h = (h[:, 1:, :] - self.mean) / self.std           # drop <cls>: (B, T, dim)
+            b, t = h.shape[:2]
+            x = self.inp(h).transpose(1, 2)                     # (B, C, T)
+            x = torch.nn.functional.pad(x, (0, -(-t // 4) * 4 - t))
+            e1 = self.enc1(x)
+            e2 = self.enc2(self.down1(e1))
+            m = self.mid(self.down2(e2))
+            d2 = self.dec2(torch.cat([self.up2(m), e2], 1))
+            d1 = self.dec1(torch.cat([self.up1(d2), e1], 1))[:, :, :t]      # (B, C, T)
+            out = self.out(d1.transpose(1, 2)).reshape(b, t, K, 3).reshape(b, t * K, 3)
+            feat = d1.repeat_interleave(K, dim=2)               # (B, C, 6T): each token's 6 letters
+            let = self.lut[ids[:, 1:].to(h.device)].reshape(b, t * K, 4).transpose(1, 2)   # (B, 4, 6T)
+            pos = self.pos.repeat(1, t).unsqueeze(0).expand(b, -1, -1)                       # (B, 6, 6T)
+            return out + self.letter(torch.cat([feat, let, pos], 1)).transpose(1, 2)
     if kind not in HEADS:
         raise SystemExit(f"head {kind!r}: one of {', '.join(HEADS)}")
+    if kind == "unet_letters":
+        if tok is None:
+            raise SystemExit("head unet_letters needs the tokenizer (the letters of every token)")
+        return UNetLettersHead(dim, letter_table(torch, tok))
     return UNetHead(dim) if kind == "unet" else PerPositionHead(dim, MLP_HIDDEN[kind])
+
+
+HEADS["unet_letters"] = HEADS["unet"] + "; plus, per letter: the U-Net's token output, the letter " \
+    "(one-hot) and its place in the token -> Conv1d(kernel 9, 32) -> GELU -> Conv1d(3), added (I5)"
+HEAD_NAMES["unet_letters"] = "U-Net head + letter part"
+
+
+def letter_table(torch, tok):
+    """(vocabulary, 6, 4): the one-hot letters of every 6-letter token (zeros for the others)."""
+    vocab = tok.get_vocab()
+    lut = torch.zeros(max(vocab.values()) + 1, K, 4)
+    for word in product("ACGT", repeat=K):
+        for j, ch in enumerate(word):
+            lut[vocab["".join(word)], j, "ACGT".index(ch)] = 1.0
+    return lut
+
+
+def run_head(head, h, ids):
+    """The head's scores; the letter head (I5) also gets the token ids."""
+    return head(h, ids) if getattr(head, "letters", False) else head(h)
 
 
 LORA_TARGETS = ("query", "key", "value", "dense")      # every Linear layer of the encoder
@@ -387,6 +445,39 @@ class Backbone:
                 raise SystemExit(f"backbone weights do not fit: {unexpected[:3]} {missing[:3]}")
 
 
+def make_losses(torch, nn, w, dev, gamma=0.0):
+    """(mean loss, summed loss) over the labelled letters, class weights w. gamma 0: exactly
+    nn.CrossEntropyLoss (every run before I6); gamma > 0: focal loss (Lin et al. 2017),
+    -w_y (1 - p_y)^gamma log p_y, the mean weighted as CrossEntropyLoss does (I6)."""
+    wt = torch.tensor(w, device=dev)
+    if not gamma:
+        return (nn.CrossEntropyLoss(weight=wt, ignore_index=IGNORE),
+                nn.CrossEntropyLoss(weight=wt, ignore_index=IGNORE, reduction="sum"))
+
+    def focal(logits, y, mean):
+        m = y != IGNORE
+        yy = y[m]
+        logp = torch.log_softmax(logits[m].float(), -1).gather(1, yy[:, None])[:, 0]
+        wy = wt[yy]
+        loss = -(wy * (1 - logp.exp()) ** gamma * logp)
+        return loss.sum() / wy.sum() if mean else loss.sum()
+    return (lambda lg, y: focal(lg, y, True)), (lambda lg, y: focal(lg, y, False))
+
+
+def lr_scheduler(torch, opt, schedule, warmup, total):
+    """None (constant learning rates, every run before I4), or a LambdaLR: a linear warm-up over
+    warmup steps, then (cosine) a half cosine from the full rate to 0 at step total (I4)."""
+    if schedule == "constant" and not warmup:
+        return None
+
+    def factor(step):
+        f = min(1.0, (step + 1) / warmup) if warmup else 1.0
+        if schedule == "cosine":
+            f *= 0.5 * (1 + math.cos(math.pi * min(step, total) / total))
+        return f
+    return torch.optim.lr_scheduler.LambdaLR(opt, factor)
+
+
 def predict(head, bb, ids, torch, batch=None, keep=None):
     """Softmax probabilities (n, W, 3), float16; keep=(a, b): only letters a..b-1 of each window.
     batch: windows per forward pass (default: 256 windows of 600 letters' worth)."""
@@ -397,7 +488,8 @@ def predict(head, bb, ids, torch, batch=None, keep=None):
     out = np.empty((len(ids), a1 - a0, 3), np.float16)
     with torch.no_grad():
         for a in range(0, len(ids), batch):
-            p = torch.softmax(head(bb(ids[a:a + batch]))[:, a0:a1], -1)
+            x = ids[a:a + batch]
+            p = torch.softmax(run_head(head, bb(x), x)[:, a0:a1], -1)
             out[a:a + len(p)] = p.cpu().numpy().astype(np.float16)
     return out
 
@@ -696,6 +788,18 @@ def parse_args(argv=None):
                          "add up to the whole batch's before each step (default: the whole batch)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--score-only", action="store_true", help="score the saved head again")
+    ap.add_argument("--no-test", action="store_true",
+                    help="do not score the test windows and the 15 test genes (improvements round: "
+                         "variants are chosen on the validation genes, step 22 --split val; the test "
+                         "genes are scored only for the final pick, later with --score-only)")
+    ap.add_argument("--lr-schedule", default="constant", choices=["constant", "cosine"],
+                    help="cosine: the learning rates fall along a half cosine to 0 over max-epochs (I4)")
+    ap.add_argument("--warmup-steps", type=int, default=0,
+                    help="the learning rates rise linearly from 0 over these many steps (I4)")
+    ap.add_argument("--clip-frozen", action="store_true",
+                    help="clip the gradient norm (--clip) also when the DNA model is frozen (I4)")
+    ap.add_argument("--focal-gamma", type=float, default=0.0,
+                    help="focal loss with this gamma instead of cross-entropy (I6; 0 = cross-entropy)")
     ap.add_argument("--deterministic", action="store_true",
                     help="the same numbers on every repeat of a run (slower): PyTorch's "
                          "deterministic algorithms, e.g. for the convolutions' gradients")
@@ -794,7 +898,7 @@ def main():
     ft = args.finetune != "none"
     lr_bb = args.lr_backbone or {"none": 0.0, "lora": 2e-4, "full": 2e-5}[args.finetune]
     bb = Backbone(torch, dev, args.finetune, args.lora_rank, args.lora_alpha, args.amp == "bf16")
-    head = build_head(torch, nn, args.head, bb.dim).to(dev)
+    head = build_head(torch, nn, args.head, bb.dim, tok).to(dev)
     n_params = sum(p.numel() for p in head.parameters())
     n_bb_train = sum(p.numel() for p in bb.params())
     if ft:
@@ -820,15 +924,13 @@ def main():
                     "model_key": MODEL_KEY, "micro_batch": mb, "max_tokens": MAX_TOKENS,
                     "model_name": MODEL_NAME, "config": args.config}, head_path)
     hist, best, train_secs = [], None, None
-    loss_fn = nn.CrossEntropyLoss(weight=torch.tensor(w, device=dev), ignore_index=IGNORE)
+    loss_fn, loss_sum = make_losses(torch, nn, w, dev, args.focal_gamma)
     n_train = len(y["train"])
     per_epoch = n_train if args.epoch_bases is None else max(1, round(args.epoch_bases / W))
     if args.smoke:
         per_epoch = min(per_epoch, n_train)
     bsz = max(1, round(args.batch_bases / W))
     mb = min(args.micro_batch or bsz, bsz)       # windows per forward/backward pass
-    loss_sum = nn.CrossEntropyLoss(weight=torch.tensor(w, device=dev), ignore_index=IGNORE,
-                                   reduction="sum")
     w_t = torch.tensor(w)
     n_norm = min(max(1, round(NORM_WINDOWS * TOKENS / T)), n_train)   # 102,400 tokens
     nb_fwd = max(1, 256 * WINDOW // W)
@@ -873,9 +975,12 @@ def main():
             clip_params = list(head.parameters()) + bb.params()
         else:
             opt = torch.optim.Adam(head.parameters(), lr=1e-3)
+            clip_params = list(head.parameters())
         gen = torch.Generator().manual_seed(args.seed)
         yt = torch.from_numpy(y["train"])
         max_ep = SMOKE_EPOCHS if args.smoke and args.max_epochs else args.max_epochs
+        sched = lr_scheduler(torch, opt, args.lr_schedule, args.warmup_steps,
+                             max(1, max_ep * -(-per_epoch // bsz)))
         best = {"val_loss": float("inf"), "epoch": 0}
         since, t_start = 0, time.time()
         if max_ep == 0:                     # --max-epochs 0: score the starting head as it is
@@ -902,7 +1007,7 @@ def main():
                 b = perm[a:a + bsz]
                 opt.zero_grad()
                 if mb >= len(b):                        # one pass (every run before E4)
-                    logits = head(bb(ids["train"][b], grad=ft))
+                    logits = run_head(head, bb(ids["train"][b], grad=ft), ids["train"][b])
                     yb = yt[b].to(dev, non_blocking=True).long()
                     loss = loss_fn(logits.reshape(-1, 3), yb.reshape(-1))
                     loss.backward()
@@ -915,15 +1020,17 @@ def main():
                     batch_loss = 0.0
                     for c in range(0, len(b), mb):
                         bc = b[c:c + mb]
-                        logits = head(bb(ids["train"][bc], grad=ft))
+                        logits = run_head(head, bb(ids["train"][bc], grad=ft), ids["train"][bc])
                         yb = yt[bc].to(dev, non_blocking=True).long()
                         loss = loss_sum(logits.reshape(-1, 3), yb.reshape(-1)) / den
                         loss.backward()
                         batch_loss += float(loss.detach())
                     cnt = int(len(lab))
-                if ft and args.clip:
+                if (ft or args.clip_frozen) and args.clip:
                     torch.nn.utils.clip_grad_norm_(clip_params, args.clip)
                 opt.step()
+                if sched is not None:
+                    sched.step()
                 tot += batch_loss * cnt
                 nb += cnt
             if not math.isfinite(tot):
@@ -967,35 +1074,13 @@ def main():
                         f"= chr2, {len(y['val']):,} windows · cross-entropy per base, class weights {w}",
                         best_epoch=best["epoch"])
 
-    print("scoring the test windows ...", flush=True)
-    P = predict(head, bb, ids["test"], torch, keep=(pad, pad + WINDOW))
-    np.save(store / "test_probs.npy", P)
-    win = score_windows(P, y["test"])
-    print(f"  top-k donor {win['top_k']['donor']['top_k']}, acceptor "
-          f"{win['top_k']['acceptor']['top_k']}; PR-AUC {win['pr_auc']}; argmax site recall "
-          f"{win['argmax']['site_recall_at_argmax']}", flush=True)
-    # the 600-letter run on exactly the same test windows, if some could not be read in context
-    same, base_probs = None, EMB_DIR / model_slug(MODELS["50m"][0]) / "per_position_80_20" / "per_position" \
-        / "test_probs.npy"
-    if len(kept) < n_test_all and not args.smoke and args.test_data == "per_position_80_20" \
-            and base_probs.exists():
-        Pb = np.load(base_probs, mmap_mode="r")
-        if len(Pb) == n_test_all:
-            sb = score_windows(np.asarray(Pb[kept]), y["test"])
-            same = {"top_k": {c: sb["top_k"][c]["top_k"] for c in COL}, "pr_auc": sb["pr_auc"]}
-            print(f"  600-letter run on the same {len(kept):,} windows: {same}", flush=True)
-    per_chrom = {}
-    for c in counts["test"]["chromosomes"]:
-        m = np.array(data["test"]["chrom"]) == c
-        per_chrom[c] = {"windows": int(m.sum()), **{k: topk_windows(P[m], y["test"][m], k)["top_k"]
-                                                     for k in COL}}
-    print("scanning the whole genes ...", flush=True)
-    genes = score_genes(head, bb, tok, torch, SMOKE_GENES if args.smoke else None, W)
-    ex_i = pick_example(y["test"])
-    ex = example_window(ex_i, data["test"]["sequence"][ex_i], data["test"]["name"][ex_i],
-                        y["test"][ex_i], P[ex_i].astype(np.float32), out)
-    ex["context_letters_each_side"] = pad
-
+    if args.no_test:   # improvements round: chosen on the validation genes; test only for the final pick
+        win = same = per_chrom = genes = ex = None
+        print("--no-test: the test windows and test genes are not scored (validation genes: step 22 "
+              "--split val)", flush=True)
+    else:
+        win, same, per_chrom, genes, ex = score_test(args, head, bb, tok, torch, ids, y, data, kept,
+                                                     n_test_all, counts, pad, out, store, W)
     res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "smoke": args.smoke, "run": run, "config": args.config, "data": args.data,
            "test_data": args.test_data, "model": MODEL, "revision": REVISION,
@@ -1027,6 +1112,8 @@ def main():
                             "left_out": int(n_test_all - len(kept)),
                             "run_600_same_windows": same},
            "counts": counts, "seed": args.seed, "deterministic": args.deterministic,
+           "no_test": args.no_test, "lr_schedule": args.lr_schedule, "warmup_steps": args.warmup_steps,
+           "clip_frozen": args.clip_frozen, "focal_gamma": args.focal_gamma,
            "train_seconds": train_secs,
            "best_epoch": best["epoch"], "epochs_run": len(hist), "best_val_loss": best["val_loss"],
            "best_val_top_k": best.get("val_top_k"), "history": hist,
@@ -1038,8 +1125,56 @@ def main():
     return 0
 
 
+def score_test(args, head, bb, tok, torch, ids, y, data, kept, n_test_all, counts, pad, out, store, W):
+    """The test windows (top-k, PR-AUC, ...), the 15 test genes and the example window."""
+    print("scoring the test windows ...", flush=True)
+    P = predict(head, bb, ids["test"], torch, keep=(pad, pad + WINDOW))
+    np.save(store / "test_probs.npy", P)
+    win = score_windows(P, y["test"])
+    print(f"  top-k donor {win['top_k']['donor']['top_k']}, acceptor "
+          f"{win['top_k']['acceptor']['top_k']}; PR-AUC {win['pr_auc']}; argmax site recall "
+          f"{win['argmax']['site_recall_at_argmax']}", flush=True)
+    # the 600-letter run on exactly the same test windows, if some could not be read in context
+    same, base_probs = None, EMB_DIR / model_slug(MODELS["50m"][0]) / "per_position_80_20" / "per_position" \
+        / "test_probs.npy"
+    if len(kept) < n_test_all and not args.smoke and args.test_data == "per_position_80_20" \
+            and base_probs.exists():
+        Pb = np.load(base_probs, mmap_mode="r")
+        if len(Pb) == n_test_all:
+            sb = score_windows(np.asarray(Pb[kept]), y["test"])
+            same = {"top_k": {c: sb["top_k"][c]["top_k"] for c in COL}, "pr_auc": sb["pr_auc"]}
+            print(f"  600-letter run on the same {len(kept):,} windows: {same}", flush=True)
+    per_chrom = {}
+    for c in counts["test"]["chromosomes"]:
+        m = np.array(data["test"]["chrom"]) == c
+        per_chrom[c] = {"windows": int(m.sum()), **{k: topk_windows(P[m], y["test"][m], k)["top_k"]
+                                                     for k in COL}}
+    print("scanning the whole genes ...", flush=True)
+    genes = score_genes(head, bb, tok, torch, SMOKE_GENES if args.smoke else None, W)
+    ex_i = pick_example(y["test"])
+    ex = example_window(ex_i, data["test"]["sequence"][ex_i], data["test"]["name"][ex_i],
+                        y["test"][ex_i], P[ex_i].astype(np.float32), out)
+    ex["context_letters_each_side"] = pad
+
+    return win, same, per_chrom, genes, ex
+
+
 def write_report(out, r):
     tw, g = r["test_windows"], r["genes"]
+    if tw is None:                               # --no-test
+        md = [f"# Per-position model, run `{r['run']}`" + (" (SMOKE: not a result)" if r["smoke"] else ""),
+              "", f"_Made by `scripts/21_per_position.py` on {r['generated_utc'][:16]} UTC; every "
+              "number is in `runs.json`._", "",
+              f"{r.get('dna_model', 'NT-v2-50M')} {r['backbone']}; head: {r['head']} "
+              f"({r['head_parameters']:,} weights). Recipe: {r['recipe']}.", "",
+              f"Kept epoch {r['best_epoch']} of {r['epochs_run']} (validation loss "
+              f"{r['best_val_loss']:.5f}, validation top-k {r['best_val_top_k']}); training took "
+              f"{r['train_seconds']} s.", "",
+              "Test windows and test genes not scored (`--no-test`): this run is judged on the "
+              "validation genes (`results/<run>_valgenes/`, step 22 `--split val`).", "",
+              "![Loss curve](figures/loss_curve.png)", ""]
+        (out / "report.md").write_text("\n".join(md))
+        return
     c = r["counts"]
     md = [f"# Per-position model, run `{r['run']}`" + (" (SMOKE: not a result)" if r["smoke"] else ""),
           "", f"_Made by `scripts/21_per_position.py` on {r['generated_utc'][:16]} UTC; every number "

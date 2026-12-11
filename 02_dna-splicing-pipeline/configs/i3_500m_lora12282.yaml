@@ -1,0 +1,33 @@
+# I3 stage 2: the final model's recipe (LoRA, configs/v2_500m_lora6000.yaml) with 12,282-letter
+# windows, from I3 stage 1. Passes of 2 windows (memory). docs/EXPERIMENTS.md, "Improvements", I3.
+# Run: hpc/submit.sh hpc/pp_variant.sbatch configs/i3_500m_lora12282.yaml [--smoke]
+run: i3_500m_lora12282
+model:
+  hub: InstaDeepAI/nucleotide-transformer-v2-500m-multi-species
+  revision: 06615c1660c892fc199840c18123f8385b3542a8
+  max_tokens: 2048
+  name: NT-v2-500M
+data:
+  train: per_position_tiled12282_80_20
+  test: per_position_80_20
+  window: 12282
+head: unet
+finetune:
+  mode: lora
+  lora_rank: 8
+  lora_alpha: 16
+  lr_backbone: 0.0002
+  wd_backbone: 0.01
+  clip: 1.0
+  init_head: per_position_tiled12282_80_20/i3_500m_unet12282
+training:
+  amp: bf16
+  class_weight: [1, 1, 1]
+  max_epochs: 12
+  patience: 4
+  min_delta: 0
+  epoch_bases: 178279200
+  batch_bases: 76800
+  val_bases: 19197600
+  micro_batch: 2
+  seed: 0

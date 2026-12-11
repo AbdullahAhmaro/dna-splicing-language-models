@@ -1,0 +1,33 @@
+# I5 stage 2: the final model's recipe (LoRA) with the letter head, from I5 stage 1.
+# docs/EXPERIMENTS.md, "Improvements", I5.
+# Run: hpc/submit.sh hpc/pp_variant.sbatch configs/i5_500m_lora_letters6000.yaml [--smoke]
+run: i5_500m_lora_letters6000
+model:
+  hub: InstaDeepAI/nucleotide-transformer-v2-500m-multi-species
+  revision: 06615c1660c892fc199840c18123f8385b3542a8
+  max_tokens: 2048
+  name: NT-v2-500M
+data:
+  train: per_position_tiled6000_80_20
+  test: per_position_80_20
+  window: 6000
+head: unet_letters
+finetune:
+  mode: lora
+  lora_rank: 8
+  lora_alpha: 16
+  lr_backbone: 0.0002
+  wd_backbone: 0.01
+  clip: 1.0
+  init_head: per_position_tiled6000_80_20/i5_500m_unetletters6000
+training:
+  amp: bf16
+  class_weight: [1, 1, 1]
+  max_epochs: 12
+  patience: 4
+  min_delta: 0
+  epoch_bases: 178279200
+  batch_bases: 76800
+  val_bases: 19197600
+  micro_batch: 4
+  seed: 0

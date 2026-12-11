@@ -35,7 +35,9 @@ def settings_of(path):
            "class_weight": [float(v) for v in a.class_weight.split(",")],
            "max_epochs": a.max_epochs, "patience": a.patience, "min_delta": a.min_delta,
            "letters_per_batch": bsz * W, "val_bases_wanted": a.val_bases,
-           "micro_batch_windows": min(a.micro_batch or bsz, bsz), "seed": a.seed}
+           "micro_batch_windows": min(a.micro_batch or bsz, bsz), "seed": a.seed,
+           "lr_schedule": a.lr_schedule, "warmup_steps": a.warmup_steps,
+           "clip_frozen": a.clip_frozen, "focal_gamma": a.focal_gamma}
     if a.epoch_bases is not None:
         out["letters_per_epoch"] = max(1, round(a.epoch_bases / W)) * W
     if ft:
@@ -50,6 +52,7 @@ OLD_DEFAULTS = {"test_data": "per_position_80_20", "window": 600, "head_kind": "
                 "finetune": "none", "amp": "fp32", "init_head": None, "lr_backbone": None,
                 "max_epochs": 100, "patience": 20, "min_delta": 0.0001, "letters_per_batch": 76800,
                 "val_bases_wanted": None, "micro_batch_windows": None,   # set per run below
+                "lr_schedule": "constant", "warmup_steps": 0, "clip_frozen": False, "focal_gamma": 0.0,
                 "revision": pp.MODELS["50m"][1]}
 
 

@@ -130,7 +130,7 @@ def stage_scan(args):
     bb = pp.Backbone(torch, dev, ck.get("finetune", "none"), lora.get("rank", 8),
                      lora.get("alpha", 16), ck.get("amp", "fp32") == "bf16")
     bb.load_state(ck.get("backbone"))
-    head = pp.build_head(torch, nn, ck.get("head", "mlp"), bb.dim).to(dev)
+    head = pp.build_head(torch, nn, ck.get("head", "mlp"), bb.dim, tok).to(dev)
     head.load_state_dict(ck["state_dict"])
     head.eval()
     scans = [(o, s) for o in OFFSETS for s in SHIFTS]

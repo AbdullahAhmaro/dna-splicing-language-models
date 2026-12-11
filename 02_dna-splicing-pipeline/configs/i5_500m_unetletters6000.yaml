@@ -1,0 +1,33 @@
+# I5 stage 1: E4 500M stage 1 with the U-Net head plus a letter part (one-hot letter and its
+# place in the token, head unet_letters). docs/EXPERIMENTS.md, "Improvements", I5.
+# Run: hpc/submit.sh hpc/pp_variant.sbatch configs/i5_500m_unetletters6000.yaml [--smoke]
+run: i5_500m_unetletters6000
+model:
+  hub: InstaDeepAI/nucleotide-transformer-v2-500m-multi-species
+  revision: 06615c1660c892fc199840c18123f8385b3542a8
+  max_tokens: 2048
+  name: NT-v2-500M
+data:
+  train: per_position_tiled6000_80_20
+  test: per_position_80_20
+  window: 6000
+head: unet_letters
+finetune:
+  mode: none
+  lora_rank: 8
+  lora_alpha: 16
+  lr_backbone: null
+  wd_backbone: 0.01
+  clip: 1.0
+  init_head: null
+training:
+  amp: bf16
+  class_weight: [1, 1, 1]
+  max_epochs: 20
+  patience: 5
+  min_delta: 0
+  epoch_bases: 178279200
+  batch_bases: 76800
+  val_bases: 19197600
+  micro_batch: null
+  seed: 0

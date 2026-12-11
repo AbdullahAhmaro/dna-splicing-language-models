@@ -35,6 +35,8 @@ A config file has these parts, and every key must be there (null = step 21's def
       val_bases: 19197600                # validation letters (null: all of chr2)
       micro_batch: null                  # windows per pass (null: the whole batch at once)
       seed: 0
+      # optional (improvements round): lr_schedule constant|cosine, warmup_steps, clip_frozen,
+      # focal_gamma; left out = constant, 0, false, 0 (cross-entropy)
 
 Arguments given on the command line after --config override the file (e.g. --smoke, --run).
 """
@@ -53,10 +55,13 @@ SECTIONS = {
                  "micro_batch": "micro_batch", "seed": "seed"},
 }
 MODEL_KEYS = ["hub", "revision", "max_tokens", "name"]
+# optional keys (improvements round, Dec 2026); left out = the earlier behaviour
+OPTIONAL = {"training": {"lr_schedule": "lr_schedule", "warmup_steps": "warmup_steps",
+                         "clip_frozen": "clip_frozen", "focal_gamma": "focal_gamma"}}
 # the types step 21's command line gives these arguments (so a config run records the same values)
-FLOATS = {"min_delta", "lr_backbone", "wd_backbone", "clip"}
+FLOATS = {"min_delta", "lr_backbone", "wd_backbone", "clip", "focal_gamma"}
 INTS = {"window", "lora_rank", "max_epochs", "patience", "epoch_bases", "batch_bases",
-        "val_bases", "micro_batch", "seed"}
+        "val_bases", "micro_batch", "seed", "warmup_steps"}
 
 
 def load(path):
@@ -76,8 +81,12 @@ def load(path):
     args = {"run": cfg["run"], "head": cfg["head"]}
     for sec, keys in SECTIONS.items():
         got = cfg[sec]
-        if not isinstance(got, dict) or sorted(got) != sorted(keys):
-            raise SystemExit(f"{p}: {sec} needs {sorted(keys)}, found {sorted(got or {})}")
+        opt = OPTIONAL.get(sec, {})
+        if not isinstance(got, dict) or sorted(k for k in got if k not in opt) != sorted(keys) \
+                or any(k not in keys and k not in opt for k in got):
+            raise SystemExit(f"{p}: {sec} needs {sorted(keys)} (may add {sorted(opt)}), found "
+                             f"{sorted(got or {})}")
+        keys = {**keys, **{k: v for k, v in opt.items() if k in got}}
         for key, dest in keys.items():
             v = got[key]
             if v is not None and dest in FLOATS:
