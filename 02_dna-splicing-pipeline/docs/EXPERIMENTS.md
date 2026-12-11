@@ -1161,3 +1161,37 @@ What this means:
    transcripts), and our best model is still ahead when that is taken out.
 3. Re-scanning the saved model gives exactly the saved report, so the published numbers come from
    the saved model and nothing else.
+
+---
+
+# Improvements (from 11 Dec 2026)
+
+Goal: improve the final model (NT-v2-500M + LoRA + U-Net head, 6,000-letter windows; 0.962 / 0.964,
+mean of 3 seeds) **without changing the DNA model**, one change at a time, each with its own
+config file. Rules as before: at most 2 L40S at once, a smoke run first, an email when a job ends
+or fails, no earlier result changed or overwritten. Summary in plain words:
+`results/IMPROVEMENTS.md`.
+
+**Chosen on the validation genes, not the test genes.** Every variant is scored on the 1,178 MANE
+genes of **chr2**, the validation chromosome (step 22 `--split val`, results in
+`results/<run>_valgenes/`). Training runs of this round use step 21 `--no-test`, so they never
+score the test windows or test genes (`hpc/pp_variant.sbatch`). The test genes (chr1, 3, 20, 21)
+are scored **only for the final pick**, so its test score is not picked on the test set. (chr2
+also gives the 3,200 validation windows for early stopping, as in every run before; it is never
+used for training.)
+
+**What counts as a gain.** Two runs of one recipe differ by up to about 0.005 (V3). So a variant
+**helped** only if its paired gain over the baseline on the validation genes is at least 0.005
+(mean of donors and acceptors) with both 95% intervals above 0; it is **worse** if both intervals
+are below 0; otherwise **no change**. Baselines: for scoring variants (I1, I2) the same runs
+scored the usual way; for training variants (I3–I6) the final model's seed-0 run
+(`v2_500m_lora6000`), which starts from the same stage-1 head where the variant keeps it.
+
+| item | change | config / script |
+|---|---|---|
+| I1 | ensemble: the 3 LoRA seeds' probabilities averaged (no training) | `scripts/29_scan_variants.py` |
+| I2 | shifted windows: 12 scans per gene (window offsets 0 and 1,500 × token shifts 0–5), averaged; alone and with I1 (no training) | `scripts/29_scan_variants.py` |
+| I3 | 12,282-letter windows (NT-v2's longest: 2,047 tokens + `<cls>`), both stages, LoRA | `configs/i3_500m_unet12282.yaml`, `configs/i3_500m_lora12282.yaml` |
+| I4 | recipe: clipping also in stage 1, warm-up + cosine learning rate, stage 1 up to 40 epochs | `configs/i4_500m_unet6000.yaml`, `configs/i4_500m_lora6000.yaml` |
+| I5 | head sees single letters: U-Net + letter part (one-hot letter, place in token) | `configs/i5_500m_unetletters6000.yaml`, `configs/i5_500m_lora_letters6000.yaml` |
+| I6 | loss: focal (gamma 2) or class weights 1, 5, 5 (stage 2) | `configs/i6_focal2_lora6000.yaml`, `configs/i6_w155_lora6000.yaml` |
