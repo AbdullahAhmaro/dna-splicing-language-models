@@ -1,0 +1,447 @@
+{
+  "generated_utc": "2026-12-12T00:37:23+00:00",
+  "smoke": false,
+  "run": "i4_500m_unet6000",
+  "config": "configs/i4_500m_unet6000.yaml",
+  "data": "per_position_tiled6000_80_20",
+  "test_data": "per_position_80_20",
+  "model": "InstaDeepAI/nucleotide-transformer-v2-500m-multi-species",
+  "revision": "06615c1660c892fc199840c18123f8385b3542a8",
+  "backbone": "frozen (no_grad in every step, weights unchanged)",
+  "finetune": "none",
+  "backbone_trained_weights": 0,
+  "lr_backbone": null,
+  "amp": "bf16",
+  "init_head": null,
+  "patience": 10,
+  "head_kind": "unet",
+  "head": "per token Linear(1024,64) -> GELU -> Dropout(0.2); 1-D U-Net over the tokens (64/128/256 channels, two halvings, kernel 5, skip connections); per token Dropout(0.2) -> Linear(64,18); reshape (1000,18) -> (6000,3); standardised input (mean/SD over the tokens of 102 train windows)",
+  "head_parameters": 1399826,
+  "class_weight": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "window": 6000,
+  "data_window": 6000,
+  "pieces_per_data_window": 1,
+  "windows_per_epoch": 29713,
+  "letters_per_epoch": 178278000,
+  "batch_windows": 13,
+  "letters_per_batch": 78000,
+  "min_delta": 0.0,
+  "micro_batch_windows": 13,
+  "dna_model": "NT-v2-500M",
+  "val_bases_wanted": 19197600,
+  "max_epochs": 40,
+  "recipe": "Adam lr 1e-3, batch 13 windows of 6,000 letters, cross-entropy per base (ignore -100), 29,713 windows per epoch, early stopping on val loss (patience 10, min delta 0.0, at most 40 epochs), best weights kept",
+  "shapes": {
+    "X": "(6000,) letters -> input_ids (1001,)",
+    "backbone_out": "(1001, 1024)",
+    "head_out": "(6000, 3)",
+    "Y": "(6000,)"
+  },
+  "test_context": {
+    "letters_each_side": 2700,
+    "windows": 81345,
+    "kept": 81334,
+    "left_out": 11,
+    "run_600_same_windows": null
+  },
+  "counts": {
+    "train": {
+      "windows": 153657,
+      "chromosomes": [
+        "chr4",
+        "chr5",
+        "chr6",
+        "chr7",
+        "chr8",
+        "chr9",
+        "chr10",
+        "chr11",
+        "chr12",
+        "chr13",
+        "chr14",
+        "chr15",
+        "chr16",
+        "chr17",
+        "chr18",
+        "chr19",
+        "chr22",
+        "chrX",
+        "chrY"
+      ],
+      "none": 920428976,
+      "acceptor": 133322,
+      "donor": 133465,
+      "ignore": 1246237
+    },
+    "val": {
+      "windows": 3200,
+      "chromosomes": [
+        "chr2"
+      ],
+      "none": 19170894,
+      "acceptor": 2707,
+      "donor": 2689,
+      "ignore": 23710
+    },
+    "test": {
+      "windows": 81334,
+      "chromosomes": [
+        "chr1",
+        "chr3",
+        "chr20",
+        "chr21"
+      ],
+      "none": 48441954,
+      "acceptor": 75660,
+      "donor": 75453,
+      "ignore": 207333
+    }
+  },
+  "seed": 0,
+  "deterministic": false,
+  "no_test": true,
+  "lr_schedule": "cosine",
+  "warmup_steps": 500,
+  "clip_frozen": true,
+  "focal_gamma": 0.0,
+  "train_seconds": 39881.9,
+  "best_epoch": 36,
+  "epochs_run": 40,
+  "best_val_loss": 0.00015095539217580635,
+  "best_val_top_k": {
+    "acceptor": 0.925,
+    "donor": 0.9386
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.02686,
+      "val_loss": 0.00055,
+      "val_top_k_donor": 0.8141,
+      "val_top_k_acceptor": 0.5951,
+      "seconds": 987.7
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.0004,
+      "val_loss": 0.00025,
+      "val_top_k_donor": 0.9178,
+      "val_top_k_acceptor": 0.8881,
+      "seconds": 987.9
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.00027,
+      "val_loss": 0.00022,
+      "val_top_k_donor": 0.9264,
+      "val_top_k_acceptor": 0.8992,
+      "seconds": 988.1
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.00065,
+      "val_loss": 0.00026,
+      "val_top_k_donor": 0.9126,
+      "val_top_k_acceptor": 0.8984,
+      "seconds": 988.5
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.00024,
+      "val_loss": 0.0002,
+      "val_top_k_donor": 0.9271,
+      "val_top_k_acceptor": 0.9084,
+      "seconds": 988.0
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.0002,
+      "val_loss": 0.00023,
+      "val_top_k_donor": 0.929,
+      "val_top_k_acceptor": 0.9047,
+      "seconds": 988.4
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.0002,
+      "val_loss": 0.00019,
+      "val_top_k_donor": 0.9323,
+      "val_top_k_acceptor": 0.911,
+      "seconds": 988.4
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.00032,
+      "val_loss": 0.00019,
+      "val_top_k_donor": 0.9308,
+      "val_top_k_acceptor": 0.9106,
+      "seconds": 988.6
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.0002,
+      "val_loss": 0.00019,
+      "val_top_k_donor": 0.9345,
+      "val_top_k_acceptor": 0.9132,
+      "seconds": 988.1
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.0002,
+      "val_loss": 0.00019,
+      "val_top_k_donor": 0.936,
+      "val_top_k_acceptor": 0.9139,
+      "seconds": 988.2
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.00019,
+      "val_loss": 0.00018,
+      "val_top_k_donor": 0.9319,
+      "val_top_k_acceptor": 0.9132,
+      "seconds": 988.7
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.00017,
+      "val_loss": 0.0002,
+      "val_top_k_donor": 0.936,
+      "val_top_k_acceptor": 0.915,
+      "seconds": 987.9
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.00018,
+      "val_loss": 0.00017,
+      "val_top_k_donor": 0.9357,
+      "val_top_k_acceptor": 0.9161,
+      "seconds": 988.5
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.00017,
+      "val_loss": 0.00018,
+      "val_top_k_donor": 0.9357,
+      "val_top_k_acceptor": 0.9176,
+      "seconds": 987.9
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.00017,
+      "val_loss": 0.00018,
+      "val_top_k_donor": 0.9349,
+      "val_top_k_acceptor": 0.9158,
+      "seconds": 988.5
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.00016,
+      "val_loss": 0.00017,
+      "val_top_k_donor": 0.9323,
+      "val_top_k_acceptor": 0.9147,
+      "seconds": 993.1
+    },
+    {
+      "epoch": 17,
+      "train_loss": 0.00016,
+      "val_loss": 0.00017,
+      "val_top_k_donor": 0.9357,
+      "val_top_k_acceptor": 0.9161,
+      "seconds": 991.7
+    },
+    {
+      "epoch": 18,
+      "train_loss": 0.00016,
+      "val_loss": 0.00017,
+      "val_top_k_donor": 0.9338,
+      "val_top_k_acceptor": 0.9184,
+      "seconds": 993.5
+    },
+    {
+      "epoch": 19,
+      "train_loss": 0.00016,
+      "val_loss": 0.00017,
+      "val_top_k_donor": 0.9331,
+      "val_top_k_acceptor": 0.9195,
+      "seconds": 992.6
+    },
+    {
+      "epoch": 20,
+      "train_loss": 0.00015,
+      "val_loss": 0.00016,
+      "val_top_k_donor": 0.9338,
+      "val_top_k_acceptor": 0.9191,
+      "seconds": 990.3
+    },
+    {
+      "epoch": 21,
+      "train_loss": 0.00015,
+      "val_loss": 0.00017,
+      "val_top_k_donor": 0.9357,
+      "val_top_k_acceptor": 0.9206,
+      "seconds": 991.1
+    },
+    {
+      "epoch": 22,
+      "train_loss": 0.00014,
+      "val_loss": 0.00016,
+      "val_top_k_donor": 0.9379,
+      "val_top_k_acceptor": 0.9224,
+      "seconds": 991.0
+    },
+    {
+      "epoch": 23,
+      "train_loss": 0.00014,
+      "val_loss": 0.00016,
+      "val_top_k_donor": 0.9368,
+      "val_top_k_acceptor": 0.9232,
+      "seconds": 1013.8
+    },
+    {
+      "epoch": 24,
+      "train_loss": 0.00015,
+      "val_loss": 0.00016,
+      "val_top_k_donor": 0.9379,
+      "val_top_k_acceptor": 0.9235,
+      "seconds": 1025.4
+    },
+    {
+      "epoch": 25,
+      "train_loss": 0.00014,
+      "val_loss": 0.00016,
+      "val_top_k_donor": 0.9368,
+      "val_top_k_acceptor": 0.9217,
+      "seconds": 1025.0
+    },
+    {
+      "epoch": 26,
+      "train_loss": 0.00014,
+      "val_loss": 0.00016,
+      "val_top_k_donor": 0.936,
+      "val_top_k_acceptor": 0.9235,
+      "seconds": 1023.1
+    },
+    {
+      "epoch": 27,
+      "train_loss": 0.00013,
+      "val_loss": 0.00016,
+      "val_top_k_donor": 0.9368,
+      "val_top_k_acceptor": 0.9224,
+      "seconds": 1024.3
+    },
+    {
+      "epoch": 28,
+      "train_loss": 0.00014,
+      "val_loss": 0.00016,
+      "val_top_k_donor": 0.9357,
+      "val_top_k_acceptor": 0.9209,
+      "seconds": 1026.0
+    },
+    {
+      "epoch": 29,
+      "train_loss": 0.00013,
+      "val_loss": 0.00016,
+      "val_top_k_donor": 0.9379,
+      "val_top_k_acceptor": 0.9235,
+      "seconds": 1024.5
+    },
+    {
+      "epoch": 30,
+      "train_loss": 0.00013,
+      "val_loss": 0.00015,
+      "val_top_k_donor": 0.9379,
+      "val_top_k_acceptor": 0.9228,
+      "seconds": 1022.5
+    },
+    {
+      "epoch": 31,
+      "train_loss": 0.00013,
+      "val_loss": 0.00015,
+      "val_top_k_donor": 0.9375,
+      "val_top_k_acceptor": 0.9235,
+      "seconds": 1019.8
+    },
+    {
+      "epoch": 32,
+      "train_loss": 0.00012,
+      "val_loss": 0.00015,
+      "val_top_k_donor": 0.9383,
+      "val_top_k_acceptor": 0.9246,
+      "seconds": 988.0
+    },
+    {
+      "epoch": 33,
+      "train_loss": 0.00012,
+      "val_loss": 0.00015,
+      "val_top_k_donor": 0.9383,
+      "val_top_k_acceptor": 0.925,
+      "seconds": 987.9
+    },
+    {
+      "epoch": 34,
+      "train_loss": 0.00013,
+      "val_loss": 0.00015,
+      "val_top_k_donor": 0.9383,
+      "val_top_k_acceptor": 0.9243,
+      "seconds": 992.3
+    },
+    {
+      "epoch": 35,
+      "train_loss": 0.00012,
+      "val_loss": 0.00015,
+      "val_top_k_donor": 0.9375,
+      "val_top_k_acceptor": 0.9254,
+      "seconds": 991.9
+    },
+    {
+      "epoch": 36,
+      "train_loss": 0.00012,
+      "val_loss": 0.00015,
+      "val_top_k_donor": 0.9386,
+      "val_top_k_acceptor": 0.925,
+      "seconds": 990.5
+    },
+    {
+      "epoch": 37,
+      "train_loss": 0.00012,
+      "val_loss": 0.00015,
+      "val_top_k_donor": 0.9383,
+      "val_top_k_acceptor": 0.9254,
+      "seconds": 989.5
+    },
+    {
+      "epoch": 38,
+      "train_loss": 0.00012,
+      "val_loss": 0.00015,
+      "val_top_k_donor": 0.9386,
+      "val_top_k_acceptor": 0.9243,
+      "seconds": 989.6
+    },
+    {
+      "epoch": 39,
+      "train_loss": 0.00012,
+      "val_loss": 0.00015,
+      "val_top_k_donor": 0.9383,
+      "val_top_k_acceptor": 0.9243,
+      "seconds": 990.6
+    },
+    {
+      "epoch": 40,
+      "train_loss": 0.00012,
+      "val_loss": 0.00015,
+      "val_top_k_donor": 0.9383,
+      "val_top_k_acceptor": 0.9243,
+      "seconds": 990.2
+    }
+  ],
+  "test_windows": null,
+  "test_top_k_per_chromosome": null,
+  "genes": null,
+  "example": null,
+  "loss_curve": "results/i4_500m_unet6000/figures/loss_curve.png",
+  "head_file": "data/emb/InstaDeepAI__nucleotide-transformer-v2-500m-multi-species/per_position_tiled6000_80_20/i4_500m_unet6000/head.pt"
+}

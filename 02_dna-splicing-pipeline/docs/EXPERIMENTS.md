@@ -1284,3 +1284,54 @@ Configs for the runs after I4 (all on the I4 recipe; each differs from its I4 co
 | I6 | class weights 1, 5, 5, stage 2 from I4's stage-1 head | `configs/i6b_w155_lora6000.yaml` |
 
 The first I5 / I6 configs (`i5_*`, `i6_*`, old recipe) had only their smoke runs and are not run.
+
+## I4. Training recipe: clipping in stage 1, warm-up + cosine, stage 1 up to 40 epochs
+
+**How.** `configs/i4_500m_unet6000.yaml` (stage 1: gradient clipping 1.0 also with the frozen DNA
+model, 500 warm-up steps then a half-cosine learning rate, at most 40 epochs, patience 10) and
+`configs/i4_500m_lora6000.yaml` (stage 2, LoRA from that head: 200 warm-up steps then cosine;
+otherwise the final model's recipe). Seed 0, no test scoring (`--no-test`), scored on chr2.
+Smoke runs 88435, 88449; real runs 88448 (stage 1, 11.4 h) and 88450 (stage 2, 9.2 h).
+
+**Stage 1 did not collapse.** Its largest training-loss jumps were ×2.4 (epoch 4: 0.00027 →
+0.00065) and ×1.6 (epoch 8); validation top-k never fell below 0.91 after epoch 2. It used all 40
+epochs and kept epoch 36 (validation loss 0.000151; the old stage 1 kept epoch 20, 0.000164), still
+improving slowly at the end. Stage 2 kept epoch 10 of 12 (validation loss 0.000074; the final
+model's seed 0: 0.000096).
+
+**Results on chr2** (1,175 genes; `results/i4_500m_lora6000_valgenes/`, `results/compare/`):
+
+| | final model, seed 0 (`v2_500m_lora6000`) | **I4** |
+|---|---:|---:|
+| top-k donors / acceptors | 0.9639 / 0.9653 | **0.9714 / 0.9712** |
+| any GENCODE transcript (V5) | 0.9814 / 0.9821 | 0.9873 / 0.9864 |
+| wrong picks, donor / acceptor | 513 / 493 | 407 / 409 |
+| true sites given below 0.01 | 155 / 195 | 112 / 141 |
+
+| I4 against | donors | 95% | acceptors | 95% | verdict |
+|---|---:|---|---:|---|---|
+| the final model, seed 0 (same seed) | **+0.0075** | +0.0052 to +0.0096 | **+0.0059** | +0.0039 to +0.0080 | **helped** (mean +0.0067) |
+| the mean of its 3 seeds | +0.0095 | +0.0077 to +0.0113 | +0.0058 | +0.0042 to +0.0074 | |
+| the final model, seed 0, any GENCODE transcript | +0.0058 | +0.0041 to +0.0076 | +0.0044 | +0.0026 to +0.0060 | |
+
+What this means:
+1. **The new recipe helps** by the rule (+0.0075 / +0.0059 on chr2, both intervals above 0, mean
+   above 0.005), with no collapse in stage 1. One seed so far; the 0.005 bar is there for the seed
+   noise, and the final combined run repeats it with 3 seeds.
+2. **By rule 2, the I4 recipe is now the default**: gradient clipping in stage 1 too, warm-up +
+   cosine learning rate, stage 1 up to 40 epochs. I3 again, I5 and I6 run on it and are compared
+   with this run.
+3. It cannot say which part helped most (clipping, schedule or longer stage 1); the item was one
+   recipe change, as planned.
+
+## I3, first run (confounded). 12,282-letter windows with a broken stage 1
+
+**Not a verdict on long windows** (rule of 11 Dec). Stage 1 (`i3_500m_unet12282`, job 88445)
+collapsed at epoch 4 (training loss 0.00022 → 0.145, validation top-k 0.33 / 0.31) and early
+stopping kept epoch 2. Stage 2 (`i3_500m_lora12282`, job 88447, 9.8 h, 32.1 GB in passes of 2
+windows, 69 min per epoch) started from that head and kept epoch 4 of 8.
+
+On chr2: 0.9650 / 0.9655, against 0.9639 / 0.9653 for the final model's seed 0: +0.0011 (−0.0016
+to +0.0036) / +0.0001 (−0.0025 to +0.0026). With a stage-1 head trained for 2 epochs instead of
+20, this cannot separate the effect of the longer windows from the damage of the collapse. I3 is
+run again on the I4 recipe (`configs/i3b_*`, jobs 89601–89604) with a healthy stage 1.
