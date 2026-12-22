@@ -2,16 +2,17 @@
 # The exact size of the per-position data, counted from the data files and the genome
 # (scripts/31_dataset_sizes.py; docs/DATASET.md). No model, no GPU work: it reads train.parquet
 # and val.parquet, cuts the test chromosomes the way the dataset was cut (nothing is saved) and
-# counts the genes step 22 scores. About 20 minutes.
+# counts the genes step 22 scores. About one minute.
 # From ~/dna-splicing/02_dna-splicing-pipeline:
 #     hpc/submit.sh hpc/dataset_sizes.sbatch
+#     hpc/submit.sh -p rtx3070 hpc/dataset_sizes.sbatch      if the rtx1080 nodes are full
 # Results: ~/dna-splicing/results/dataset_sizes/{sizes.json,report.md}
 # Log: ~/dna-splicing/logs/job-<job id>.out
 #SBATCH --job-name=data-sizes
 #SBATCH --partition=rtx1080
 #SBATCH --cpus-per-task=2
-#SBATCH --mem=24G
-#SBATCH --time=02:00:00
+#SBATCH --mem=12G
+#SBATCH --time=00:30:00
 #SBATCH --output=/home/%u/dna-splicing/logs/job-%j.out
 
 set -euo pipefail

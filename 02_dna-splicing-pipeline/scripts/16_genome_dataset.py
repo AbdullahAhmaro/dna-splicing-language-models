@@ -1165,8 +1165,11 @@ PP_TILE_FLANK = 1000          # --tile: bases kept before and after each transcr
 def build_per_position_tiled(layout, w, only=None):
     """--tile w: back-to-back w-base windows over every MANE gene with an intron (+- PP_TILE_FLANK
     bases), in the gene's direction, labelled exactly as pp_labels does for the 600-base windows.
-    Regions of one strand are merged where they overlap, so no base is in two windows of the same
-    strand. Train and validation chromosomes only. Returns ({split: rows}, build info).
+    Regions of one strand are merged where they overlap. Each region's windows start up to one
+    window before it and end up to one window after it, so the windows of two regions that lie
+    closer than that still overlap: 0.5% of the train letters are in two windows
+    (31_dataset_sizes.py counts them). Train and validation chromosomes only. Returns
+    ({split: rows}, build info).
     only: tile just these chromosomes, a test chromosome too (31_dataset_sizes.py counts the
     test genes this way and saves nothing). Each chromosome has its own seed, so its windows
     are the same with and without `only`. The dataset build never passes it."""

@@ -63,7 +63,7 @@ then run `bash hpc/sync_to_hpc.sh` on the laptop to copy `config.local`.
 | `inspect_shapes.sbatch` | every shape of a trained per-position model on one test window (`scripts/inspect_shapes.py --per-position`); L40S, minutes | GPU node |
 | `debug_export.sbatch` | a few small test genes and the GPU's probabilities for them, for the laptop debug script (`scripts/debug_export.py` -> `data/debug/<run>/`; `docs/DEBUG_WALKTHROUGH.md`); L40S, a minute | GPU node |
 | `fetch_debug_example.sh` | copies a run's `head.pt` and `data/debug/<run>/` to the laptop (git ignores both) | laptop |
-| `dataset_sizes.sbatch` | the exact size of the data, counted from the data files and the genome (`scripts/31_dataset_sizes.py`, `docs/DATASET.md`): genes, windows, letters, sites; no model, about 20 minutes | CPU of a GPU-partition node |
+| `dataset_sizes.sbatch` | the exact size of the data, counted from the data files and the genome (`scripts/31_dataset_sizes.py`, `docs/DATASET.md`): genes, windows, letters, sites; no model, about one minute | CPU of a GPU-partition node |
 
 `genome_nt2500m.py` is built from the notebook's code cells; the few changes are marked `# HPC:`.
 Results go to `~/dna-splicing/results/genome_nt2500m_smoke/` (SMOKE) or `.../genome_nt2500m/`,

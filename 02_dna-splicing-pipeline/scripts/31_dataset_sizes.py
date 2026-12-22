@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
 Step 31: the exact size of the data, counted from the data files and the genome
-(docs/DATASET.md). Nothing is trained and no model runs (CPU, about 20 minutes: most of it is
-reading GENCODE).
+(docs/DATASET.md). Nothing is trained and no model runs (CPU, about one minute on the
+cluster).
 
     python scripts/31_dataset_sizes.py
+    python scripts/31_dataset_sizes.py --report-only     # rebuild report.md from sizes.json
 On the cluster, where the data is: hpc/submit.sh hpc/dataset_sizes.sbatch
 
 Table 1: the genes cut into back-to-back 6,000-letter windows (what the model trains on).
@@ -18,6 +19,9 @@ Table 1: the genes cut into back-to-back 6,000-letter windows (what the model tr
                       chr2 is cut again the same way: it must give val.parquet's numbers.
   Per split: genes, windows, letters, donor sites, acceptor sites, ignored letters, "none"
   letters and their share. donors + acceptors + ignored + none = letters.
+  The windows of two neighbouring genes of one strand can overlap (each gene's windows start
+  a little before it and end a little after it). So the script also counts the letters that
+  are in two windows, and the donors and acceptors as different places in the genome.
 Table 2: the genes as step 22 scores them (validation chr2; test chr1, chr3, chr20, chr21).
   Genes with an intron, genes scored (a gene with a letter other than A/C/G/T is skipped), scan
   windows (6,000 letters, one every 3,000), letters read (transcript + flank), letters scored
@@ -45,29 +49,47 @@ IGNORE = gdata.PP_IGNORE
 OUT = RESULTS_DIR / "dataset_sizes"
 
 
+COLUMNS = ("transcript_id", "chrom", "start", "strand")   # of each window, next to its labels
+
+
 def read_labels(path):
-    """A split's labels (windows, letters) int8 and each window's transcripts and chromosome."""
+    """A split's labels (windows, letters) int8 and, per window, its transcripts, chromosome,
+    first genome position and strand."""
     import pyarrow.parquet as pq
 
-    t = pq.read_table(path, columns=["labels", "transcript_id", "chrom"])
+    t = pq.read_table(path, columns=["labels", *COLUMNS])
     lab = t.column("labels").combine_chunks()
     y = lab.flatten().to_numpy(zero_copy_only=False).astype(np.int8).reshape(-1, lab.type.list_size)
-    return y, t.column("transcript_id").to_pylist(), t.column("chrom").to_pylist()
+    return y, {k: t.column(k).to_pylist() for k in COLUMNS}
 
 
-def count(y, transcripts, chroms):
-    """The numbers of table 1 for one set of windows."""
+def count(y, d):
+    """The numbers of table 1 for one set of windows (d: the windows' COLUMNS)."""
     n, w = y.shape
     c = {name: int((y == v).sum()) for name, v in (("none", 0), ("acceptors", 1), ("donors", 2),
                                                     ("ignored", IGNORE))}
     if sum(c.values()) != n * w:
         raise SystemExit("a label other than 0, 1, 2 or -100")
-    return {"chromosomes": sorted(set(chroms), key=gdata.CHROMS.index),
-            "genes": len({t for ts in transcripts for t in ts.split(",") if t}),
+    chrom, strand = np.array(d["chrom"]), np.array(d["strand"])
+    start = np.array(d["start"], np.int64)
+    twice = 0                    # letters of one strand that two windows cover
+    for ch in set(d["chrom"]):
+        for s in "+-":
+            st = np.sort(start[(chrom == ch) & (strand == s)])
+            twice += int(np.clip(st[:-1] + w - st[1:], 0, None).sum())
+    places = {}                  # a site's place in the genome: a - strand window is read backwards
+    for name, v in (("donors", 2), ("acceptors", 1)):
+        wi, bi = np.nonzero(y == v)
+        pos = np.where(strand[wi] == "+", start[wi] + bi, start[wi] + w - 1 - bi)
+        places[name] = len(set(zip(chrom[wi].tolist(), strand[wi].tolist(), pos.tolist())))
+    return {"chromosomes": sorted(set(d["chrom"]), key=gdata.CHROMS.index),
+            "genes": len({t for ts in d["transcript_id"] for t in ts.split(",") if t}),
             "windows": int(n), "letters_per_window": int(w), "letters": int(n * w),
             "donors": c["donors"], "acceptors": c["acceptors"], "ignored": c["ignored"],
             "none": c["none"], "none_share": c["none"] / (n * w),
-            "windows_without_a_site": int((((y == 1) | (y == 2)).sum(1) == 0).sum())}
+            "windows_without_a_site": int((((y == 1) | (y == 2)).sum(1) == 0).sum()),
+            "letters_in_two_windows": twice, "different_donor_places": places["donors"],
+            "different_acceptor_places": places["acceptors"]}
 
 
 def scored_genes(chroms, w):
@@ -126,21 +148,27 @@ def main():
     ap.add_argument("--val-report", default="i4_500m_lora6000_valgenes")
     ap.add_argument("--test-report", default="v2_500m_lora6000_genes")
     ap.add_argument("--run", default="v2_500m_lora6000", help="a run to compare the counts with")
+    ap.add_argument("--report-only", action="store_true",
+                    help="rebuild report.md from sizes.json (no data needed)")
     args = ap.parse_args()
+    if args.report_only:
+        write_report(json.loads((OUT / "sizes.json").read_text()))
+        print(f"wrote {OUT / 'report.md'}")
+        return 0
     t0 = time.time()
     folder = GENOME_DIR / args.data
     test, val = g22.TEST_CHROMS, g22.VAL_CHROMS
 
     tiled, w = {}, None
     for sp in ("train", "val"):
-        y, tx, ch = read_labels(folder / f"{sp}.parquet")
+        y, d = read_labels(folder / f"{sp}.parquet")
         w = y.shape[1]
-        tiled[sp] = count(y, tx, ch)
+        tiled[sp] = count(y, d)
         print(f"{sp}: {tiled[sp]['windows']:,} windows read ({time.time() - t0:.0f}s)", flush=True)
         if sp == "val":   # the windows step 21 keeps for the validation loss of every epoch
             keep = np.sort(np.random.default_rng([args.seed, 7]).choice(
                 len(y), max(1, round(args.val_bases / w)), replace=False))
-            tiled["val_early_stopping"] = count(y[keep], [tx[i] for i in keep], [ch[i] for i in keep])
+            tiled["val_early_stopping"] = count(y[keep], {k: [v[i] for i in keep] for k, v in d.items()})
         del y
     print("cutting the test chromosomes and chr2 as the dataset was cut (nothing is saved) ...",
           flush=True)
@@ -148,7 +176,7 @@ def main():
     again = {}
     for sp in ("test", "val"):
         again[sp] = count(np.stack([r["labels"] for r in rows[sp]]),
-                          [r["transcript_id"] for r in rows[sp]], [r["chrom"] for r in rows[sp]])
+                          {k: [r[k] for r in rows[sp]] for k in COLUMNS})
     del rows
     tiled["test"] = again["test"]
 
@@ -196,6 +224,17 @@ def write_report(res):
     md += ["", "donors + acceptors + ignored + none = letters. Ignored = a splice site of another "
            "GENCODE transcript (or of the other strand) and the letters within 2 of it: they are "
            "left out of the loss and of the scores.", "",
+           "The windows of two neighbouring genes of one strand can overlap, so some letters and "
+           "sites are in two windows:", "",
+           "| split | letters in two windows | share of the letters | donor sites as different "
+           "places in the genome | acceptor sites as different places |", "|---|---:|---:|---:|---:|"]
+    for sp in ("train", "val", "val_early_stopping", "test"):
+        r = t[sp]
+        if "letters_in_two_windows" in r:
+            md.append(f"| {names[sp]} | {r['letters_in_two_windows']:,} | "
+                      f"{100 * r['letters_in_two_windows'] / r['letters']:.2f}% | "
+                      f"{r['different_donor_places']:,} | {r['different_acceptor_places']:,} |")
+    md += ["",
            "## Table 2: the genes as step 22 scores them", "",
            f"| split | genes with an intron | genes scored | skipped (a letter other than A/C/G/T) | "
            f"scan windows ({w:,} letters, one every {w // 2:,}) | letters read | letters scored | "
@@ -210,13 +249,22 @@ def write_report(res):
     md += ["", "Letters read = transcript plus flank (1,000 on each side, more for a gene shorter "
            "than one window). Letters scored = the transcript. Each letter is read in two scan "
            "windows and taken from the one where it is nearer the middle.", "", "## Checks", ""]
+    names = {"chr2_cut_again_equals_val_parquet":
+             "chr2 cut again by the dataset's code against `val.parquet` (every number of table 1)",
+             "validation_genes_vs_report": "table 2, validation genes, against the gene report",
+             "test_genes_vs_report": "table 2, test genes, against the gene report"}
     for k, v in res["checks"].items():
+        if k.startswith("counts_in_"):   # step 21's own counts of the windows it loaded
+            name = (f"table 1, train and early-stopping rows, against `counts` in "
+                    f"`{k[len('counts_in_'):]}`")
+        else:
+            name = names.get(k, k)
         if isinstance(v, dict):
-            md.append(f"- {k.replace('_', ' ')}: " + ("the same" if v["same"] else
+            md.append(f"- {name}: " + ("the same" if v["same"] else
                       f"DIFFERENT {v['differences']}") + f" (`{v['report']}`).")
         else:
-            md.append(f"- {k.replace('_', ' ')}: " + {True: "the same", False: "DIFFERENT",
-                                                       None: "report not found"}[v] + ".")
+            md.append(f"- {name}: " + {True: "the same", False: "DIFFERENT",
+                                       None: "report not found"}[v] + ".")
     with open(OUT / "report.md", "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(md) + "\n")
 
