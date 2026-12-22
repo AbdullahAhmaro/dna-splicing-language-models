@@ -34,9 +34,35 @@ VS Code debugger, on the Windows laptop (CPU, no VPN needed). Script:
      this line (for example into `top_k`). **Shift+F11** steps back out.
 6. The script's printout appears in the **Terminal** at the bottom.
 
-The script uses `02_dna-splicing-pipeline/dna-venv` (set in `.vscode/launch.json`), so there is
-nothing to select. Step 4 (the DNA model) takes about 15 seconds: the model runs in bfloat16 as
-on the cluster, which is slow on this laptop's CPU.
+Step 4 (the DNA model) takes about 15 seconds: the model runs in bfloat16 as on the cluster, which
+is slow on this laptop's CPU.
+
+### Which Python runs the script
+
+Always the project venv, `02_dna-splicing-pipeline/dna-venv` (torch 2.14.1, transformers 4.49.0,
+the cluster's versions). There is nothing to select. Three things pin it:
+
+| how the script is started | what pins it to `dna-venv` | in git? |
+|---|---|---|
+| **F5** with a `debug_one_example` entry | the entry's `"python"` line in `.vscode/launch.json`. It wins over the interpreter VS Code has selected. | yes |
+| the **Debug Python File** button (top right of the editor) | the third entry of `.vscode/launch.json`, "the open file, in dna-venv". Its `"purpose"` line tells VS Code to use it for that button. | yes |
+| the **Run Python File** button (▷, top right), a new terminal, Pylance | the interpreter selected for the workspace. `.vscode/settings.json` sets it to `dna-venv`. | no, a local file: see "Setting up a laptop" |
+
+The status bar (bottom right, when a `.py` file is open) must show **dna-venv**. To check the venv
+from a terminal (PowerShell, in `02_dna-splicing-pipeline`):
+
+```powershell
+dna-venv\Scripts\python.exe -c "import sys, torch, transformers; print(sys.prefix); print(torch.__version__, transformers.__version__)"
+```
+
+It must print the `dna-venv` folder, then `2.14.1+cpu 4.49.0`.
+
+**`No module named torch`** means the script ran in the system Python, not in `dna-venv`. This
+happened in the meeting of 21 Dec 2026. VS Code's log of that day shows why: the ▷ button and the
+Debug Python File button were used, and both took the system Python, because VS Code only finds
+venvs named `.venv` by itself and nothing pinned ours. The F5 entry was not the problem. Both
+buttons are pinned now (rows 2 and 3 of the table). Do not fix this error with `pip install`: that
+puts other versions into the system Python and the script then stops at step 4 with another error.
 
 ## Breakpoints: what to look at, what we should see
 
@@ -172,6 +198,20 @@ dna-venv\Scripts\python.exe -m pip install --timeout 120 -r hpc\requirements-hpc
 ```
 
 VS Code with the **Python** and **Python Debugger** extensions (Microsoft).
+
+**Pin the workspace to the venv** (done on 22 Dec 2026). Make the file `.vscode/settings.json` in
+the repo folder with these lines. Git ignores it (`.vscode/*` in `.gitignore`), so it stays on the
+laptop. On Linux or macOS the path ends in `dna-venv/bin/python`.
+
+```json
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/02_dna-splicing-pipeline/dna-venv/Scripts/python.exe",
+  "python-envs.workspaceSearchPaths": [".venv", "*/.venv", "02_dna-splicing-pipeline/dna-venv"]
+}
+```
+
+The first line selects `dna-venv` for the workspace. The second adds it to the list of
+environments VS Code shows. Close and open VS Code once; the status bar then shows **dna-venv**.
 
 **The model and the genes** are only on the cluster, so they are copied once (VPN on, Git Bash,
 from `02_dna-splicing-pipeline`):

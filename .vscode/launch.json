@@ -1,6 +1,9 @@
 {
   // F5 in VS Code: run the debug script in the debugger (docs/DEBUG_WALKTHROUGH.md).
   // Open the repo folder (dna-splicing-language-models) in VS Code, not a subfolder.
+  // Every entry names its Python ("python"): the project venv, 02_dna-splicing-pipeline/dna-venv.
+  // So the script runs in dna-venv whatever interpreter VS Code has selected. The paths start
+  // at ${workspaceFolder}, so nothing here belongs to one machine.
   "version": "0.2.0",
   "configurations": [
     {
@@ -24,6 +27,24 @@
       "request": "launch",
       "program": "${workspaceFolder}/02_dna-splicing-pipeline/scripts/debug_one_example.py",
       "args": ["--gene", "${input:gene}"],
+      "cwd": "${workspaceFolder}/02_dna-splicing-pipeline",
+      "python": "${workspaceFolder}/02_dna-splicing-pipeline/dna-venv/bin/python",
+      "windows": {
+        "python": "${workspaceFolder}/02_dna-splicing-pipeline/dna-venv/Scripts/python.exe"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {"HF_HUB_DISABLE_SYMLINKS_WARNING": "1", "TOKENIZERS_PARALLELISM": "false"}
+    },
+    {
+      // Used by the "Debug Python File" button at the top right of the editor (not by F5's
+      // list): "purpose" tells VS Code to take this entry for that button. No "program": the
+      // button fills in the open file. Without this entry the button uses the selected
+      // interpreter, which was the system Python on 21 Dec ("No module named torch").
+      "name": "the open file, in dna-venv (the editor's Debug button)",
+      "type": "debugpy",
+      "request": "launch",
+      "purpose": ["debug-in-terminal"],
       "cwd": "${workspaceFolder}/02_dna-splicing-pipeline",
       "python": "${workspaceFolder}/02_dna-splicing-pipeline/dna-venv/bin/python",
       "windows": {
