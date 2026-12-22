@@ -1162,11 +1162,14 @@ def build_per_position(layout):
 PP_TILE_FLANK = 1000          # --tile: bases kept before and after each transcript (as step 22)
 
 
-def build_per_position_tiled(layout, w):
+def build_per_position_tiled(layout, w, only=None):
     """--tile w: back-to-back w-base windows over every MANE gene with an intron (+- PP_TILE_FLANK
     bases), in the gene's direction, labelled exactly as pp_labels does for the 600-base windows.
     Regions of one strand are merged where they overlap, so no base is in two windows of the same
-    strand. Train and validation chromosomes only. Returns ({split: rows}, build info)."""
+    strand. Train and validation chromosomes only. Returns ({split: rows}, build info).
+    only: tile just these chromosomes, a test chromosome too (31_dataset_sizes.py counts the
+    test genes this way and saves nothing). Each chromosome has its own seed, so its windows
+    are the same with and without `only`. The dataset build never passes it."""
     chrom_split = {c: sp for sp, cs in layout.items() for c in cs}
     print("Parsing MANE ...")
     mane = parse_mane()
@@ -1179,7 +1182,7 @@ def build_per_position_tiled(layout, w):
         ex = sorted(t["exons"])
         sites[t["chrom"]].update(s for s, _ in ex[1:])
         sites[t["chrom"]].update(e for _, e in ex[:-1])
-    rows = {"train": [], "val": []}
+    rows = {"train": [], "val": [], "test": []}       # "test" stays empty unless `only` names one
     info = {"window": w, "flank": PP_TILE_FLANK, "regions": 0, "region_bases": 0,
             "transcripts": 0, "windows_skipped_off_chromosome": 0, "windows_skipped_not_ACGT": 0,
             "gencode_transcripts": gc_info["transcripts"]}
@@ -1187,7 +1190,7 @@ def build_per_position_tiled(layout, w):
     for ci, c in enumerate(CHROMS):
         sp = chrom_split.get(c, "train")
         gc = [t for t in genes if t["chrom"] == c]
-        if sp == "test" or not gc:
+        if not gc or (sp == "test" if only is None else c not in only):
             continue
         seq = load_chrom(c)
         L = len(seq)

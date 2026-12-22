@@ -1335,3 +1335,72 @@ On chr2: 0.9650 / 0.9655, against 0.9639 / 0.9653 for the final model's seed 0: 
 to +0.0036) / +0.0001 (−0.0025 to +0.0026). With a stage-1 head trained for 2 epochs instead of
 20, this cannot separate the effect of the longer windows from the damage of the collapse. I3 is
 run again on the I4 recipe (`configs/i3b_*`, jobs 89601–89604) with a healthy stage 1.
+
+# Training curves and dataset sizes (22 Dec 2026)
+
+Tasks from the meeting of 21 Dec. No experiment was run again for this.
+
+## Training curves of every run (`scripts/30_training_curves.py`)
+
+```bash
+python scripts/30_training_curves.py                        # laptop or cluster, seconds, no GPU
+python scripts/30_training_curves.py --verify-checkpoints   # also compare with every head.pt
+```
+
+One figure per run in `results/figures/curves/<run>.png`: loss per epoch (train and validation)
+and top-k per epoch, with a dashed line at the epoch whose weights were kept. The numbers of all
+runs are in `results/figures/curves/README.md`. 23 runs have a figure; `e3_check_bf16` has none
+(it was only scored, 0 epochs).
+
+**Where the numbers come from.** Step 21 keeps one row per epoch and saves the same list twice:
+in `results/<run>/runs.json` (`history`, in git) and in the run's checkpoint `head.pt`
+(`history`, on the cluster). The script reads `runs.json`. For `e3_lora6000`, the one checkpoint
+on the laptop, the two lists are equal (`--verify-checkpoints`).
+
+**What one row holds** (all runs before 22 Dec 2026): `epoch`; `train_loss` (mean over the epoch,
+while the weights change, dropout on); `val_loss` (after the epoch, dropout off);
+`val_top_k_donor` and `val_top_k_acceptor` (top-k over all letters of the validation windows,
+after the epoch); `seconds`. Nothing else.
+
+- **Train top-k per epoch was never measured**, so the old figures show validation top-k only.
+  It cannot be made now without training again: only the kept epoch's weights were saved.
+- **Losses were saved with 5 decimals.** The best runs have losses near 0.00007, so their loss
+  curves move in steps of one digit.
+- **Validation = the chr2 windows of early stopping** (3,200 windows in the 6,000-letter runs).
+  No test window or test gene is read. This top-k is over windows; the reports' top-k is per gene (step 22).
+
+**Added to step 21, for future runs only** (`--train-sample-bases`, on by default). After every
+epoch a fixed, seeded sample of training windows is scored exactly like the validation windows
+(same number of letters: 3,200 windows in a 6,000-letter run). Each row gets `train_sample_loss`,
+`train_sample_top_k_donor` and `train_sample_top_k_acceptor`, and the figures then show train
+and validation top-k side by side. Losses are now saved with 7 decimals. The sample is only
+scored (no gradient, dropout off, its own random numbers). Checked on the laptop CPU with a tiny
+made-up dataset: with the sample on and off, the train loss, validation loss and validation
+top-k of every epoch are identical. Cost: one more scoring pass per epoch, the size of the
+validation pass. **Still to do:** a smoke run on the cluster (it could not be reached on 22 Dec).
+
+**What the curves show** (numbers in `results/figures/curves/README.md`):
+
+- One "epoch" is 29,713 windows, 19.3% of the 153,657 train windows. One pass over the train
+  windows is 5.2 epochs.
+- **Fine-tuned runs start to fit the windows they have seen.** The train loss falls in one step
+  when the second pass begins (epoch 6): `i4_500m_lora6000` 0.00010 → 0.00007,
+  `e4_500m_full6000` 0.00012 → 0.00009, `v2_500m_lora6000` 0.00010 → 0.00009. The validation loss
+  does not make that step. In `i4_500m_lora6000` it is lowest at epochs 9–10 (0.00007) and rises
+  to 0.00008 at epochs 11–12 while the train loss goes on down to 0.00004.
+- **The gap at the kept epoch is small:** `i4_500m_lora6000` train 0.00006, validation 0.00007.
+  The train loss is measured with dropout on and while the weights move, so the real gap is a
+  little larger than these two numbers show. The new train sample will measure it.
+- **Frozen runs** (stage 1) have train and validation loss close together for 20–40 epochs
+  (4–8 passes), e.g. `e4_500m_unet6000` 0.00017 / 0.00016 at its last epoch.
+
+## Dataset sizes (`scripts/31_dataset_sizes.py`, `docs/DATASET.md`)
+
+`docs/DATASET.md` has the tables: genes, 6,000-letter windows, letters, donor and acceptor sites
+and the share of "none" letters, for train, validation and test. Its numbers are read from the
+files the pipeline wrote when it built and scored the data. `scripts/31_dataset_sizes.py`
+(`hpc/dataset_sizes.sbatch`) counts everything again from the data files and the genome and
+checks itself against those files. It also cuts the test chromosomes the way the dataset was cut
+and counts the windows, without saving them: for this `16_genome_dataset.build_per_position_tiled`
+got an optional `only` argument (the dataset build does not use it, its output is unchanged).
+**Still to do:** run it on the cluster.
