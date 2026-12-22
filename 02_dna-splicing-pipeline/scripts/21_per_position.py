@@ -43,6 +43,11 @@ are left out. --class-weight gives none/acceptor/donor weights (default 1,1,1).
 Training: 03_train_head's recipe: Adam lr 1e-3, batch 128 windows, early stopping on validation
 loss (patience 20, at most --max-epochs epochs), best weights kept; validation = the val split
 (chr2). A loss curve is drawn.
+Per epoch the run keeps one row ("history" in runs.json and in head.pt; curves: step 30): the
+train loss during the epoch, the validation loss and top-k after it, and, since 22 Dec 2026,
+the loss and top-k on a fixed sample of training windows after it (--train-sample-bases;
+default: as many letters as the validation windows). The sample is only scored (no gradient,
+dropout off, its own random numbers), so it does not change the training.
 
 Scoring (test chromosomes chr1, chr3, chr20, chr21):
   windows  top-k per class: k = true bases of that class in all test windows; the k bases with
@@ -767,6 +772,11 @@ def parse_args(argv=None):
                     help="letters per training batch (default 76,800 = 128 windows of 600)")
     ap.add_argument("--val-bases", type=int, help="validation letters (default: all val windows; "
                     "less: a seeded subset of whole data windows)")
+    ap.add_argument("--train-sample-bases", type=int,
+                    help="letters of a fixed, seeded sample of training windows that is scored "
+                         "after every epoch, like the validation windows: train loss and train "
+                         "top-k per epoch (default: as many letters as the validation windows; "
+                         "0 = off, as every run before 22 Dec 2026)")
     ap.add_argument("--head", default="mlp", choices=sorted(HEADS),
                     help="mlp: per-token MLP (first run); unet: 1-D U-Net over the tokens (E2); "
                          "mlp_big: per-token MLP with the U-Net's number of weights (E2 control)")
@@ -938,11 +948,21 @@ def main():
     w_t = torch.tensor(w)
     n_norm = min(max(1, round(NORM_WINDOWS * TOKENS / T)), n_train)   # 102,400 tokens
     nb_fwd = max(1, 256 * WINDOW // W)
+    # A fixed sample of training windows, scored after every epoch exactly as the validation
+    # windows are (same letters by default), so train and validation top-k can be compared. It
+    # takes no part in training: its own random numbers, no gradient, dropout off.
+    ts_bases = y["val"].size if args.train_sample_bases is None else args.train_sample_bases
+    n_ts = min(n_train, max(1, round(ts_bases / W))) if ts_bases > 0 else 0
+    if n_ts:
+        ts = np.sort(np.random.default_rng([args.seed, 9]).choice(n_train, n_ts, replace=False))
+        ids_ts, y_ts = ids["train"][torch.from_numpy(ts)], y["train"][ts]
     print(f"training: {per_epoch:,} windows ({per_epoch * W:,} letters) per epoch, batches of "
           f"{bsz} windows ({bsz * W:,} letters)"
           + (f" in passes of {mb} (gradients added up)" if mb < bsz else "")
           + f", validation {len(y['val']):,} windows ({y['val'].size:,} letters), min delta "
-          f"{args.min_delta}", flush=True)
+          f"{args.min_delta}"
+          + (f", train sample {n_ts:,} windows ({n_ts * W:,} letters) scored after every epoch"
+             if n_ts else ", no train sample"), flush=True)
     if args.score_only:
         ck = torch.load(head_path, map_location=dev)
         if ck.get("window", WINDOW) != W or ck.get("head", "mlp") != args.head \
@@ -1043,9 +1063,16 @@ def main():
             Pv = predict(head, bb, ids["val"], torch)
             vl = loss_sums(Pv, y["val"], w, args.focal_gamma)
             vt = {c: topk_windows(Pv, y["val"], c)["top_k"] for c in COL}
-            h = {"epoch": ep, "train_loss": round(tot / nb, 5), "val_loss": round(vl, 5),
-                 "val_top_k_donor": vt["donor"], "val_top_k_acceptor": vt["acceptor"],
-                 "seconds": round(time.time() - t0, 1)}
+            h = {"epoch": ep, "train_loss": round(tot / nb, 7), "val_loss": round(vl, 7),
+                 "val_top_k_donor": vt["donor"], "val_top_k_acceptor": vt["acceptor"]}
+            if n_ts:                    # the fixed train sample, scored as the validation windows
+                Pt = predict(head, bb, ids_ts, torch)
+                tt = {c: topk_windows(Pt, y_ts, c)["top_k"] for c in COL}
+                h.update(train_sample_loss=round(loss_sums(Pt, y_ts, w, args.focal_gamma), 7),
+                         train_sample_top_k_donor=tt["donor"],
+                         train_sample_top_k_acceptor=tt["acceptor"])
+                del Pt
+            h["seconds"] = round(time.time() - t0, 1)
             hist.append(h)
             if vl < best["val_loss"] - args.min_delta:
                 best = {"val_loss": vl, "epoch": ep, "val_top_k": vt}
@@ -1055,9 +1082,11 @@ def main():
                 since += 1
             mem = (f", peak GPU memory {torch.cuda.max_memory_allocated(dev) / 2**30:.1f} GB"
                    if dev.type == "cuda" else "")
-            print(f"  epoch {ep:3d}  train loss {h['train_loss']:.5f}  val loss {vl:.5f}  val "
-                  f"top-k donor {vt['donor']}  acceptor {vt['acceptor']}  ({h['seconds']:.0f}s{mem})",
-                  flush=True)
+            print(f"  epoch {ep:3d}  train loss {h['train_loss']:.7f}  val loss {vl:.7f}  val "
+                  f"top-k donor {vt['donor']}  acceptor {vt['acceptor']}"
+                  + (f"  train-sample loss {h['train_sample_loss']:.7f}  top-k donor "
+                     f"{tt['donor']}  acceptor {tt['acceptor']}" if n_ts else "")
+                  + f"  ({h['seconds']:.0f}s{mem})", flush=True)
             if since >= args.patience:
                 print(f"  early stop at epoch {ep}; restoring epoch {best['epoch']}")
                 break
@@ -1105,7 +1134,8 @@ def main():
            "windows_per_epoch": per_epoch, "letters_per_epoch": per_epoch * W,
            "batch_windows": bsz, "letters_per_batch": bsz * W, "min_delta": args.min_delta,
            "micro_batch_windows": mb, "dna_model": MODEL_NAME,
-           "val_bases_wanted": args.val_bases, "max_epochs": args.max_epochs,
+           "val_bases_wanted": args.val_bases, "train_sample_windows": int(n_ts),
+           "max_epochs": args.max_epochs,
            "recipe": f"Adam lr 1e-3, batch {bsz} windows of {W:,} letters, cross-entropy per base "
                      f"(ignore -100), {per_epoch:,} windows per epoch, early stopping on val loss "
                      f"(patience {args.patience}, min delta {args.min_delta}, at most "

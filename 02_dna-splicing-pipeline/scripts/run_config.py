@@ -37,6 +37,8 @@ A config file has these parts, and every key must be there (null = step 21's def
       seed: 0
       # optional (improvements round): lr_schedule constant|cosine, warmup_steps, clip_frozen,
       # focal_gamma; left out = constant, 0, false, 0 (cross-entropy)
+      # optional: train_sample_bases, letters of the fixed train sample scored after every epoch
+      # (left out = as many as the validation letters; 0 = off)
 
 Arguments given on the command line after --config override the file (e.g. --smoke, --run).
 """
@@ -57,11 +59,12 @@ SECTIONS = {
 MODEL_KEYS = ["hub", "revision", "max_tokens", "name"]
 # optional keys (improvements round, Dec 2026); left out = the earlier behaviour
 OPTIONAL = {"training": {"lr_schedule": "lr_schedule", "warmup_steps": "warmup_steps",
-                         "clip_frozen": "clip_frozen", "focal_gamma": "focal_gamma"}}
+                         "clip_frozen": "clip_frozen", "focal_gamma": "focal_gamma",
+                         "train_sample_bases": "train_sample_bases"}}
 # the types step 21's command line gives these arguments (so a config run records the same values)
 FLOATS = {"min_delta", "lr_backbone", "wd_backbone", "clip", "focal_gamma"}
 INTS = {"window", "lora_rank", "max_epochs", "patience", "epoch_bases", "batch_bases",
-        "val_bases", "micro_batch", "seed", "warmup_steps"}
+        "val_bases", "micro_batch", "seed", "warmup_steps", "train_sample_bases"}
 
 
 def load(path):
