@@ -24,8 +24,14 @@ Each figure: loss per epoch (left) and top-k per epoch (right); the dashed line 
 | [e4_500m_unet6000](e4_500m_unet6000.png) | NT-v2-500M, frozen + U-Net head | 20 | 20 | 0.00017 | 0.00016 | 0.9349 | 0.9221 | 0.00017 | 0.00016 | no |
 | [i3_500m_lora12282](i3_500m_lora12282.png) | NT-v2-500M, LoRA + U-Net head | 8 | 4 | 0.00010 | 0.00007 | 0.9605 | 0.9698 | 0.00008 | 0.00009 | no |
 | [i3_500m_unet12282](i3_500m_unet12282.png) | NT-v2-500M, frozen + U-Net head | 7 | 2 | 0.00033 | 0.00020 | 0.9235 | 0.9169 | 0.00098 | 0.00045 | no |
+| [i3b_500m_lora12282](i3b_500m_lora12282.png) | NT-v2-500M, LoRA + U-Net head | 12 | 11 | 0.00004 | 0.00005 | 0.9730 | 0.9762 | 0.00003 | 0.00005 | no |
+| [i3b_500m_unet12282](i3b_500m_unet12282.png) | NT-v2-500M, frozen + U-Net head | 40 | 30 | 0.00009 | 0.00011 | 0.9432 | 0.9456 | 0.00009 | 0.00011 | no |
 | [i4_500m_lora6000](i4_500m_lora6000.png) | NT-v2-500M, LoRA + U-Net head | 12 | 10 | 0.00006 | 0.00007 | 0.9702 | 0.9660 | 0.00004 | 0.00008 | no |
 | [i4_500m_unet6000](i4_500m_unet6000.png) | NT-v2-500M, frozen + U-Net head | 40 | 36 | 0.00012 | 0.00015 | 0.9386 | 0.9250 | 0.00012 | 0.00015 | no |
+| [i5b_500m_lora_letters6000](i5b_500m_lora_letters6000.png) | NT-v2-500M, LoRA + letter-level U-Net head | 12 | 10 | 0.00005 | 0.00007 | 0.9695 | 0.9653 | 0.00003 | 0.00007 | no |
+| [i5b_500m_unetletters6000](i5b_500m_unetletters6000.png) | NT-v2-500M, frozen + letter-level U-Net head | 40 | 36 | 0.00010 | 0.00013 | 0.9390 | 0.9283 | 0.00010 | 0.00013 | no |
+| [i6b_focal2_lora6000](i6b_focal2_lora6000.png) | NT-v2-500M, LoRA + U-Net head | 12 | 10 | 0.00002 | 0.00002 | 0.9695 | 0.9653 | 0.00001 | 0.00002 | no |
+| [i6b_w155_lora6000](i6b_w155_lora6000.png) | NT-v2-500M, LoRA + U-Net head | 12 | 10 | 0.00017 | 0.00023 | 0.9691 | 0.9634 | 0.00011 | 0.00025 | no |
 | [per_position](per_position.png) | NT-v2-50M, frozen + MLP head | 30 | 10 | 0.00571 | 0.00551 | 0.7082 | 0.6036 | 0.00543 | 0.00548 | no |
 | [v2_500m_lora6000](v2_500m_lora6000.png) | NT-v2-500M, LoRA + U-Net head | 12 | 9 | 0.00009 | 0.00010 | 0.9572 | 0.9605 | 0.00007 | 0.00014 | no |
 | [v3_500m_full6000_s1](v3_500m_full6000_s1.png) | NT-v2-500M, all weights fine-tuned + U-Net head | 7 | 3 | 0.00014 | 0.00009 | 0.9549 | 0.9507 | 0.00009 | 0.00009 | no |

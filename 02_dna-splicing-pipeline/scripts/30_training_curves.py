@@ -39,6 +39,7 @@ line = the epoch whose weights were kept) and README.md (one row per run, the sa
 
 import argparse
 import json
+import math
 
 import numpy as np
 
@@ -105,7 +106,7 @@ def draw(run, path):
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib.ticker import FuncFormatter, LogLocator, MaxNLocator
+    from matplotlib.ticker import FuncFormatter, LogLocator, MaxNLocator, MultipleLocator
 
     h, kept, r = run["history"], run["best_epoch"], run["info"]
     ep = np.array([e["epoch"] for e in h])
@@ -179,6 +180,13 @@ def draw(run, path):
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.5f}".rstrip("0")))
         ax.set_ylabel("Loss per letter (log scale)")
     else:
+        # ticks at steps of 1, 2 or 5 units of a decimal place, never finer than the 5th
+        # decimal, so two ticks never print the same 5-decimal label
+        lo, hi = ax.get_ylim()
+        step = max((hi - lo) / 7, 1e-5)
+        mag = 10 ** math.floor(math.log10(step))
+        step = next(m * mag for m in (1, 2, 5, 10) if m * mag >= step * (1 - 1e-9))
+        ax.yaxis.set_major_locator(MultipleLocator(step))
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.5f}"))
     headroom(ax)
     legend(ax)
