@@ -1349,13 +1349,16 @@ python scripts/30_training_curves.py --verify-checkpoints   # also compare with 
 
 One figure per run in `results/figures/curves/<run>.png`: loss per epoch (train and validation)
 and top-k per epoch, with a dashed line at the epoch whose weights were kept. The numbers of all
-runs are in `results/figures/curves/README.md`. 23 runs have a figure; `e3_check_bf16` has none
-(it was only scored, 0 epochs).
+runs are in `results/figures/curves/README.md`. 29 runs have a figure: every trained run on the
+cluster. `e3_check_bf16` has none (it was only scored, 0 epochs); `i5_*` and `i6_*` only had
+smoke runs (their real runs are `i5b_*` and `i6b_*`). The training records of the six newest runs
+(`results/i3b_*`, `i5b_*`, `i6b_*`: `runs.json`, `report.md`, loss curve) were fetched for this;
+their gene scores on chr2 and their verdicts are not written up here.
 
 **Where the numbers come from.** Step 21 keeps one row per epoch and saves the same list twice:
 in `results/<run>/runs.json` (`history`, in git) and in the run's checkpoint `head.pt`
-(`history`, on the cluster). The script reads `runs.json`. For `e3_lora6000`, the one checkpoint
-on the laptop, the two lists are equal (`--verify-checkpoints`).
+(`history`, on the cluster). The script reads `runs.json`. On the cluster the two lists are equal
+for all 29 runs (`--verify-checkpoints`, 22 Dec 2026).
 
 **What one row holds** (all runs before 22 Dec 2026): `epoch`; `train_loss` (mean over the epoch,
 while the weights change, dropout on); `val_loss` (after the epoch, dropout off);
@@ -1377,7 +1380,14 @@ and validation top-k side by side. Losses are now saved with 7 decimals. The sam
 scored (no gradient, dropout off, its own random numbers). Checked on the laptop CPU with a tiny
 made-up dataset: with the sample on and off, the train loss, validation loss and validation
 top-k of every epoch are identical. Cost: one more scoring pass per epoch, the size of the
-validation pass. **Still to do:** a smoke run on the cluster (it could not be reached on 22 Dec).
+validation pass.
+
+Smoke run on the cluster (job 132005, not a result): `configs/e2_unet6000.yaml --smoke --no-test
+--run trainsample_check`, frozen NT-v2-50M + U-Net, 2 epochs, 25 sample windows. Every row has
+the three new numbers, and `runs.json` has `train_sample_windows`. Peak GPU memory 4.1 GB, as
+`e2_mlp_big` before. It ran on an RTX 3070: the L40S node took no new jobs on 22 Dec (state
+"draining", reason "Prolog error"), and LoRA needs about 20 GB. **Still to do:** a LoRA smoke run
+on an L40S before the next real run.
 
 **What the curves show** (numbers in `results/figures/curves/README.md`):
 
@@ -1403,4 +1413,12 @@ files the pipeline wrote when it built and scored the data. `scripts/31_dataset_
 checks itself against those files. It also cuts the test chromosomes the way the dataset was cut
 and counts the windows, without saving them: for this `16_genome_dataset.build_per_position_tiled`
 got an optional `only` argument (the dataset build does not use it, its output is unchanged).
-**Still to do:** run it on the cluster.
+
+It ran on the cluster on 22 Dec 2026 (job 132037, 66 seconds, about 4 GB of memory). Its four checks
+all say "the same": chr2 cut again gives `val.parquet`'s numbers, the train and early-stopping
+counts equal step 21's, and the validation and test genes equal the gene reports.
+
+**Found on the way:** the windows of two close genes of one strand overlap. 4,958,888 train
+letters (0.54%) are in two windows, and 1,231 of the 133,465 donor labels are a site counted
+twice. It is inside one split (no leak) and does not touch the gene scores of step 22. The
+numbers per split are in `docs/DATASET.md`.

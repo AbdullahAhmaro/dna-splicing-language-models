@@ -1,0 +1,154 @@
+{
+  "generated_utc": "2026-12-22T16:52:41+00:00",
+  "command": "python scripts/31_dataset_sizes.py",
+  "data": "per_position_tiled6000_80_20",
+  "val_bases": 19197600,
+  "seed": 0,
+  "tiled_windows": {
+    "train": {
+      "chromosomes": [
+        "chr4",
+        "chr5",
+        "chr6",
+        "chr7",
+        "chr8",
+        "chr9",
+        "chr10",
+        "chr11",
+        "chr12",
+        "chr13",
+        "chr14",
+        "chr15",
+        "chr16",
+        "chr17",
+        "chr18",
+        "chr19",
+        "chr22",
+        "chrX",
+        "chrY"
+      ],
+      "genes": 13419,
+      "windows": 153657,
+      "letters_per_window": 6000,
+      "letters": 921942000,
+      "donors": 133465,
+      "acceptors": 133322,
+      "ignored": 1246237,
+      "none": 920428976,
+      "none_share": 0.9983588729008983,
+      "windows_without_a_site": 85207,
+      "letters_in_two_windows": 4958888,
+      "different_donor_places": 132234,
+      "different_acceptor_places": 132208
+    },
+    "val": {
+      "chromosomes": [
+        "chr2"
+      ],
+      "genes": 1178,
+      "windows": 17242,
+      "letters_per_window": 6000,
+      "letters": 103452000,
+      "donors": 14337,
+      "acceptors": 14311,
+      "ignored": 120104,
+      "none": 103303248,
+      "none_share": 0.9985621157638325,
+      "windows_without_a_site": 9688,
+      "letters_in_two_windows": 434906,
+      "different_donor_places": 14226,
+      "different_acceptor_places": 14218
+    },
+    "val_early_stopping": {
+      "chromosomes": [
+        "chr2"
+      ],
+      "genes": 874,
+      "windows": 3200,
+      "letters_per_window": 6000,
+      "letters": 19200000,
+      "donors": 2689,
+      "acceptors": 2707,
+      "ignored": 23710,
+      "none": 19170894,
+      "none_share": 0.9984840625,
+      "windows_without_a_site": 1786,
+      "letters_in_two_windows": 10636,
+      "different_donor_places": 2682,
+      "different_acceptor_places": 2699
+    },
+    "test": {
+      "chromosomes": [
+        "chr1",
+        "chr3",
+        "chr20",
+        "chr21"
+      ],
+      "genes": 3553,
+      "windows": 41417,
+      "letters_per_window": 6000,
+      "letters": 248502000,
+      "donors": 36418,
+      "acceptors": 36370,
+      "ignored": 327862,
+      "none": 248101350,
+      "none_share": 0.9983877393340899,
+      "windows_without_a_site": 22635,
+      "letters_in_two_windows": 1308927,
+      "different_donor_places": 36148,
+      "different_acceptor_places": 36156
+    }
+  },
+  "scored_genes": {
+    "val": {
+      "chromosomes": [
+        "chr2"
+      ],
+      "genes_with_an_intron": 1178,
+      "genes_scored": 1175,
+      "skipped_off_chromosome": 0,
+      "skipped_not_ACGT": 3,
+      "scan_windows": 31690,
+      "letters_read": 96789822,
+      "letters_scored": 94343484,
+      "donors": 14220,
+      "acceptors": 14220,
+      "none_share_of_scored_letters": 0.9996985483385371
+    },
+    "test": {
+      "chromosomes": [
+        "chr1",
+        "chr3",
+        "chr20",
+        "chr21"
+      ],
+      "genes_with_an_intron": 3553,
+      "genes_scored": 3546,
+      "skipped_off_chromosome": 0,
+      "skipped_not_ACGT": 7,
+      "scan_windows": 73949,
+      "letters_read": 227130535,
+      "letters_scored": 219627139,
+      "donors": 36103,
+      "acceptors": 36103,
+      "none_share_of_scored_letters": 0.9996712337085081
+    }
+  },
+  "checks": {
+    "chr2_cut_again_equals_val_parquet": true,
+    "validation_genes_vs_report": {
+      "report": "results/i4_500m_lora6000_valgenes/genes.json",
+      "report_window": 6000,
+      "same": true,
+      "differences": {}
+    },
+    "test_genes_vs_report": {
+      "report": "results/v2_500m_lora6000_genes/genes.json",
+      "report_window": 6000,
+      "same": true,
+      "differences": {}
+    },
+    "counts_in_results/v2_500m_lora6000/runs.json": true
+  },
+  "seconds": 66.4
+}
