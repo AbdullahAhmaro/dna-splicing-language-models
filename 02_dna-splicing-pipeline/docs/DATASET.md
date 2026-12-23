@@ -1,5 +1,15 @@
 # The dataset in numbers
 
+## For the advisor: genes and windows
+
+- **A gene** is one MANE transcript with at least one intron, read from its first to its last
+  letter. Train has **13,419 genes** (14,597 with validation). This is the "about 14,000".
+- **A window** is a piece of 6,000 letters cut from a gene, and one training example. The 13,419
+  train genes are cut into **153,657 windows**, about 11 per gene: a gene with its flank is about
+  69,000 letters long on average.
+- **The model trains on windows and is scored on genes:** it learns from the 153,657 train
+  windows, and its top-k is counted over the 1,175 validation genes and the 3,546 test genes.
+
 Train, validation and test of the per-position model: how many genes, windows, letters and splice
 sites. Dataset: `per_position_tiled6000_80_20` (MANE Select genes of GRCh38, cut into 6,000-letter
 windows). How it is built and labelled: `results/genome_dataset_per_position_tiled6000_80_20.md`.
