@@ -1500,44 +1500,54 @@ numbers per split are in `docs/DATASET.md`.
 
 # Learning-curve test: does more training data help? (prepared 23 Dec 2026, not run)
 
-**Changed on 23 Dec 2026, before any run: the draw is by whole genes, not by windows**
-(`train_gene_fraction` in the configs, step 21 `--train-gene-fraction`). The text below still
-describes the window draw; the next commit rewrites it and gives the genes and windows of each
-share (`scripts/32_gene_shares.py`).
-
-**Question.** Does the final recipe still get better when it gets more train windows? If it does
+**Question.** Does the final recipe still get better when it gets more train genes? If it does
 not, a training set 10 times bigger is unlikely to pay. This section, the four config files and
 the rule below were committed **before any run**.
 
+**The draw is by whole genes** (changed on 23 Dec 2026, before any run; the first version of this
+section drew single windows, and no run used it). A bigger training set would bring new genes, so
+the test leaves whole genes out.
+
 **The runs.** The final recipe (NT-v2-500M, stage 1 frozen + U-Net, stage 2 LoRA, I4 recipe,
-seed 0) trained on a part of the train windows. The 100% point is I4 itself.
+seed 0) trained on a share of the train genes. The 100% point is I4 itself.
 
-| share of the train windows | train windows | stage 1 | stage 2 |
-|---|---:|---|---|
-| 25% | 38,414 | `configs/lc25_500m_unet6000.yaml` | `configs/lc25_500m_lora6000.yaml` |
-| 50% | 76,828 | `configs/lc50_500m_unet6000.yaml` | `configs/lc50_500m_lora6000.yaml` |
-| 100% | 153,657 | `i4_500m_unet6000` (done) | `i4_500m_lora6000` (done) |
+| share of the train genes | genes | windows | share of the windows | stage 1 | stage 2 |
+|---|---:|---:|---:|---|---|
+| 25% | 3,356 | 37,828 | 24.6% | `configs/lc25_500m_unet6000.yaml` | `configs/lc25_500m_lora6000.yaml` |
+| 50% | 6,710 | 75,200 | 48.9% | `configs/lc50_500m_unet6000.yaml` | `configs/lc50_500m_lora6000.yaml` |
+| 100% | 13,419 | 153,657 | 100% | `i4_500m_unet6000` (done) | `i4_500m_lora6000` (done) |
 
-- **One change.** Each config is its I4 config with one more line, `train_fraction` (step 21
-  `--train-fraction`). Stage 2 starts from the stage-1 head of the same share, so no stage sees
-  more than its share.
-- **Which windows.** One seeded order of the 153,657 train windows (seed 0); a share takes its
-  beginning. So the 25% windows are inside the 50%.
+The genes and windows of each share were counted on the train data with step 21's own draw
+(`scripts/32_gene_shares.py`, job 134427, 33 seconds, no model; `results/lc_gene_shares/`).
+
+- **One change.** Each config is its I4 config with one more line, `train_gene_fraction` (step 21
+  `--train-gene-fraction`). Stage 2 starts from the stage-1 head of the same share, so no stage
+  sees more than its share.
+- **Which genes.** One seeded order of the train genes (seed 0); a share takes its beginning. So
+  the 25% genes are inside the 50%. A drawn gene comes with all its windows.
+- **Genes that touch are drawn together.** Two genes are one group if they share a window or if
+  their windows share letters (the windows of close genes overlap, `docs/DATASET.md`). The 13,419
+  genes make 11,269 groups: 9,796 genes stand alone, 3,623 are in groups of 2 or more (the largest
+  has 22). The order above is an order of groups. So no gene is cut, and no letter of a kept
+  window is in a window that is left out: a gene that is left out is not seen at all.
+- **Counted, not assumed** (`results/lc_gene_shares/report.md`): genes cut 0, letters shared with
+  left-out windows 0, the 25% inside the 50%: yes.
 - **Everything else as I4.** The same letters per epoch (29,713 windows), per batch and in
   validation, the same epochs and learning-rate schedule. So every run takes the same number of
-  steps; a smaller set is passed over more often (one pass = 1.3 epochs at 25%, 2.6 at 50%, 5.2
-  at 100%).
+  steps; a smaller set is passed over more often (one pass = 1.27 epochs at 25%, 2.53 at 50%,
+  5.17 at 100%).
 - **Scored on chr2 only.** Early stopping on the same 3,200 chr2 windows, then the 1,175 chr2
   genes (step 22 `--split val`, `hpc/pp_variant.sbatch`). Step 21 runs with `--no-test`. No test
   window and no test gene is read.
-- **Checked on the laptop** (made-up data, CPU): `--train-fraction 1` gives the same numbers as
-  the code before, and the draws are 38,414 and 76,828 windows with the 25% inside the 50%.
+- **Checked on the laptop** (made-up data, CPU): without the option, and with
+  `--train-gene-fraction 1`, step 21 gives the same numbers as the code of 22 Dec. A made-up file
+  with known gene groups gives the expected groups and shares.
 
 **What is compared** (step 24 `--split val`: paired, 2,000 bootstrap samples of genes). The
 verdict is on stage 2, the final model. Stage 1 is reported, not judged.
 
-- **Step A, 50% → 100%:** `i4_500m_lora6000` against `lc50_500m_lora6000`.
-- **Step B, 25% → 50%:** `lc50_500m_lora6000` against `lc25_500m_lora6000`.
+- **Step A, 50% → 100% of the genes:** `i4_500m_lora6000` against `lc50_500m_lora6000`.
+- **Step B, 25% → 50% of the genes:** `lc50_500m_lora6000` against `lc25_500m_lora6000`.
 
 **The rule for reading the result.**
 
@@ -1557,9 +1567,10 @@ verdict is on stage 2, the final model. Stage 1 is reported, not judged.
 5. **A broken run is not a point of the curve.** If a stage 1 collapses (rule of 11 Dec), the run
    is made again with the same config under a new run name, and the first result stays.
 
-**Limits, said in advance.** (a) One seed per point. (b) The draw is by windows, so the 25% run
-still sees a part of almost every gene. A bigger set would bring new genes, which can help more
-or less than more windows of the same genes. (c) It measures more human data of the same kind,
+**Limits, said in advance.** (a) One seed per point: one draw of genes and one training seed.
+(b) The shares are 25% and 50% of the genes; their windows are 24.6% and 48.9%, because genes
+differ in length. (c) The genes that are left out are human genes of the same chromosomes, and
+some are relatives of genes that are kept. So this measures more human genes of the same kind,
 not other species. (d) I4 ran before step 21 scored a train sample each epoch; that scoring does
 not change the training (checked on 22 Dec).
 
@@ -1570,7 +1581,7 @@ and 9.2 h for stage 2, for two shares: about 41 GPU-hours, or about 21 hours wit
 ```bash
 # 0. the gate: a LoRA smoke run of the new code on an L40S (not a result)
 hpc/submit.sh -p l40s hpc/per_position.sbatch --config configs/i4_500m_lora6000.yaml \
-    --smoke --no-test --run lc_smoke_lora --train-fraction 0.25
+    --smoke --no-test --run lc_smoke_lora --train-gene-fraction 0.25
 # 1. stage 1, both shares at once (2 L40S): smoke runs, then the real runs
 hpc/submit.sh hpc/pp_variant.sbatch configs/lc25_500m_unet6000.yaml --smoke
 hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_unet6000.yaml --smoke
