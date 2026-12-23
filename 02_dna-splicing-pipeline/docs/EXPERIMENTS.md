@@ -1497,3 +1497,88 @@ counts equal step 21's, and the validation and test genes equal the gene reports
 letters (0.54%) are in two windows, and 1,231 of the 133,465 donor labels are a site counted
 twice. It is inside one split (no leak) and does not touch the gene scores of step 22. The
 numbers per split are in `docs/DATASET.md`.
+
+# Learning-curve test: does more training data help? (prepared 23 Dec 2026, not run)
+
+**Question.** Does the final recipe still get better when it gets more train windows? If it does
+not, a training set 10 times bigger is unlikely to pay. This section, the four config files and
+the rule below were committed **before any run**.
+
+**The runs.** The final recipe (NT-v2-500M, stage 1 frozen + U-Net, stage 2 LoRA, I4 recipe,
+seed 0) trained on a part of the train windows. The 100% point is I4 itself.
+
+| share of the train windows | train windows | stage 1 | stage 2 |
+|---|---:|---|---|
+| 25% | 38,414 | `configs/lc25_500m_unet6000.yaml` | `configs/lc25_500m_lora6000.yaml` |
+| 50% | 76,828 | `configs/lc50_500m_unet6000.yaml` | `configs/lc50_500m_lora6000.yaml` |
+| 100% | 153,657 | `i4_500m_unet6000` (done) | `i4_500m_lora6000` (done) |
+
+- **One change.** Each config is its I4 config with one more line, `train_fraction` (step 21
+  `--train-fraction`). Stage 2 starts from the stage-1 head of the same share, so no stage sees
+  more than its share.
+- **Which windows.** One seeded order of the 153,657 train windows (seed 0); a share takes its
+  beginning. So the 25% windows are inside the 50%.
+- **Everything else as I4.** The same letters per epoch (29,713 windows), per batch and in
+  validation, the same epochs and learning-rate schedule. So every run takes the same number of
+  steps; a smaller set is passed over more often (one pass = 1.3 epochs at 25%, 2.6 at 50%, 5.2
+  at 100%).
+- **Scored on chr2 only.** Early stopping on the same 3,200 chr2 windows, then the 1,175 chr2
+  genes (step 22 `--split val`, `hpc/pp_variant.sbatch`). Step 21 runs with `--no-test`. No test
+  window and no test gene is read.
+- **Checked on the laptop** (made-up data, CPU): `--train-fraction 1` gives the same numbers as
+  the code before, and the draws are 38,414 and 76,828 windows with the 25% inside the 50%.
+
+**What is compared** (step 24 `--split val`: paired, 2,000 bootstrap samples of genes). The
+verdict is on stage 2, the final model. Stage 1 is reported, not judged.
+
+- **Step A, 50% → 100%:** `i4_500m_lora6000` against `lc50_500m_lora6000`.
+- **Step B, 25% → 50%:** `lc50_500m_lora6000` against `lc25_500m_lora6000`.
+
+**The rule for reading the result.**
+
+1. **More data still helps** if step A is a gain of at least 0.005 (mean of donors and acceptors)
+   with both 95% intervals above 0. This is the bar of the improvements round: each point is one
+   seed, and two seeds of one recipe differ by up to 0.005. Then the three points are run again
+   with seeds 1 and 2 before any bigger training set is built.
+2. **No sign that more data helps** if step A is under 0.005, or one of its intervals includes 0.
+   Then we do not build a bigger training set now. If step A is clear (both intervals above 0)
+   but under 0.005, we say so in words, as for I3.
+3. **Step B checks the shape.** A learning curve flattens, so we expect B to be at least as large
+   as A. If A is larger than B by more than 0.005, the curve is not smooth and one seed is not
+   enough: nothing is concluded before seeds 1 and 2.
+4. **What a 10 times bigger set could give.** 10 times is 3.3 doublings. If step A helps, we
+   report the range from A (the curve goes flat after one more doubling) to 3.3 × A (every
+   doubling gives as much as the last one, which a flattening curve does not). No more is claimed.
+5. **A broken run is not a point of the curve.** If a stage 1 collapses (rule of 11 Dec), the run
+   is made again with the same config under a new run name, and the first result stays.
+
+**Limits, said in advance.** (a) One seed per point. (b) The draw is by windows, so the 25% run
+still sees a part of almost every gene. A bigger set would bring new genes, which can help more
+or less than more windows of the same genes. (c) It measures more human data of the same kind,
+not other species. (d) I4 ran before step 21 scored a train sample each epoch; that scoring does
+not change the training (checked on 22 Dec).
+
+**Not submitted.** On 23 Dec the L40S node still took no new jobs. The runs start only when it is
+back and a LoRA smoke run of the new code passes there. Cost: like I4, about 11.4 h for stage 1
+and 9.2 h for stage 2, for two shares: about 41 GPU-hours, or about 21 hours with 2 L40S.
+
+```bash
+# 0. the gate: a LoRA smoke run of the new code on an L40S (not a result)
+hpc/submit.sh -p l40s hpc/per_position.sbatch --config configs/i4_500m_lora6000.yaml \
+    --smoke --no-test --run lc_smoke_lora --train-fraction 0.25
+# 1. stage 1, both shares at once (2 L40S): smoke runs, then the real runs
+hpc/submit.sh hpc/pp_variant.sbatch configs/lc25_500m_unet6000.yaml --smoke
+hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_unet6000.yaml --smoke
+hpc/submit.sh hpc/pp_variant.sbatch configs/lc25_500m_unet6000.yaml
+hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_unet6000.yaml
+# 2. stage 2, when both stage-1 runs are done and neither collapsed: smoke runs, then the real runs
+hpc/submit.sh hpc/pp_variant.sbatch configs/lc25_500m_lora6000.yaml --smoke
+hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_lora6000.yaml --smoke
+hpc/submit.sh hpc/pp_variant.sbatch configs/lc25_500m_lora6000.yaml
+hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_lora6000.yaml
+# 3. on the laptop, after fetching results/<run>/ and results/<run>_valgenes/
+python scripts/24_compare_runs.py --split val --base lc50_500m_lora6000 --runs i4_500m_lora6000    # step A
+python scripts/24_compare_runs.py --split val --base lc25_500m_lora6000 --runs lc50_500m_lora6000  # step B
+python scripts/24_compare_runs.py --split val --base lc50_500m_unet6000 --runs i4_500m_unet6000    # stage 1, reported
+python scripts/24_compare_runs.py --split val --base lc25_500m_unet6000 --runs lc50_500m_unet6000
+```

@@ -48,6 +48,9 @@ train loss during the epoch, the validation loss and top-k after it, and, since 
 the loss and top-k on a fixed sample of training windows after it (--train-sample-bases;
 default: as many letters as the validation windows). The sample is only scored (no gradient,
 dropout off, its own random numbers), so it does not change the training.
+--train-fraction F (learning-curve test, docs/EXPERIMENTS.md): train on a seeded part F of the
+train windows only. The parts are nested: with one seed, the windows of 0.25 are inside 0.5.
+Letters per epoch, per batch and in validation stay as they are, so only the data changes.
 
 Scoring (test chromosomes chr1, chr3, chr20, chr21):
   windows  top-k per class: k = true bases of that class in all test windows; the k bases with
@@ -772,6 +775,10 @@ def parse_args(argv=None):
                     help="letters per training batch (default 76,800 = 128 windows of 600)")
     ap.add_argument("--val-bases", type=int, help="validation letters (default: all val windows; "
                     "less: a seeded subset of whole data windows)")
+    ap.add_argument("--train-fraction", type=float, default=1.0,
+                    help="train on this part of the train windows only (0 < F <= 1; default 1 = "
+                         "all, as every run before 23 Dec 2026). A seeded draw; the draws are "
+                         "nested (0.25 is inside 0.5). Validation and scoring do not change")
     ap.add_argument("--train-sample-bases", type=int,
                     help="letters of a fixed, seeded sample of training windows that is scored "
                          "after every epoch, like the validation windows: train loss and train "
@@ -851,6 +858,8 @@ def main():
         torch.use_deterministic_algorithms(True, warn_only=True)
 
     w = [float(v) for v in args.class_weight.split(",")]
+    if not 0 < args.train_fraction <= 1:
+        raise SystemExit(f"--train-fraction {args.train_fraction}: needs a number above 0, at most 1")
     run = (args.run or "per_position") + ("_smoke" if args.smoke else "")
     out = RESULTS_DIR / run
     folder = GENOME_DIR / args.data
@@ -871,11 +880,23 @@ def main():
     tok = AutoTokenizer.from_pretrained(MODEL, revision=REVISION, trust_remote_code=True)
 
     data, ids, y = {}, {}, {}
+    n_train_all = None
     for sp in ("train", "val"):
         n = max(8, SMOKE_ROWS[sp] * WINDOW // D) if args.smoke else None
         d, yy = gdata.read_pp(folder / f"{sp}.parquet", n)
         if yy.shape[1] != D:
             raise SystemExit(f"{sp}.parquet has {yy.shape[1]}-letter windows, train.parquet {D}")
+        if sp == "train":
+            n_train_all = len(yy)
+            if args.train_fraction < 1:
+                # Learning-curve test: a part of the train windows. One seeded order of all
+                # windows; a fraction takes its beginning, so 0.25 is inside 0.5 (same seed).
+                order = np.random.default_rng([args.seed, 11]).permutation(len(yy))
+                keep = np.sort(order[:max(1, round(args.train_fraction * len(yy)))])
+                d = {k: [v[i] for i in keep] for k, v in d.items()}
+                yy = yy[keep]
+                print(f"train fraction {args.train_fraction}: {len(keep):,} of {n_train_all:,} "
+                      f"data windows kept (seed {args.seed})", flush=True)
         if sp == "val" and args.val_bases and len(yy) * D > args.val_bases:
             keep = np.sort(np.random.default_rng([args.seed, 7]).choice(
                 len(yy), max(1, round(args.val_bases / D)), replace=False))
@@ -1135,6 +1156,7 @@ def main():
            "batch_windows": bsz, "letters_per_batch": bsz * W, "min_delta": args.min_delta,
            "micro_batch_windows": mb, "dna_model": MODEL_NAME,
            "val_bases_wanted": args.val_bases, "train_sample_windows": int(n_ts),
+           "train_fraction": args.train_fraction, "train_data_windows_all": int(n_train_all),
            "max_epochs": args.max_epochs,
            "recipe": f"Adam lr 1e-3, batch {bsz} windows of {W:,} letters, cross-entropy per base "
                      f"(ignore -100), {per_epoch:,} windows per epoch, early stopping on val loss "
