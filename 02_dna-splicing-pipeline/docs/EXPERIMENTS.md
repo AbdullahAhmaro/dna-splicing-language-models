@@ -1336,6 +1336,81 @@ to +0.0036) / +0.0001 (−0.0025 to +0.0026). With a stage-1 head trained for 2 
 20, this cannot separate the effect of the longer windows from the damage of the collapse. I3 is
 run again on the I4 recipe (`configs/i3b_*`, jobs 89601–89604) with a healthy stage 1.
 
+## I3 again, I5 and I6 on the I4 recipe (`i3b_*`, `i5b_*`, `i6b_*`)
+
+**How.** Six runs on the I4 recipe, seed 0, no test scoring (`--no-test`), scored on chr2
+(`hpc/pp_variant.sbatch`). Each differs from its I4 run in one thing (table of 11 Dec above).
+Smoke runs first (jobs 89601, 89603, 89605, 89607, 89609, 89611). Judged on 23 Dec 2026 by the
+rule above. The test genes were not scored.
+
+| run | change against its I4 run | job | time (training + chr2 scan) | peak GPU memory | epochs run / kept |
+|---|---|---|---:|---:|---|
+| `i3b_500m_unet12282` | 12,282-letter windows, stage 1 | 89602 | 18.0 h | 10.0 GB | 40 / 30 |
+| `i3b_500m_lora12282` | 12,282-letter windows, stage 2 | 89604 | 14.5 h | 32.1 GB | 12 / 11 |
+| `i5b_500m_unetletters6000` | letter head, stage 1 | 89610 | 11.8 h | 6.3 GB | 40 / 36 |
+| `i5b_500m_lora_letters6000` | letter head, stage 2 | 89612 | 9.2 h | 19.9 GB | 12 / 10 |
+| `i6b_focal2_lora6000` | focal loss (gamma 2), stage 2 from I4's head | 89606 | 9.2 h | 19.9 GB | 12 / 10 |
+| `i6b_w155_lora6000` | class weights 1, 5, 5, stage 2 from I4's head | 89608 | 9.1 h | 19.9 GB | 12 / 10 |
+
+For comparison, I4: stage 1 11.4 h and 6.3 GB, stage 2 9.2 h and 19.9 GB.
+
+**No stage 1 collapsed** (rule of 11 Dec). `i3b_500m_unet12282`: its largest training-loss jump
+was ×2.0 (epoch 3: 0.00030 → 0.00060). At that epoch validation top-k fell to 0.593 / 0.548,
+above the 0.5 line, and it was back at 0.932 / 0.932 one epoch later.
+`i5b_500m_unetletters6000`: largest jump ×1.3; lowest validation top-k after epoch 2: 0.922 / 0.899.
+
+**Results on chr2** (1,175 genes; `results/<run>_valgenes/`, `results/compare/`). Stage 1 runs
+are compared with I4's stage 1 (`i4_500m_unet6000`), stage 2 runs with I4 itself
+(`i4_500m_lora6000`).
+
+| stage 1 (frozen DNA model) | I4 stage 1 | I3 again | I5 |
+|---|---:|---:|---:|
+| top-k donors / acceptors | 0.9445 / 0.9395 | 0.9555 / 0.9507 | 0.9468 / 0.9422 |
+| wrong picks, donor / acceptor | 789 / 861 | 633 / 701 | 756 / 822 |
+
+| stage 2 (LoRA) | **I4** | I3 again | I5 | I6 focal loss | I6 weights 1, 5, 5 |
+|---|---:|---:|---:|---:|---:|
+| top-k donors / acceptors | 0.9714 / 0.9712 | 0.9759 / 0.9745 | 0.9724 / 0.9695 | 0.9710 / 0.9700 | 0.9699 / 0.9688 |
+| any GENCODE transcript (V5) | 0.9873 / 0.9864 | 0.9901 / 0.9889 | 0.9879 / 0.9853 | 0.9868 / 0.9861 | 0.9871 / 0.9852 |
+| wrong picks, donor / acceptor | 407 / 409 | 343 / 362 | 392 / 434 | 413 / 426 | 428 / 443 |
+| true sites given below 0.01 | 112 / 141 | 89 / 131 | 110 / 121 | 13 / 16 | 58 / 76 |
+
+Paired on the same genes (step 24 `--split val`), and the verdict by the rule (**helped**: mean
+of donors and acceptors at least 0.005 with both intervals above 0; **worse**: both intervals
+below 0; otherwise **no change**):
+
+| run | against | donors | 95% | acceptors | 95% | verdict |
+|---|---|---:|---|---:|---|---|
+| I3 again, stage 1 | I4 stage 1 | **+0.0110** | +0.0082 to +0.0137 | **+0.0113** | +0.0077 to +0.0147 | **helped** (mean +0.0112) |
+| I3 again, stage 2 | I4 | +0.0045 | +0.0025 to +0.0064 | +0.0033 | +0.0014 to +0.0051 | no change by the rule (+0.0039) |
+| I5, stage 1 | I4 stage 1 | +0.0023 | +0.0003 to +0.0043 | +0.0027 | +0.0004 to +0.0050 | no change by the rule (+0.0025) |
+| I5, stage 2 | I4 | +0.0011 | −0.0006 to +0.0026 | −0.0018 | −0.0035 to −0.0002 | no change (−0.0004) |
+| I6 focal loss | I4 | −0.0004 | −0.0019 to +0.0011 | −0.0012 | −0.0028 to +0.0004 | no change (−0.0008) |
+| I6 class weights 1, 5, 5 | I4 | −0.0015 | −0.0032 to +0.0002 | −0.0024 | −0.0041 to −0.0007 | no change (−0.0020) |
+
+Any GENCODE transcript, stage 2 against I4: I3 again +0.0028 (+0.0011 to +0.0044) / +0.0025
+(+0.0009 to +0.0040); I5 +0.0006 / −0.0011; I6 focal loss −0.0005 / −0.0003; I6 weights −0.0001 /
+−0.0012 (for these three every interval includes 0).
+
+What this means:
+1. **None of the three changes counts as a gain for the final model.** By the rule, I3, I5 and
+   both I6 runs are "no change" against I4. The model stays as it is: the I4 recipe, 6,000-letter
+   windows, the U-Net head, plain cross-entropy.
+2. **I3, long windows: a clear gain, but under the bar.** With the frozen DNA model, 12,282
+   letters help a lot (+0.011 / +0.011). After LoRA most of that is gone: +0.0045 / +0.0033.
+   Both intervals are above 0, but the mean, +0.0039, is below 0.005, which is what two seeds of
+   one recipe can differ by, and this is one seed. It also costs more: stage 2 takes 14.5 h and
+   32.1 GB against 9.2 h and 19.9 GB, stage 1 18.0 h against 11.4 h.
+3. **I5, the letter head: no gain.** A little better in stage 1 (+0.0023 / +0.0027, clear but
+   under the bar). After LoRA: donors +0.0011, acceptors −0.0018 (the acceptors' interval is
+   below 0).
+4. **I6, focal loss: other probabilities, the same picks.** Top-k does not move (−0.0004 /
+   −0.0012). True sites given below 0.01 fall from 112 / 141 to 13 / 16, but the wrong picks
+   stay (413 / 426 against 407 / 409). Top-k only looks at the order of the probabilities.
+5. **I6, class weights 1, 5, 5: slightly lower.** −0.0015 / −0.0024. The acceptors' interval is
+   below 0, the donors' reaches +0.0002, so by the rule it is "no change", not "worse".
+6. **What helped in this round, by the rule:** I1 (ensemble), I2 (token shifts) and I4 (recipe).
+
 # Training curves and dataset sizes (22 Dec 2026)
 
 Tasks from the meeting of 21 Dec. No experiment was run again for this.
@@ -1353,7 +1428,7 @@ runs are in `results/figures/curves/README.md`. 29 runs have a figure: every tra
 cluster. `e3_check_bf16` has none (it was only scored, 0 epochs); `i5_*` and `i6_*` only had
 smoke runs (their real runs are `i5b_*` and `i6b_*`). The training records of the six newest runs
 (`results/i3b_*`, `i5b_*`, `i6b_*`: `runs.json`, `report.md`, loss curve) were fetched for this;
-their gene scores on chr2 and their verdicts are not written up here.
+their chr2 scores and verdicts are in "I3 again, I5 and I6 on the I4 recipe" above.
 
 **Where the numbers come from.** Step 21 keeps one row per epoch and saves the same list twice:
 in `results/<run>/runs.json` (`history`, in git) and in the run's checkpoint `head.pt`
