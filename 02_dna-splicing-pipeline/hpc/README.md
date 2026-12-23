@@ -65,6 +65,7 @@ then run `bash hpc/sync_to_hpc.sh` on the laptop to copy `config.local`.
 | `fetch_debug_example.sh` | copies a run's `head.pt` and `data/debug/<run>/` to the laptop (git ignores both) | laptop |
 | `dataset_sizes.sbatch` | the exact size of the data, counted from the data files and the genome (`scripts/31_dataset_sizes.py`, `docs/DATASET.md`): genes, windows, letters, sites; no model, about one minute | CPU of a GPU-partition node |
 | `gene_shares.sbatch` | the gene shares of the learning-curve test, counted on the train data (`scripts/32_gene_shares.py`): genes and windows of 25% and 50% of the train genes; no model, about a minute | CPU of a GPU-partition node |
+| `stage1_gate.sbatch` | the gate between stage 1 and stage 2: fails if a stage-1 run collapsed (`scripts/check_collapse.py`, rule of 11 Dec), so stage-2 jobs that wait for it with `--dependency=afterok` do not start | CPU of a GPU-partition node |
 
 `genome_nt2500m.py` is built from the notebook's code cells; the few changes are marked `# HPC:`.
 Results go to `~/dna-splicing/results/genome_nt2500m_smoke/` (SMOKE) or `.../genome_nt2500m/`,
@@ -83,6 +84,11 @@ sinfo -O "Partition:10,StateCompact:8,Gres:24,GresUsed:34,NodeList:24"   # GPUs 
 ```
 
 `hpc/submit.sh` passes everything on to `sbatch`; plain `sbatch` works too, just without the email.
+
+**If a job stops at once with `failed to map segment from shared object`:** the login node limits
+virtual memory to 2 GB (since 23 Dec 2026), and SLURM passes the limits of the submitting shell
+into the job, where torch then cannot load. Inside a job it is a soft limit only, so every job
+file here starts with `ulimit -Sv unlimited`. A new job file needs that line too.
 
 Partitions: `rtx1080` (GTX 1080 Ti, 11 GB, one per node), `rtx2080` and `rtx3070` (8 GB), `l40s`
 (one node with 8 L40S 48 GB, shared), `main` (all of them). In `sinfo`, `idle` = free, `mix` = partly used,

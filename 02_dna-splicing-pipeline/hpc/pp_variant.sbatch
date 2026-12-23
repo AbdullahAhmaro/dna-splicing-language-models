@@ -17,6 +17,10 @@
 #SBATCH --output=/home/%u/dna-splicing/logs/job-%j.out
 
 set -euo pipefail
+# The login node's limit on virtual memory (2 GB, since 23 Dec 2026) comes into the job as a soft
+# limit, and torch cannot load under it ("failed to map segment from shared object"). The hard
+# limit on the compute nodes is unlimited, so the job puts its own soft limit back to that.
+ulimit -Sv unlimited 2>/dev/null || true
 [[ "${1:-}" == *.yaml ]] || { echo "usage: pp_variant.sbatch configs/<run>.yaml [--smoke] [step 21 arguments]"; exit 1; }
 CONFIG="$1"; shift
 STEP22=()

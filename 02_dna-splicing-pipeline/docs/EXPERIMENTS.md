@@ -1574,25 +1574,42 @@ some are relatives of genes that are kept. So this measures more human genes of 
 not other species. (d) I4 ran before step 21 scored a train sample each epoch; that scoring does
 not change the training (checked on 22 Dec).
 
-**Not submitted.** On 23 Dec the L40S node still took no new jobs. The runs start only when it is
-back and a LoRA smoke run of the new code passes there. Cost: like I4, about 11.4 h for stage 1
-and 9.2 h for stage 2, for two shares: about 41 GPU-hours, or about 21 hours with 2 L40S.
+**How the runs are started** (written on 23 Dec, when the L40S node took jobs again, and
+committed before any run). At most 2 L40S at a time. Cost: like I4, about 11.4 h for stage 1 and
+9.2 h for stage 2, for two shares: about 41 GPU-hours, or about 21 hours with 2 L40S.
+
+- **The gate first:** a LoRA smoke run of the new code on an L40S. Only if it passes is anything
+  else submitted.
+- **Stage 2 waits for a collapse check.** When both stage-1 runs are done, a small job applies the
+  collapse rule of 11 Dec to them (`scripts/check_collapse.py`, `hpc/stage1_gate.sbatch`). If a
+  stage 1 collapsed, the job fails and SLURM cancels the stage-2 jobs that wait for it
+  (`--dependency=afterok`). So no stage 2 starts from a broken head.
+- **A job could not load torch on 23 Dec** (job 138500, the first try of the gate, failed after
+  one second, before our code ran): `libtorch_cpu.so: failed to map segment from shared object`.
+  Cause: since 20:17 that day the login node limits virtual memory to 2 GB, and SLURM passes the
+  limits of the shell that submits a job into the job. Inside a job this is only a soft limit
+  (the hard limit there is unlimited), so every job file in `hpc/` now puts it back with
+  `ulimit -Sv unlimited`. Checked in a CPU job: torch fails to load with the limit and loads
+  after that line.
 
 ```bash
 # 0. the gate: a LoRA smoke run of the new code on an L40S (not a result)
 hpc/submit.sh -p l40s hpc/per_position.sbatch --config configs/i4_500m_lora6000.yaml \
     --smoke --no-test --run lc_smoke_lora --train-gene-fraction 0.25
-# 1. stage 1, both shares at once (2 L40S): smoke runs, then the real runs
+# 1. stage 1, both shares at once (2 L40S): smoke runs, then the real runs (jobs J25 and J50)
 hpc/submit.sh hpc/pp_variant.sbatch configs/lc25_500m_unet6000.yaml --smoke
 hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_unet6000.yaml --smoke
-hpc/submit.sh hpc/pp_variant.sbatch configs/lc25_500m_unet6000.yaml
-hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_unet6000.yaml
-# 2. stage 2, when both stage-1 runs are done and neither collapsed: smoke runs, then the real runs
-hpc/submit.sh hpc/pp_variant.sbatch configs/lc25_500m_lora6000.yaml --smoke
-hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_lora6000.yaml --smoke
-hpc/submit.sh hpc/pp_variant.sbatch configs/lc25_500m_lora6000.yaml
-hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_lora6000.yaml
-# 3. on the laptop, after fetching results/<run>/ and results/<run>_valgenes/
+hpc/submit.sh hpc/pp_variant.sbatch configs/lc25_500m_unet6000.yaml             # job J25
+hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_unet6000.yaml             # job J50
+# 2. the collapse check, when J25 and J50 are done (job G): it fails if a stage 1 collapsed
+hpc/submit.sh --dependency=afterok:J25:J50 --kill-on-invalid-dep=yes \
+    hpc/stage1_gate.sbatch lc25_500m_unet6000 lc50_500m_unet6000
+# 3. stage 2: the smoke runs wait for G, each real run waits for its own smoke run
+hpc/submit.sh --dependency=afterok:G --kill-on-invalid-dep=yes hpc/pp_variant.sbatch configs/lc25_500m_lora6000.yaml --smoke
+hpc/submit.sh --dependency=afterok:G --kill-on-invalid-dep=yes hpc/pp_variant.sbatch configs/lc50_500m_lora6000.yaml --smoke
+hpc/submit.sh --dependency=afterok:<its smoke run> --kill-on-invalid-dep=yes hpc/pp_variant.sbatch configs/lc25_500m_lora6000.yaml
+hpc/submit.sh --dependency=afterok:<its smoke run> --kill-on-invalid-dep=yes hpc/pp_variant.sbatch configs/lc50_500m_lora6000.yaml
+# 4. on the laptop, after fetching results/<run>/ and results/<run>_valgenes/
 python scripts/24_compare_runs.py --split val --base lc50_500m_lora6000 --runs i4_500m_lora6000    # step A
 python scripts/24_compare_runs.py --split val --base lc25_500m_lora6000 --runs lc50_500m_lora6000  # step B
 python scripts/24_compare_runs.py --split val --base lc50_500m_unet6000 --runs i4_500m_unet6000    # stage 1, reported

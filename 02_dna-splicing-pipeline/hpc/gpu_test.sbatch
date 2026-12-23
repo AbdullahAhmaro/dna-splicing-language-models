@@ -13,6 +13,11 @@
 #SBATCH --time=00:05:00
 #SBATCH --output=/home/%u/dna-splicing/logs/job-%j.out
 
+# The login node's limit on virtual memory (2 GB, since 23 Dec 2026) comes into the job as a soft
+# limit, and torch cannot load under it ("failed to map segment from shared object"). The hard
+# limit on the compute nodes is unlimited, so the job puts its own soft limit back to that.
+ulimit -Sv unlimited 2>/dev/null || true
+
 echo "job $SLURM_JOB_ID on $(hostname), partition $SLURM_JOB_PARTITION, $(date '+%Y-%m-%d %H:%M')"
 echo "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-not set}"
 nvidia-smi
