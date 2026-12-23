@@ -15,8 +15,8 @@ A config file has these parts, and every key must be there (null = step 21's def
       train: per_position_tiled6000_80_20   # data/genome/<train>/: train.parquet, val.parquet
       test: per_position_80_20              # data/genome/<test>/test.parquet: 600-letter test windows
       window: 6000                          # letters per window the model reads
-      # optional: train_fraction, the part of the train windows a run trains on (learning-curve
-      # test; left out = 1, all of them)
+      # optional: train_gene_fraction, the share of the train genes a run trains on, with all
+      # their windows (learning-curve test; left out = 1, all genes)
     head: unet                           # mlp, mlp_big or unet
     finetune:
       mode: lora                         # none (frozen DNA model), lora or full
@@ -60,12 +60,13 @@ SECTIONS = {
 }
 MODEL_KEYS = ["hub", "revision", "max_tokens", "name"]
 # optional keys (improvements round, Dec 2026); left out = the earlier behaviour
-OPTIONAL = {"data": {"train_fraction": "train_fraction"},
+OPTIONAL = {"data": {"train_gene_fraction": "train_gene_fraction"},
             "training": {"lr_schedule": "lr_schedule", "warmup_steps": "warmup_steps",
                          "clip_frozen": "clip_frozen", "focal_gamma": "focal_gamma",
                          "train_sample_bases": "train_sample_bases"}}
 # the types step 21's command line gives these arguments (so a config run records the same values)
-FLOATS = {"min_delta", "lr_backbone", "wd_backbone", "clip", "focal_gamma", "train_fraction"}
+FLOATS = {"min_delta", "lr_backbone", "wd_backbone", "clip", "focal_gamma",
+          "train_gene_fraction"}
 INTS = {"window", "lora_rank", "max_epochs", "patience", "epoch_bases", "batch_bases",
         "val_bases", "micro_batch", "seed", "warmup_steps", "train_sample_bases"}
 

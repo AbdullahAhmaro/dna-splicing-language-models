@@ -48,9 +48,11 @@ train loss during the epoch, the validation loss and top-k after it, and, since 
 the loss and top-k on a fixed sample of training windows after it (--train-sample-bases;
 default: as many letters as the validation windows). The sample is only scored (no gradient,
 dropout off, its own random numbers), so it does not change the training.
---train-fraction F (learning-curve test, docs/EXPERIMENTS.md): train on a seeded part F of the
-train windows only. The parts are nested: with one seed, the windows of 0.25 are inside 0.5.
-Letters per epoch, per batch and in validation stay as they are, so only the data changes.
+--train-gene-fraction F (learning-curve test, docs/EXPERIMENTS.md): train on a seeded share F
+of the train GENES only, with all their windows (gene_share below). Genes that share a window
+or letters are drawn together, so a gene that is left out is not seen at all. The shares are
+nested: with one seed, the genes of 0.25 are inside 0.5. Letters per epoch, per batch and in
+validation stay as they are, so only the data changes.
 
 Scoring (test chromosomes chr1, chr3, chr20, chr21):
   windows  top-k per class: k = true bases of that class in all test windows; the k bases with
@@ -751,6 +753,66 @@ def example_window(i, seq, name, y, P, out):
             "figure": rel(png), "text": rel(out / "example_window.txt")}
 
 
+# ----------------------------------------------------------------------------- a share of the genes
+def gene_groups(d, w):
+    """Groups of data windows that are kept or left out together. Two windows are in one group
+    if they hold the same gene (an id in the column transcript_id; a window can hold several)
+    or share letters (same chromosome and strand, overlapping: the windows of two close genes
+    can overlap, docs/DATASET.md). So a group is one gene with all its windows, plus every gene
+    it shares a window or letters with. d: the windows' columns (16_genome_dataset.read_pp);
+    w: their length. Returns (the group of every window, (n,) int; the genes of every group,
+    a list of sets)."""
+    n = len(d["chrom"])
+    parent = list(range(n))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    first = {}                                         # a gene's first window
+    for i, ids in enumerate(d["transcript_id"]):
+        for t in ids.split(","):
+            if t:
+                parent[find(first.setdefault(t, i))] = find(i)
+    chrom, strand = np.array(d["chrom"]), np.array(d["strand"])
+    start = np.array(d["start"], np.int64)
+    order = np.lexsort((start, strand, chrom)).tolist()      # neighbours on one strand
+    for a, b in zip(order[:-1], order[1:]):
+        if chrom[a] == chrom[b] and strand[a] == strand[b] and start[b] < start[a] + w:
+            parent[find(a)] = find(b)
+    group = np.unique([find(i) for i in range(n)], return_inverse=True)[1]
+    genes = [set() for _ in range(int(group.max()) + 1)]
+    for g, ids in zip(group.tolist(), d["transcript_id"]):
+        genes[g].update(t for t in ids.split(",") if t)
+    return group, genes
+
+
+def gene_share(d, w, fraction, seed):
+    """The windows of a seeded share of the genes (--train-gene-fraction): whole genes with all
+    their windows. The groups of gene_groups are put in one seeded order (it depends only on
+    the seed and the genes); a share takes groups from its beginning until it has
+    round(fraction x genes) genes. So a smaller share is inside a larger one, no gene is cut,
+    and no letter of a kept window is in a window that is left out. Returns (the indices of
+    the kept windows, sorted; the numbers of the share)."""
+    group, genes = gene_groups(d, w)
+    n_genes = len(set().union(*genes))
+    target = max(1, round(fraction * n_genes))
+    names = sorted(range(len(genes)), key=lambda g: (min(genes[g]) if genes[g] else "", g))
+    chosen, got = [], 0
+    for j in np.random.default_rng([seed, 11]).permutation(len(names)).tolist():
+        chosen.append(names[j])
+        got += len(genes[names[j]])
+        if got >= target:
+            break
+    keep = np.flatnonzero(np.isin(group, chosen))
+    return keep, {"unit": "genes", "fraction": fraction, "seed": seed, "genes_all": n_genes,
+                  "genes": got, "groups_all": len(genes), "groups": len(chosen),
+                  "largest_group_genes": max(len(g) for g in genes),
+                  "data_windows_all": len(group), "data_windows": int(len(keep))}
+
+
 # ----------------------------------------------------------------------------- main
 def parse_args(argv=None):
     """Step 21's settings: from the command line (argv; None = sys.argv), and from the config
@@ -775,10 +837,11 @@ def parse_args(argv=None):
                     help="letters per training batch (default 76,800 = 128 windows of 600)")
     ap.add_argument("--val-bases", type=int, help="validation letters (default: all val windows; "
                     "less: a seeded subset of whole data windows)")
-    ap.add_argument("--train-fraction", type=float, default=1.0,
-                    help="train on this part of the train windows only (0 < F <= 1; default 1 = "
-                         "all, as every run before 23 Dec 2026). A seeded draw; the draws are "
-                         "nested (0.25 is inside 0.5). Validation and scoring do not change")
+    ap.add_argument("--train-gene-fraction", type=float, default=1.0,
+                    help="train on this share of the train genes only, with all their windows "
+                         "(0 < F <= 1; default 1 = all genes, as every run before 23 Dec 2026). "
+                         "A seeded draw of whole genes; the draws are nested (0.25 is inside "
+                         "0.5). Validation and scoring do not change")
     ap.add_argument("--train-sample-bases", type=int,
                     help="letters of a fixed, seeded sample of training windows that is scored "
                          "after every epoch, like the validation windows: train loss and train "
@@ -858,8 +921,9 @@ def main():
         torch.use_deterministic_algorithms(True, warn_only=True)
 
     w = [float(v) for v in args.class_weight.split(",")]
-    if not 0 < args.train_fraction <= 1:
-        raise SystemExit(f"--train-fraction {args.train_fraction}: needs a number above 0, at most 1")
+    if not 0 < args.train_gene_fraction <= 1:
+        raise SystemExit(f"--train-gene-fraction {args.train_gene_fraction}: needs a number above 0, "
+                         "at most 1")
     run = (args.run or "per_position") + ("_smoke" if args.smoke else "")
     out = RESULTS_DIR / run
     folder = GENOME_DIR / args.data
@@ -880,7 +944,7 @@ def main():
     tok = AutoTokenizer.from_pretrained(MODEL, revision=REVISION, trust_remote_code=True)
 
     data, ids, y = {}, {}, {}
-    n_train_all = None
+    n_train_all, share = None, None
     for sp in ("train", "val"):
         n = max(8, SMOKE_ROWS[sp] * WINDOW // D) if args.smoke else None
         d, yy = gdata.read_pp(folder / f"{sp}.parquet", n)
@@ -888,15 +952,13 @@ def main():
             raise SystemExit(f"{sp}.parquet has {yy.shape[1]}-letter windows, train.parquet {D}")
         if sp == "train":
             n_train_all = len(yy)
-            if args.train_fraction < 1:
-                # Learning-curve test: a part of the train windows. One seeded order of all
-                # windows; a fraction takes its beginning, so 0.25 is inside 0.5 (same seed).
-                order = np.random.default_rng([args.seed, 11]).permutation(len(yy))
-                keep = np.sort(order[:max(1, round(args.train_fraction * len(yy)))])
+            if args.train_gene_fraction < 1:      # learning-curve test: a share of the genes
+                keep, share = gene_share(d, D, args.train_gene_fraction, args.seed)
                 d = {k: [v[i] for i in keep] for k, v in d.items()}
                 yy = yy[keep]
-                print(f"train fraction {args.train_fraction}: {len(keep):,} of {n_train_all:,} "
-                      f"data windows kept (seed {args.seed})", flush=True)
+                print(f"train gene fraction {args.train_gene_fraction}: {share['genes']:,} of "
+                      f"{share['genes_all']:,} genes, with all their windows: {len(keep):,} of "
+                      f"{n_train_all:,} data windows (seed {args.seed})", flush=True)
         if sp == "val" and args.val_bases and len(yy) * D > args.val_bases:
             keep = np.sort(np.random.default_rng([args.seed, 7]).choice(
                 len(yy), max(1, round(args.val_bases / D)), replace=False))
@@ -1156,7 +1218,8 @@ def main():
            "batch_windows": bsz, "letters_per_batch": bsz * W, "min_delta": args.min_delta,
            "micro_batch_windows": mb, "dna_model": MODEL_NAME,
            "val_bases_wanted": args.val_bases, "train_sample_windows": int(n_ts),
-           "train_fraction": args.train_fraction, "train_data_windows_all": int(n_train_all),
+           "train_gene_fraction": args.train_gene_fraction, "train_gene_share": share,
+           "train_data_windows_all": int(n_train_all),
            "max_epochs": args.max_epochs,
            "recipe": f"Adam lr 1e-3, batch {bsz} windows of {W:,} letters, cross-entropy per base "
                      f"(ignore -100), {per_epoch:,} windows per epoch, early stopping on val loss "

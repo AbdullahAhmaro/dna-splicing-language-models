@@ -1500,6 +1500,11 @@ numbers per split are in `docs/DATASET.md`.
 
 # Learning-curve test: does more training data help? (prepared 23 Dec 2026, not run)
 
+**Changed on 23 Dec 2026, before any run: the draw is by whole genes, not by windows**
+(`train_gene_fraction` in the configs, step 21 `--train-gene-fraction`). The text below still
+describes the window draw; the next commit rewrites it and gives the genes and windows of each
+share (`scripts/32_gene_shares.py`).
+
 **Question.** Does the final recipe still get better when it gets more train windows? If it does
 not, a training set 10 times bigger is unlikely to pay. This section, the four config files and
 the rule below were committed **before any run**.
