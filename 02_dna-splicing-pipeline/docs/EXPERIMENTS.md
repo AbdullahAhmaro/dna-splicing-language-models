@@ -1498,7 +1498,7 @@ letters (0.54%) are in two windows, and 1,231 of the 133,465 donor labels are a 
 twice. It is inside one split (no leak) and does not touch the gene scores of step 22. The
 numbers per split are in `docs/DATASET.md`.
 
-# Learning-curve test: does more training data help? (prepared 23 Dec 2026, not run)
+# Learning-curve test: does more training data help? (prepared 23 Dec 2026, runs submitted that evening)
 
 **Question.** Does the final recipe still get better when it gets more train genes? If it does
 not, a training set 10 times bigger is unlikely to pay. This section, the four config files and
@@ -1537,8 +1537,8 @@ The genes and windows of each share were counted on the train data with step 21'
   steps; a smaller set is passed over more often (one pass = 1.27 epochs at 25%, 2.53 at 50%,
   5.17 at 100%).
 - **Scored on chr2 only.** Early stopping on the same 3,200 chr2 windows, then the 1,175 chr2
-  genes (step 22 `--split val`, `hpc/pp_variant.sbatch`). Step 21 runs with `--no-test`. No test
-  window and no test gene is read.
+  genes (step 22 `--split val`, `hpc/pp_variant.sbatch`). Step 21 runs with `--no-test`: it
+  loads the test windows, as every run does, but never scores them, and no test gene is read.
 - **Checked on the laptop** (made-up data, CPU): without the option, and with
   `--train-gene-fraction 1`, step 21 gives the same numbers as the code of 22 Dec. A made-up file
   with known gene groups gives the expected groups and shares.
@@ -1615,3 +1615,33 @@ python scripts/24_compare_runs.py --split val --base lc25_500m_lora6000 --runs l
 python scripts/24_compare_runs.py --split val --base lc50_500m_unet6000 --runs i4_500m_unet6000    # stage 1, reported
 python scripts/24_compare_runs.py --split val --base lc25_500m_unet6000 --runs lc50_500m_unet6000
 ```
+
+**Submitted on 23 Dec 2026** (cluster time 21:47 to 22:02; code `e2a9ca3`). At most 2 L40S at a time.
+
+| job | what | waits for | state at 22:02 |
+|---|---|---|---|
+| 138500 | the gate, first try | | failed after 1 second: torch could not load (the login node's limit, above) |
+| 138505 | the gate: LoRA smoke run of the new code, on an L40S | | **passed** (34 seconds) |
+| 138506, 138507 | stage-1 smoke runs, 25% and 50% | | passed (2 minutes each) |
+| 138508 | stage 1, 25% of the genes (`lc25_500m_unet6000`) | | running |
+| 138509 | stage 1, 50% of the genes (`lc50_500m_unet6000`) | | running |
+| 138510 | the collapse check of both stage-1 runs | 138508 and 138509 | waiting |
+| 138511, 138512 | stage-2 smoke runs, 25% and 50% | 138510 | waiting |
+| 138513 | stage 2, 25% (`lc25_500m_lora6000`) | 138511 | waiting |
+| 138514 | stage 2, 50% (`lc50_500m_lora6000`) | 138512 | waiting |
+
+- **Why the gate counts as passed** (job 138505, `results/lc_smoke_lora_smoke/` on the cluster,
+  not a result). It ended without error. LoRA is on 174 layers with 5,226,496 weights and the
+  peak GPU memory is 19.9 GB, as in the I4 LoRA smoke run of 12 Dec (job 88449). It starts from
+  the same head and scores the same 25 validation windows as that run, and gives the same
+  validation top-k, 0.9583 / 1.0. The share was drawn (25 of the smoke run's 101 genes, with all
+  their windows), every epoch row has the train-sample numbers, and the test windows were not
+  scored.
+- **The stage-1 smoke runs** behave like the I4 stage-1 smoke run of 11 Dec (job 88435): the loss
+  stays near 1.0928 for both epochs (there: 1.0927 and 1.0921), with 6.3 GB. The warm-up keeps
+  the learning rate near 0 during a smoke run's few steps.
+- **The real runs train on the counted shares.** Their logs say 3,356 of 13,419 genes with 37,828
+  windows (job 138508) and 6,710 genes with 75,200 windows (job 138509), 29,713 windows per epoch
+  and 3,200 validation windows, as planned.
+- **Until the last job ends, the cluster's code stays as it is** (no `sync_to_hpc.sh` with code
+  changes), so stage 2 runs on the same code as stage 1.
