@@ -1873,3 +1873,100 @@ seed to seed.
 runs; read the three points as seed means by the rule above; draw the curve figures
 (`scripts/30_training_curves.py`; the new runs have train top-k); update section 11 and "Missing"
 of `docs/REPORT.md`. No test gene is scored.
+
+# R1. Ranking on full-precision scores (prepared on 1 Jan 2027; not run)
+
+This section was committed **before any run and before any code for it**. It runs after the
+chain of 1 Jan has ended. Until then the cluster's code stays as it is.
+
+**Why.** The review found it (`docs/REVIEW_2027-01.md`, W1). Step 21's `predict` stores the
+probabilities as float16, about 3 digits: everything above 0.99976 becomes exactly 1.0. Top-k
+(`11_scan_report.top_k`) then ranks equal scores from left to right. So among very sure
+letters the place in the gene decides a pick, not the score. Signs that this costs hits:
+
+- `results/v3_500m_lora6000_s2_genes/genes.json`: 12 genes missed acceptors that the model gave
+  0.999 or more (0 to 2 genes in the other runs looked at).
+- The fine-tuned scan track of November (`results/position_scan.json`): 86 of 254 true sites
+  score exactly 1.0, and YTHDF1 has all four donors at 1.0 and 0 hits of 4.
+- The learning-curve step A passed its bar by 15 sites of 28,440 (+157 against 142.2).
+
+On the laptop nothing changed: 4 debug genes, NT-v2-50M + LoRA, 30 hits of 32 sites with rounded
+and with unrounded scores; no score there reached 1.0. So the size and the direction are not
+known. This experiment measures them.
+
+**The change: one thing, the order of the letters.** Nothing is trained. The scan (windows every
+3,000 letters, each letter from the window where it is most central), k, the ±2 rule, the
+matching, the pooling and the bootstrap stay as they are.
+
+| | old ranking ("rounded", as now) | new ranking ("full") |
+|---|---|---|
+| our models | softmax in float32, stored as float16, ranked | the log-odds of the class, in float64, from the head's three raw scores z: z_c − log(sum of exp(z_j) over the other two classes) |
+| SpliceAI | the five models' probabilities averaged, stored as float16, ranked | the same average in float64, not rounded |
+| equal scores | left to right in the gene's direction (a stable sort) | the same rule, and every pick decided by it is counted |
+
+- The log-odds rise exactly as the unrounded probability rises, so the new order is the order of
+  the model's own probabilities. They do not stop at 1.0.
+- SpliceAI gives probabilities, not raw scores. Its average can be exactly 1 only where all five
+  models return 1.0.
+- **The tie rule is fixed:** two letters with exactly the same score are ranked left to right,
+  as now. For every run and class the number of picks whose place was decided by a tie is
+  reported, for both rankings. With the new ranking we expect 0 or close to it.
+- **Counted, not changed:** picks that are 3 or 4 letters apart on one true site
+  (`docs/REVIEW_2027-01.md`, W16). One change at a time.
+
+**What is measured: chr2 only.** Every run is scanned once and both rankings are scored from
+that one scan. So old and new are compared on the same genes and the same model outputs (paired,
+step 24).
+
+| runs | old chr2 report that the old ranking must give again |
+|---|---|
+| the final model, three LoRA seeds: `v2_500m_lora6000`, `v3_500m_lora6000_s1`, `v3_500m_lora6000_s2` | `results/v2_500m_lora6000_valgenes/`, `results/i12_s1_base_valgenes/`, `results/i12_s2_base_valgenes/` |
+| the three learning-curve points: `lc25_500m_lora6000`, `lc50_500m_lora6000`, `i4_500m_lora6000`, and their seeds 1 and 2 if those runs ended well | `results/<run>_valgenes/` |
+| SpliceAI, on chr2 (step 25 has to learn `--split val`) | none: SpliceAI was never scored on chr2 |
+
+- **First check:** the old ranking of the new scan must give the saved report hit for hit. If
+  not, nothing is read.
+- **SpliceAI on chr2 is not a comparison with our model:** chr2 is one of SpliceAI's training
+  chromosomes. Here it only answers whether the ranking changes SpliceAI's own number.
+- **For every run and class:** top-k old, top-k new, the paired difference with its 95%
+  interval, the genes with more and with fewer hits, the picks that differ, the picks decided by
+  a tie (old, new), and the double picks (W16).
+
+**The headline numbers and the rule** (written before any run). The headline numbers on chr2 are
+the pooled top-k, donors and acceptors, of:
+
+1. the final model, mean of its three seeds;
+2. the 25% point, 3. the 50% point, 4. the 100% point of the learning curve (the mean of three
+   seeds where all three exist, else seed 0);
+5. SpliceAI.
+
+That is ten numbers.
+
+- **If any of the ten moves by more than 0.001** between the two rankings (in either direction),
+  **the new ranking becomes the metric.** Then the test genes are scored again **once**, for the
+  final model (its three seeds) and SpliceAI together, under both rankings. Old and new numbers
+  are both reported wherever a test number is given, and the learning-curve test is read under
+  both.
+- **If none moves by more than 0.001,** the old ranking stays the metric. Nothing is scored on
+  the test genes. The report's limit is rewritten with the measured size.
+- **Reported either way, not part of the rule:** each seed by itself, steps A and B of the
+  learning curve under both rankings, and all the counts above.
+
+**Limits, said in advance.** chr2 only: the size on the test genes can differ. The validation
+loss and early stopping are computed from the same rounded numbers (W1); training is not touched
+here, so the kept epochs stay. The ensembles and shifted scans of I1 and I2 average rounded
+probabilities; they are not measured again here.
+
+**The code it needs** (not written yet). Every default stays as it is, so saved results can be
+made again exactly; this is checked on a smoke run with `scripts/compare_results.py`.
+
+- Step 21, `predict`: can also return the raw scores.
+- Step 22: `--rank both` scores one scan under both rankings and writes a new folder,
+  `results/<run>_valgenes_rank/`; each gene row also gets the hits and picks of the new ranking
+  and the counts. No saved folder is written over.
+- Step 24: compares the old and the new hits of one folder.
+- Step 25: `--split val`, and the same two rankings.
+
+**When and how.** After the chain of 1 Jan has ended and its results are fetched. A smoke run
+first (10 genes) for step 22 and for step 25. At most 2 L40S. These are scans only: about 25
+minutes for each of our runs (one of the 12 scans of I2 took about 22), less for SpliceAI.
