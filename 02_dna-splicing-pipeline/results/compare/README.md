@@ -54,8 +54,10 @@ Each row: run B against run A on the same 3,546 test genes. Difference = B's top
 | `i3b_500m_lora12282` | `i4_500m_lora6000` (validation genes, chr2) | +0.0045 | +0.0025 to +0.0064 | 111 / 55 | +0.0033 | +0.0014 to +0.0051 | 114 / 71 | better / better |
 | `i3b_500m_unet12282` | `i4_500m_unet6000` (validation genes, chr2) | +0.0110 | +0.0082 to +0.0137 | 198 / 79 | +0.0113 | +0.0077 to +0.0147 | 203 / 87 | better / better |
 | `i4_500m_lora6000` | `i12_s0_base+i12_s1_base+i12_s2_base` (validation genes, chr2) | +0.0095 | +0.0077 to +0.0113 | 312 / 97 | +0.0058 | +0.0042 to +0.0074 | 255 / 108 | better / better |
+| `i4_500m_lora6000` | `lc50_500m_lora6000` (validation genes, chr2) | +0.0053 | +0.0032 to +0.0073 | 125 / 58 | +0.0058 | +0.0037 to +0.0079 | 148 / 69 | better / better |
 | `i4_500m_lora6000` | `v2_500m_lora6000` (any GENCODE transcript) (validation genes, chr2) | +0.0058 | +0.0041 to +0.0076 | 123 / 46 | +0.0044 | +0.0026 to +0.0060 | 101 / 44 | better / better |
 | `i4_500m_lora6000` | `v2_500m_lora6000` (validation genes, chr2) | +0.0075 | +0.0052 to +0.0096 | 157 / 61 | +0.0059 | +0.0039 to +0.0080 | 145 / 66 | better / better |
+| `i4_500m_unet6000` | `lc50_500m_unet6000` (validation genes, chr2) | +0.0032 | +0.0010 to +0.0054 | 114 / 78 | +0.0058 | +0.0036 to +0.0080 | 121 / 58 | better / better |
 | `i5b_500m_lora_letters6000` | `i4_500m_lora6000` (any GENCODE transcript) (validation genes, chr2) | +0.0006 | -0.0008 to +0.0020 | 52 / 43 | -0.0011 | -0.0025 to +0.0002 | 37 / 51 | no clear difference / no clear difference |
 | `i5b_500m_lora_letters6000` | `i4_500m_lora6000` (validation genes, chr2) | +0.0011 | -0.0006 to +0.0026 | 67 / 53 | -0.0018 | -0.0035 to -0.0002 | 51 / 76 | no clear difference / worse |
 | `i5b_500m_unetletters6000` | `i4_500m_unet6000` (validation genes, chr2) | +0.0023 | +0.0003 to +0.0043 | 101 / 73 | +0.0027 | +0.0004 to +0.0050 | 98 / 77 | better / better |
@@ -63,6 +65,8 @@ Each row: run B against run A on the same 3,546 test genes. Difference = B's top
 | `i6b_focal2_lora6000` | `i4_500m_lora6000` (validation genes, chr2) | -0.0004 | -0.0019 to +0.0011 | 57 / 62 | -0.0012 | -0.0028 to +0.0004 | 56 / 71 | no clear difference / no clear difference |
 | `i6b_w155_lora6000` | `i4_500m_lora6000` (any GENCODE transcript) (validation genes, chr2) | -0.0001 | -0.0016 to +0.0013 | 51 / 55 | -0.0012 | -0.0025 to +0.0002 | 36 / 54 | no clear difference / no clear difference |
 | `i6b_w155_lora6000` | `i4_500m_lora6000` (validation genes, chr2) | -0.0015 | -0.0032 to +0.0002 | 61 / 84 | -0.0024 | -0.0041 to -0.0007 | 55 / 88 | no clear difference / worse |
+| `lc50_500m_lora6000` | `lc25_500m_lora6000` (validation genes, chr2) | +0.0072 | +0.0046 to +0.0098 | 176 / 92 | +0.0072 | +0.0048 to +0.0099 | 155 / 74 | better / better |
+| `lc50_500m_unet6000` | `lc25_500m_unet6000` (validation genes, chr2) | +0.0060 | +0.0037 to +0.0084 | 149 / 77 | +0.0064 | +0.0041 to +0.0088 | 147 / 65 | better / better |
 | `v2_500m_lora6000+v3_500m_lora6000_s1+v3_500m_lora6000_s2` | `e3_lora6000` | +0.0407 | +0.0385 to +0.0431 | 1,482 / 340 | +0.0421 | +0.0400 to +0.0442 | 1,448 / 266 | better / better |
 | `v2_500m_lora6000` | `e4_500m_full6000` | +0.0094 | +0.0075 to +0.0113 | 581 / 296 | +0.0065 | +0.0048 to +0.0082 | 492 / 296 | better / better |
 | `v2_500m_lora6000` | `v1_spliceai` | +0.0341 | +0.0316 to +0.0366 | 1,276 / 264 | +0.0333 | +0.0309 to +0.0358 | 1,111 / 237 | better / better |

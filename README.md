@@ -42,6 +42,11 @@ Numbers are from `02_dna-splicing-pipeline/results/`.
   the problem, the data, the metric, the model, the four jumps, SpliceAI, the training curves,
   the improvement round, the limits and what is still missing. Every number names its results
   file. `docs/REPORT_CLAIMS.md` lists the claims a reviewer could attack.
+- **Learning-curve test** (runs of 24 Dec, read on 1 Jan 2027): the final recipe trained on 25%,
+  50% and 100% of the train genes scores 0.959 / 0.958, 0.966 / 0.966 and 0.971 / 0.971 on the
+  chr2 genes. By the rule committed before the runs, more data still helps (50% → 100%:
+  +0.0053 / +0.0058, just over the 0.005 bar); seeds 1 and 2 are still to run. Section 11 of
+  the report; `docs/EXPERIMENTS.md`, "Learning-curve test: results".
 - **Open (late Nov):** which phase-2 direction to take (fine-tuning, longer context, per-position
   labels; see `03_meetings/2026-11-23/00_results_summary.pdf`). Also open: the proposal due
   date.

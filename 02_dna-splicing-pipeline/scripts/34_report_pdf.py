@@ -30,12 +30,12 @@ BROWSERS = [
 ]
 
 CSS = """
-@page { size: A4; margin: 15mm 16mm 16mm 16mm;
+@page { size: A4; margin: 14mm 16mm 15mm 16mm;
         @bottom-center { content: counter(page) " / " counter(pages); font: 8pt "Segoe UI", Arial, sans-serif; color: #52514e; } }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { font: 10pt/1.42 "Segoe UI", Arial, Helvetica, sans-serif; color: #0b0b0b; margin: 0; }
 h1 { font-size: 18pt; line-height: 1.2; margin: 0 0 4pt; }
-h2 { font-size: 13pt; margin: 15pt 0 5pt; padding-top: 7pt; border-top: 1px solid #c9c8c3; break-after: avoid; }
+h2 { font-size: 13pt; margin: 11pt 0 4pt; padding-top: 6pt; border-top: 1px solid #c9c8c3; break-after: avoid; }
 p { margin: 0 0 6pt; }
 ul, ol { margin: 0 0 6pt; padding-left: 16pt; }
 li { margin: 0 0 2.5pt; }
@@ -51,8 +51,8 @@ h2 + p, p:has(+ table) { break-after: avoid; }
 th, td { border: 1px solid #c9c8c3; padding: 2.5pt 4.5pt; vertical-align: top; text-align: left; }
 th { background: #f1f0ec; font-weight: 600; }
 td code, th code { font-size: 7.6pt; }
-img { display: block; max-width: 100%; margin: 6pt auto 2pt; break-inside: avoid; }
-img[src*="fig1"] { max-width: 90%; }
+img { display: block; max-width: 94%; margin: 5pt auto 2pt; break-inside: avoid; }
+img[src*="fig1"], img[src*="fig3"], img[src*="fig6"] { max-width: 90%; }
 p:has(> img) { margin: 0; break-after: avoid; }
 p:has(> img) + p > em:only-child, table + p > em:only-child { font-size: 8.5pt; color: #52514e; }
 tr { break-inside: avoid; }

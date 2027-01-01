@@ -1,0 +1,241 @@
+{
+  "generated_utc": "2026-12-24T12:23:25+00:00",
+  "smoke": false,
+  "run": "lc50_500m_lora6000",
+  "config": "configs/lc50_500m_lora6000.yaml",
+  "data": "per_position_tiled6000_80_20",
+  "test_data": "per_position_80_20",
+  "model": "InstaDeepAI/nucleotide-transformer-v2-500m-multi-species",
+  "revision": "06615c1660c892fc199840c18123f8385b3542a8",
+  "backbone": "fine-tuned: lora (LoRA rank 8, alpha 16, on 174 Linear layers), 5,226,496 weights train, AdamW lr 0.0002, weight decay 0.01, gradient norm clipped to 1.0",
+  "finetune": "lora",
+  "backbone_trained_weights": 5226496,
+  "lr_backbone": 0.0002,
+  "amp": "bf16",
+  "init_head": "per_position_tiled6000_80_20/lc50_500m_unet6000",
+  "patience": 4,
+  "head_kind": "unet",
+  "head": "per token Linear(1024,64) -> GELU -> Dropout(0.2); 1-D U-Net over the tokens (64/128/256 channels, two halvings, kernel 5, skip connections); per token Dropout(0.2) -> Linear(64,18); reshape (1000,18) -> (6000,3); standardised input (mean/SD over the tokens of 102 train windows)",
+  "head_parameters": 1399826,
+  "class_weight": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "window": 6000,
+  "data_window": 6000,
+  "pieces_per_data_window": 1,
+  "windows_per_epoch": 29713,
+  "letters_per_epoch": 178278000,
+  "batch_windows": 13,
+  "letters_per_batch": 78000,
+  "min_delta": 0.0,
+  "micro_batch_windows": 4,
+  "dna_model": "NT-v2-500M",
+  "val_bases_wanted": 19197600,
+  "train_sample_windows": 3200,
+  "train_gene_fraction": 0.5,
+  "train_gene_share": {
+    "unit": "genes",
+    "fraction": 0.5,
+    "seed": 0,
+    "genes_all": 13419,
+    "genes": 6710,
+    "groups_all": 11269,
+    "groups": 5629,
+    "largest_group_genes": 22,
+    "data_windows_all": 153657,
+    "data_windows": 75200
+  },
+  "train_data_windows_all": 153657,
+  "max_epochs": 12,
+  "recipe": "Adam lr 1e-3, batch 13 windows of 6,000 letters, cross-entropy per base (ignore -100), 29,713 windows per epoch, early stopping on val loss (patience 4, min delta 0.0, at most 12 epochs), best weights kept",
+  "shapes": {
+    "X": "(6000,) letters -> input_ids (1001,)",
+    "backbone_out": "(1001, 1024)",
+    "head_out": "(6000, 3)",
+    "Y": "(6000,)"
+  },
+  "test_context": {
+    "letters_each_side": 2700,
+    "windows": 81345,
+    "kept": 81334,
+    "left_out": 11,
+    "run_600_same_windows": null
+  },
+  "counts": {
+    "train": {
+      "windows": 75200,
+      "chromosomes": [
+        "chr4",
+        "chr5",
+        "chr6",
+        "chr7",
+        "chr8",
+        "chr9",
+        "chr10",
+        "chr11",
+        "chr12",
+        "chr13",
+        "chr14",
+        "chr15",
+        "chr16",
+        "chr17",
+        "chr18",
+        "chr19",
+        "chr22",
+        "chrX",
+        "chrY"
+      ],
+      "none": 450446436,
+      "acceptor": 66731,
+      "donor": 66814,
+      "ignore": 620019
+    },
+    "val": {
+      "windows": 3200,
+      "chromosomes": [
+        "chr2"
+      ],
+      "none": 19170894,
+      "acceptor": 2707,
+      "donor": 2689,
+      "ignore": 23710
+    },
+    "test": {
+      "windows": 81334,
+      "chromosomes": [
+        "chr1",
+        "chr3",
+        "chr20",
+        "chr21"
+      ],
+      "none": 48441954,
+      "acceptor": 75660,
+      "donor": 75453,
+      "ignore": 207333
+    }
+  },
+  "seed": 0,
+  "deterministic": false,
+  "no_test": true,
+  "lr_schedule": "cosine",
+  "warmup_steps": 200,
+  "clip_frozen": false,
+  "focal_gamma": 0.0,
+  "train_seconds": 24771.1,
+  "best_epoch": 5,
+  "epochs_run": 9,
+  "best_val_loss": 9.937082969755222e-05,
+  "best_val_top_k": {
+    "acceptor": 0.9608,
+    "donor": 0.9636
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.0001205,
+      "val_loss": 0.0001231,
+      "val_top_k_donor": 0.9569,
+      "val_top_k_acceptor": 0.9527,
+      "train_sample_loss": 7.42e-05,
+      "train_sample_top_k_donor": 0.9649,
+      "train_sample_top_k_acceptor": 0.9681,
+      "seconds": 2755.3
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.0001144,
+      "val_loss": 0.0001149,
+      "val_top_k_donor": 0.9587,
+      "val_top_k_acceptor": 0.9549,
+      "train_sample_loss": 6.49e-05,
+      "train_sample_top_k_donor": 0.9694,
+      "train_sample_top_k_acceptor": 0.9719,
+      "seconds": 2755.2
+    },
+    {
+      "epoch": 3,
+      "train_loss": 9.77e-05,
+      "val_loss": 0.0001219,
+      "val_top_k_donor": 0.952,
+      "val_top_k_acceptor": 0.9571,
+      "train_sample_loss": 6.72e-05,
+      "train_sample_top_k_donor": 0.9666,
+      "train_sample_top_k_acceptor": 0.9709,
+      "seconds": 2755.3
+    },
+    {
+      "epoch": 4,
+      "train_loss": 8.13e-05,
+      "val_loss": 0.0001134,
+      "val_top_k_donor": 0.9576,
+      "val_top_k_acceptor": 0.9583,
+      "train_sample_loss": 4.77e-05,
+      "train_sample_top_k_donor": 0.9783,
+      "train_sample_top_k_acceptor": 0.9791,
+      "seconds": 2756.9
+    },
+    {
+      "epoch": 5,
+      "train_loss": 7.88e-05,
+      "val_loss": 9.94e-05,
+      "val_top_k_donor": 0.9636,
+      "val_top_k_acceptor": 0.9608,
+      "train_sample_loss": 3.74e-05,
+      "train_sample_top_k_donor": 0.9825,
+      "train_sample_top_k_acceptor": 0.9839,
+      "seconds": 2757.8
+    },
+    {
+      "epoch": 6,
+      "train_loss": 5.14e-05,
+      "val_loss": 0.000103,
+      "val_top_k_donor": 0.9669,
+      "val_top_k_acceptor": 0.9605,
+      "train_sample_loss": 3.33e-05,
+      "train_sample_top_k_donor": 0.9856,
+      "train_sample_top_k_acceptor": 0.9842,
+      "seconds": 2753.8
+    },
+    {
+      "epoch": 7,
+      "train_loss": 5.14e-05,
+      "val_loss": 0.0001096,
+      "val_top_k_donor": 0.9639,
+      "val_top_k_acceptor": 0.9616,
+      "train_sample_loss": 2.59e-05,
+      "train_sample_top_k_donor": 0.9893,
+      "train_sample_top_k_acceptor": 0.9883,
+      "seconds": 2747.5
+    },
+    {
+      "epoch": 8,
+      "train_loss": 4.02e-05,
+      "val_loss": 0.0001156,
+      "val_top_k_donor": 0.9628,
+      "val_top_k_acceptor": 0.9608,
+      "train_sample_loss": 1.98e-05,
+      "train_sample_top_k_donor": 0.9897,
+      "train_sample_top_k_acceptor": 0.9921,
+      "seconds": 2745.1
+    },
+    {
+      "epoch": 9,
+      "train_loss": 2.7e-05,
+      "val_loss": 0.0001194,
+      "val_top_k_donor": 0.9658,
+      "val_top_k_acceptor": 0.9608,
+      "train_sample_loss": 1.5e-05,
+      "train_sample_top_k_donor": 0.9921,
+      "train_sample_top_k_acceptor": 0.9935,
+      "seconds": 2743.9
+    }
+  ],
+  "test_windows": null,
+  "test_top_k_per_chromosome": null,
+  "genes": null,
+  "example": null,
+  "loss_curve": "results/lc50_500m_lora6000/figures/loss_curve.png",
+  "head_file": "data/emb/InstaDeepAI__nucleotide-transformer-v2-500m-multi-species/per_position_tiled6000_80_20/lc50_500m_lora6000/head.pt"
+}

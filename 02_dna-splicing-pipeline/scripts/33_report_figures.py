@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """
-Step 33: the three drawn figures of docs/REPORT.md.
+Step 33: the drawn figures of docs/REPORT.md.
 
     python scripts/33_report_figures.py
 
 Writes docs/figures/report_fig1_splice_site.png (what a splice site is), report_fig2_model.png
-(letters -> tokens -> DNA model -> head -> probabilities, with the shapes) and
-report_fig3_jumps.png (the four jumps, as bars). Nothing is trained or scored (seconds, no GPU).
+(letters -> tokens -> DNA model -> head -> probabilities, with the shapes),
+report_fig3_jumps.png (the four jumps, as bars) and report_fig6_learning_curve.png (chr2 top-k
+against the share of the train genes). Nothing is trained or scored (seconds, no GPU).
 
 Every number in figure 3 is read from the results files when the script runs:
-results/<run>_genes/genes.json (step 22) and results/v3_seeds/seeds.json (step 28). The shapes in
+results/<run>_genes/genes.json (step 22) and results/v3_seeds/seeds.json (step 28). Figure 6 reads
+results/<run>_valgenes/genes.json, results/lc_gene_shares/shares.json and the two step comparisons
+in results/compare/. The shapes in
 figure 2 are read from results/<run>/runs.json (step 21). Figure 1 shows the letters around
 intron 1 of MAP1LC3A (chr20, + strand, GRCh38): the donor is letter 2,376 and the acceptor letter
 2,676 of the 6,000-letter window of docs/DEBUG_WALKTHROUGH.md.
@@ -235,11 +238,63 @@ def fig_jumps():
     save(fig, "report_fig3_jumps.png")
 
 
+# ---------------------------------------------------------------- figure 6: the learning-curve test
+def fig_learning_curve():
+    shares = json.loads((RESULTS / "lc_gene_shares" / "shares.json").read_text())
+    genes_of = {row["fraction"]: row["genes"] for row in shares["shares"].values()}
+    genes_of[1.0] = shares["all"]["genes"]
+    points = [(0.25, "lc25_500m_lora6000"), (0.5, "lc50_500m_lora6000"), (1.0, "i4_500m_lora6000")]
+    summ = {f: json.loads((RESULTS / f"{run}_valgenes" / "genes.json").read_text())["summary"]["all validation genes"]
+            for f, run in points}
+    steps = [json.loads((RESULTS / "compare" / f"{b}_vs_{a}_val.json").read_text())
+             for a, b in (("lc25_500m_lora6000", "lc50_500m_lora6000"), ("lc50_500m_lora6000", "i4_500m_lora6000"))]
+
+    fig = plt.figure(figsize=(7.4, 2.9), facecolor=SURFACE)
+    xs = [0, 1, 2]
+    for j, (cls, col, name) in enumerate((("donor", BLUE, "Donors"), ("acceptor", ORANGE, "Acceptors"))):
+        ax = fig.add_axes([0.085 + j * 0.465, 0.27, 0.40, 0.50])
+        ax.set_facecolor(SURFACE)
+        ys = [summ[f][cls]["top_k"] for f, _ in points]
+        lo = [summ[f][cls]["ci95"][0] for f, _ in points]
+        hi = [summ[f][cls]["ci95"][1] for f, _ in points]
+        ax.vlines(xs, lo, hi, color=col, lw=1.4, alpha=0.55, zorder=2)
+        ax.plot(xs, ys, color=col, lw=2, marker="o", ms=7, mec=SURFACE, mew=1.5, zorder=3,
+                solid_capstyle="round")
+        for x, y in zip(xs, ys):
+            ax.text(x - 0.09, y + 0.0009, f"{y:.4f}", fontsize=8.5, ha="right", va="bottom")
+        for i, st in enumerate(steps):                    # the paired gain of each doubling
+            ax.text(i + 0.55, (ys[i] + ys[i + 1]) / 2 - 0.0042, f"{st[cls]['difference']:+.4f}",
+                    fontsize=8, color=INK_2, ha="center", va="center")
+        ax.set_xlim(-0.55, 2.35)
+        ax.set_ylim(0.950, 0.978)
+        ax.set_xticks(xs)
+        ax.set_xticklabels([f"{int(f * 100)}%\n{genes_of[f]:,} genes" for f, _ in points], fontsize=8.5,
+                           color=INK, linespacing=1.3)
+        ax.set_yticks([0.95, 0.96, 0.97])
+        ax.set_yticklabels(["0.95", "0.96", "0.97"] if j == 0 else ["", "", ""], fontsize=8.5)
+        if j == 0:
+            ax.set_ylabel("Top-k on the chr2 genes", fontsize=8.5)
+        ax.yaxis.grid(True, color=GRID, lw=0.8, zorder=0)
+        ax.set_axisbelow(True)
+        ax.tick_params(length=0)
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+        ax.spines["bottom"].set_color(INK_2)
+        ax.set_title(name, loc="left", fontsize=9.5, fontweight="bold", color=INK, pad=6)
+    fig.text(0.012, 0.945, "More train genes still help, and each doubling gives less", fontsize=10.5,
+             fontweight="bold", va="center")
+    fig.text(0.012, 0.055, "Final recipe, one seed for each point. Each step doubles the train genes.\n"
+             "Bars: 95% interval over the 1,175 chr2 genes. Grey numbers: the paired gain of each step.",
+             fontsize=7.8, color=INK_2, va="center", linespacing=1.4)
+    save(fig, "report_fig6_learning_curve.png")
+
+
 def main():
     style()
     fig_splice_site()
     fig_model()
     fig_jumps()
+    fig_learning_curve()
 
 
 if __name__ == "__main__":

@@ -1645,3 +1645,95 @@ python scripts/24_compare_runs.py --split val --base lc25_500m_unet6000 --runs l
   and 3,200 validation windows, as planned.
 - **Until the last job ends, the cluster's code stays as it is** (no `sync_to_hpc.sh` with code
   changes), so stage 2 runs on the same code as stage 1.
+
+## Learning-curve test: results (fetched on 1 Jan 2027)
+
+All seven jobs ended on 24 Dec 2026, on code `e2a9ca3`. Their result folders were fetched on
+1 Jan 2027: `results/lc25_*` and `results/lc50_*` (step 21), each with its `_valgenes` folder
+(step 22 `--split val`). No test window and no test gene was scored.
+
+| run | share of the genes | job | job time | epochs run / kept | chr2 top-k, donors / acceptors |
+|---|---|---|---:|---|---|
+| `lc25_500m_unet6000` | 25%, stage 1 | 138508 | 5 h 50 min | 18 / 8 | 0.9354 / 0.9273 |
+| `lc50_500m_unet6000` | 50%, stage 1 | 138509 | 9 h 29 min | 30 / 20 | 0.9414 / 0.9337 |
+| `i4_500m_unet6000` | 100%, stage 1 | 88448 | 11.4 h | 40 / 36 | 0.9445 / 0.9395 |
+| `lc25_500m_lora6000` | 25%, stage 2 | 138513 | 4 h 58 min | 6 / 2 | 0.9589 / 0.9582 |
+| `lc50_500m_lora6000` | 50%, stage 2 | 138514 | 7 h 17 min | 9 / 5 | 0.9661 / 0.9655 |
+| `i4_500m_lora6000` | 100%, stage 2 | 88450 | 9.2 h | 12 / 10 | 0.9714 / 0.9712 |
+
+**No stage 1 collapsed** (job 138510, `scripts/check_collapse.py`). After epoch 2 the largest
+training-loss jump is ×1.0 for `lc25_500m_unet6000` and ×1.5 for `lc50_500m_unet6000`, and the
+lowest validation top-k is 0.8977 and 0.898. So the gate opened and stage 2 ran (smoke runs 138511
+and 138512 first).
+
+Paired on the 1,175 chr2 genes (step 24 `--split val`; `results/compare/`). "Mean" is the mean of
+donors and acceptors.
+
+| step | B − A | donors | 95% | acceptors | 95% | mean |
+|---|---|---:|---|---:|---|---:|
+| **A: 50% → 100%**, stage 2 | `i4_500m_lora6000` − `lc50_500m_lora6000` | +0.0053 | +0.0032 to +0.0073 | +0.0058 | +0.0037 to +0.0079 | **+0.0055** |
+| **B: 25% → 50%**, stage 2 | `lc50_500m_lora6000` − `lc25_500m_lora6000` | +0.0072 | +0.0046 to +0.0098 | +0.0072 | +0.0048 to +0.0099 | **+0.0072** |
+| 50% → 100%, stage 1 (reported) | `i4_500m_unet6000` − `lc50_500m_unet6000` | +0.0032 | +0.0010 to +0.0054 | +0.0058 | +0.0036 to +0.0080 | +0.0045 |
+| 25% → 50%, stage 1 (reported) | `lc50_500m_unet6000` − `lc25_500m_unet6000` | +0.0060 | +0.0037 to +0.0084 | +0.0064 | +0.0041 to +0.0088 | +0.0062 |
+
+**Read by the rule above** (committed on 23 Dec, before any run):
+
+1. **Rule 1: more data still helps.** Step A is +0.0055, at least 0.005, and both its intervals
+   are above zero. It is only just over the bar. So the three points are to be run again with
+   seeds 1 and 2 before any bigger training set is built. Not started.
+2. **Rule 3: the shape is as expected.** B (+0.0072) is at least as large as A (+0.0055): the
+   curve flattens.
+3. **Rule 4: what a 10 times bigger set could give.** Between +0.0055 and 3.3 × 0.0055 = +0.018.
+   No more is claimed.
+4. **Rule 5: no point is left out.** No stage 1 collapsed.
+
+Also seen:
+
+- **With fewer genes, early stopping keeps an earlier epoch:** stage 2 kept epoch 2 (25%), 5 (50%)
+  and 10 (100%).
+- **These four runs are the first with the train sample of 22 Dec.** `lc25_500m_lora6000` at its
+  last epoch (6): top-k 0.9928 / 0.9927 on the train sample, 0.9572 / 0.9546 on the validation
+  windows. At its kept epoch (2): 0.9748 / 0.9732 against 0.9524 / 0.9498. `lc50_500m_lora6000` at
+  its kept epoch (5): 0.9825 / 0.9839 against 0.9636 / 0.9608.
+- The four runs have no figure in `results/figures/curves/` yet
+  (`python scripts/30_training_curves.py` draws every run and rewrites the index).
+
+# For the report (1 Jan 2027)
+
+`docs/REPORT.md` (with `REPORT.pdf` and `REPORT_CLAIMS.md`) is the project report the advisor
+asked for on 28 Dec. No model ran for it. What was made from saved files:
+
+- **Figures:** `scripts/33_report_figures.py` (figures 1, 2, 3 and 6 of the report);
+  `scripts/34_report_pdf.py` turns the Markdown into the PDF.
+- **Two paired comparisons** (step 24, test genes): the 3-seed mean of NT-v2-500M + LoRA against
+  NT-v2-50M + LoRA, +0.0407 (+0.0385 to +0.0431) / +0.0421 (+0.0400 to +0.0442); and NT 2.5B +
+  LoRA against NT-v2-500M + LoRA (seed 0), −0.0126 (−0.0144 to −0.0108) / −0.0157 (−0.0175 to
+  −0.0138).
+
+## V4 again, for the final model (`scripts/35_leak_rescore.py`)
+
+V4 scored the near-copy genes for the runs that existed on 7 Dec. Step 35 reads the 12 flagged
+genes (strict rule) from `results/v4_leak/leak.json` and scores the three LoRA seeds and their
+mean from the saved gene reports, with step 22's `pooled()`. No alignment was made again.
+Output: `results/v4_leak_lora/`.
+
+| run | donors: all genes | without the 12 | the 12 alone | acceptors: all | without the 12 | the 12 alone |
+|---|---:|---:|---:|---:|---:|---:|
+| `v2_500m_lora6000` (seed 0) | 0.9625 | 0.9625 | 54/57 | 0.9628 | 0.9627 | 56/57 |
+| `v3_500m_lora6000_s1` | 0.9611 | 0.9611 | 53/57 | 0.9647 | 0.9647 | 56/57 |
+| `v3_500m_lora6000_s2` | 0.9616 | 0.9616 | 55/57 | 0.9648 | 0.9647 | 56/57 |
+| **mean of the 3 seeds** | 0.9617 | 0.9617 | 54/57 | 0.9641 | 0.9641 | 56/57 |
+
+No score moves by more than 0.0001, so the final model's score is not memory of near-copies
+either. The "all genes" column equals each run's saved top-k. The intervals in the output use
+bootstrap seed 0, as step 27 does; the gene reports of seeds 1 and 2 used their own seed, so an
+end of an interval can differ by 0.0001.
+
+## What the DNA model was pre-trained on
+
+NT-v2 was pre-trained on 850 whole genomes (NCBI; no plants, no viruses) by filling in hidden
+tokens, with no labels. The published list of these genomes (Hugging Face dataset
+`InstaDeepAI/multi_species_genomes`, files `urls.txt` and `original_urls.csv`, read on 1 Jan 2027)
+names the human assembly GCF_000001405.40 (GRCh38.p14), the genome of our genes. So the DNA model
+has very likely read the letters of our test chromosomes, but never their splice-site labels.
+This is in the report's limits (section 12, with its references 4 and 5).

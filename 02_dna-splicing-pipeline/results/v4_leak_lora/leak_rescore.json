@@ -1,0 +1,370 @@
+{
+  "generated_utc": "2027-01-01T09:35:01+00:00",
+  "flagged_from": "results/v4_leak/leak.json",
+  "rule": {
+    "identity": 0.8,
+    "coverage": 0.8
+  },
+  "flagged_genes": [
+    {
+      "gene": "DHFR2",
+      "transcript": "NM_176815.5",
+      "chrom": "chr3"
+    },
+    {
+      "gene": "FRG2C",
+      "transcript": "NM_001124759.5",
+      "chrom": "chr3"
+    },
+    {
+      "gene": "GGTLC1",
+      "transcript": "NM_178311.3",
+      "chrom": "chr20"
+    },
+    {
+      "gene": "HNRNPCL1",
+      "transcript": "NM_001013631.3",
+      "chrom": "chr1"
+    },
+    {
+      "gene": "HNRNPCL2",
+      "transcript": "NM_001136561.3",
+      "chrom": "chr1"
+    },
+    {
+      "gene": "HNRNPCL3",
+      "transcript": "NM_001382358.1",
+      "chrom": "chr1"
+    },
+    {
+      "gene": "OR4F5",
+      "transcript": "NM_001005484.2",
+      "chrom": "chr1"
+    },
+    {
+      "gene": "POTED",
+      "transcript": "NM_174981.6",
+      "chrom": "chr21"
+    },
+    {
+      "gene": "RPSA",
+      "transcript": "NM_002295.6",
+      "chrom": "chr3"
+    },
+    {
+      "gene": "TMA7",
+      "transcript": "NM_015933.6",
+      "chrom": "chr3"
+    },
+    {
+      "gene": "TPTE",
+      "transcript": "NM_199261.4",
+      "chrom": "chr21"
+    },
+    {
+      "gene": "ZC3H11B",
+      "transcript": "NM_001355457.3",
+      "chrom": "chr1"
+    }
+  ],
+  "bootstrap": {
+    "samples": 2000,
+    "seed": 0,
+    "unit": "gene"
+  },
+  "runs": {
+    "v2_500m_lora6000": {
+      "all test genes": {
+        "acceptor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 34759.0,
+          "top_k": 0.9628,
+          "ci95": [
+            0.9606,
+            0.9649
+          ]
+        },
+        "donor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 34748.0,
+          "top_k": 0.9625,
+          "ci95": [
+            0.9603,
+            0.9646
+          ]
+        }
+      },
+      "not flagged": {
+        "acceptor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 34703.0,
+          "top_k": 0.9627,
+          "ci95": [
+            0.9605,
+            0.9648
+          ]
+        },
+        "donor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 34694.0,
+          "top_k": 0.9625,
+          "ci95": [
+            0.9604,
+            0.9646
+          ]
+        }
+      },
+      "flagged": {
+        "acceptor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 56.0,
+          "top_k": 0.9825,
+          "ci95": [
+            0.9259,
+            1.0
+          ]
+        },
+        "donor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 54.0,
+          "top_k": 0.9474,
+          "ci95": [
+            0.8421,
+            1.0
+          ]
+        }
+      },
+      "change without the flagged genes": {
+        "acceptor": -0.0001,
+        "donor": 0.0
+      }
+    },
+    "v3_500m_lora6000_s1": {
+      "all test genes": {
+        "acceptor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 34830.0,
+          "top_k": 0.9647,
+          "ci95": [
+            0.9626,
+            0.9667
+          ]
+        },
+        "donor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 34698.0,
+          "top_k": 0.9611,
+          "ci95": [
+            0.959,
+            0.9631
+          ]
+        }
+      },
+      "not flagged": {
+        "acceptor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 34774.0,
+          "top_k": 0.9647,
+          "ci95": [
+            0.9626,
+            0.9667
+          ]
+        },
+        "donor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 34645.0,
+          "top_k": 0.9611,
+          "ci95": [
+            0.959,
+            0.9632
+          ]
+        }
+      },
+      "flagged": {
+        "acceptor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 56.0,
+          "top_k": 0.9825,
+          "ci95": [
+            0.9444,
+            1.0
+          ]
+        },
+        "donor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 53.0,
+          "top_k": 0.9298,
+          "ci95": [
+            0.8444,
+            0.9767
+          ]
+        }
+      },
+      "change without the flagged genes": {
+        "acceptor": 0.0,
+        "donor": 0.0
+      }
+    },
+    "v3_500m_lora6000_s2": {
+      "all test genes": {
+        "acceptor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 34831.0,
+          "top_k": 0.9648,
+          "ci95": [
+            0.9627,
+            0.9669
+          ]
+        },
+        "donor": {
+          "genes": 3546,
+          "k": 36103,
+          "hits": 34716.0,
+          "top_k": 0.9616,
+          "ci95": [
+            0.9594,
+            0.9636
+          ]
+        }
+      },
+      "not flagged": {
+        "acceptor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 34775.0,
+          "top_k": 0.9647,
+          "ci95": [
+            0.9626,
+            0.9667
+          ]
+        },
+        "donor": {
+          "genes": 3534,
+          "k": 36046,
+          "hits": 34661.0,
+          "top_k": 0.9616,
+          "ci95": [
+            0.9594,
+            0.9637
+          ]
+        }
+      },
+      "flagged": {
+        "acceptor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 56.0,
+          "top_k": 0.9825,
+          "ci95": [
+            0.907,
+            1.0
+          ]
+        },
+        "donor": {
+          "genes": 12,
+          "k": 57,
+          "hits": 55.0,
+          "top_k": 0.9649,
+          "ci95": [
+            0.9231,
+            1.0
+          ]
+        }
+      },
+      "change without the flagged genes": {
+        "acceptor": -0.0001,
+        "donor": 0.0
+      }
+    }
+  },
+  "mean_of": [
+    "v2_500m_lora6000",
+    "v3_500m_lora6000_s1",
+    "v3_500m_lora6000_s2"
+  ],
+  "mean": {
+    "all test genes": {
+      "acceptor": {
+        "genes": 3546,
+        "k": 36103,
+        "hits": 34806.67,
+        "top_k": 0.9641,
+        "ci95": [
+          0.9622,
+          0.966
+        ]
+      },
+      "donor": {
+        "genes": 3546,
+        "k": 36103,
+        "hits": 34720.67,
+        "top_k": 0.9617,
+        "ci95": [
+          0.9598,
+          0.9636
+        ]
+      }
+    },
+    "not flagged": {
+      "acceptor": {
+        "genes": 3534,
+        "k": 36046,
+        "hits": 34750.67,
+        "top_k": 0.9641,
+        "ci95": [
+          0.962,
+          0.9659
+        ]
+      },
+      "donor": {
+        "genes": 3534,
+        "k": 36046,
+        "hits": 34666.67,
+        "top_k": 0.9617,
+        "ci95": [
+          0.9598,
+          0.9637
+        ]
+      }
+    },
+    "flagged": {
+      "acceptor": {
+        "genes": 12,
+        "k": 57,
+        "hits": 56.0,
+        "top_k": 0.9825,
+        "ci95": [
+          0.9516,
+          1.0
+        ]
+      },
+      "donor": {
+        "genes": 12,
+        "k": 57,
+        "hits": 54.0,
+        "top_k": 0.9474,
+        "ci95": [
+          0.8889,
+          0.9792
+        ]
+      }
+    },
+    "change without the flagged genes": {
+      "acceptor": 0.0,
+      "donor": 0.0
+    }
+  }
+}

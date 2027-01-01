@@ -1,7 +1,8 @@
 # Finding splice sites with a DNA language model: project report
 
 _Final project, software engineering, JCE. Written on 1 Jan 2027, for the advisor's request of
-28 Dec 2026. No experiment was run for this report._
+28 Dec 2026. No experiment was run for this report; the learning-curve runs of section 11 had
+been submitted on 23 Dec._
 
 **In four lines**
 
@@ -27,7 +28,7 @@ cell copies to make a product, most often a protein.
 are kept, and **introns**, the parts between them that are cut out. The cell first copies the
 whole gene into a message. Then it cuts out every intron and joins the exons. This cutting and
 joining is called **splicing**. The joined message (mRNA) is what the cell reads to build the
-protein.
+protein [1].
 
 **A splice site** is a place where the cell cuts. Every intron has two:
 
@@ -49,8 +50,9 @@ them to pick the real ones. A model has to learn this too.
 
 - **To read a genome.** The splice sites give the exons, and the exons give the protein.
 - **To understand changes in the DNA.** One changed letter near a splice site can make the cell
-  cut in the wrong place, and then the protein is wrong. Many inherited diseases start this way.
-  A model that finds splice sites from the letters can be asked what a change does.
+  cut in the wrong place, and then the protein is wrong. Many inherited diseases start this way
+  [2]. A model that finds splice sites from the letters can be asked what a change does. The
+  best-known such model is SpliceAI [3].
 
 **Our task in one sentence.** Given the letters of a gene, give three probabilities for every
 letter: "none", "acceptor", "donor".
@@ -137,8 +139,8 @@ and `results/v2_500m_lora6000/runs.json` (`shapes`)._
 
 1. **Tokens.** The 6,000 letters are cut into 1,000 tokens of 6 letters, with one start token
    (`<cls>`) in front: 1,001 token ids.
-2. **DNA model.** Nucleotide Transformer v2 (NT-v2), a language model trained on genomes to fill
-   in hidden letters. It gives one vector for each token: 512 numbers (NT-v2-50M) or 1,024
+2. **DNA model.** Nucleotide Transformer v2 (NT-v2) [4], a language model trained on genomes to
+   fill in hidden letters. It gives one vector for each token: 512 numbers (NT-v2-50M) or 1,024
    (NT-v2-500M).
 3. **Head.** A small network that we train. It turns the vectors into 3 scores for each letter:
    each token gives 18 numbers, which are 6 letters × 3 classes.
@@ -260,7 +262,7 @@ _Source: `results/<run>/runs.json` and `results/<run>_genes/genes.json` for `e2_
 
 ## 8. Comparison with SpliceAI
 
-SpliceAI (Jaganathan et al., 2019) is the standard splice-site model. We ran its five published
+SpliceAI (Jaganathan et al., 2019) [3] is the standard splice-site model. We ran its five published
 models ourselves (SpliceAI-10k: 10,000 letters of context, averaged) on our 3,546 test genes and
 scored them with our own code. Only the probabilities differ.
 
@@ -323,7 +325,7 @@ stop, and it would no longer be a fair test. So no test number for each epoch ex
 **Train top-k was not logged in these runs.** Runs before 22 Dec 2026 saved only the train loss,
 the validation loss and the validation top-k for each epoch. It cannot be made now: only the
 kept epoch's weights were saved. Since 22 Dec the training script also scores a fixed sample of
-train windows after every epoch, so new runs will have it.
+train windows after every epoch. The learning-curve runs of section 11 are the first with it.
 
 What the curves show:
 
@@ -382,20 +384,51 @@ fine-tuning in place of LoRA on the 500M, and the 2.5B model.
 **Question.** Does the final recipe still get better with more train genes?
 
 **Design, committed before any run.** The I4 recipe trained on 25% and 50% of the train genes,
-drawn as whole genes, and scored on chr2. The 100% point is I4 itself.
+drawn as whole genes, and scored on chr2. The 100% point is I4 itself. One seed for each point.
 
-| share of the train genes | genes | windows | chr2 top-k |
-|---|---:|---:|---|
-| 25% | 3,356 | 37,828 | missing |
-| 50% | 6,710 | 75,200 | missing |
-| 100% (I4) | 13,419 | 153,657 | 0.9714 / 0.9712 |
+| share of the train genes | genes | windows | chr2 top-k | kept epoch (of epochs run) |
+|---|---:|---:|---|---:|
+| 25% | 3,356 | 37,828 | 0.9589 / 0.9582 | 2 (6) |
+| 50% | 6,710 | 75,200 | 0.9661 / 0.9655 | 5 (9) |
+| 100% (I4) | 13,419 | 153,657 | 0.9714 / 0.9712 | 10 (12) |
 
-_Source: `results/lc_gene_shares/report.md`, `results/i4_500m_lora6000_valgenes/genes.json`._
+![Figure 6: chr2 top-k against the share of the train genes, donors and acceptors](figures/report_fig6_learning_curve.png)
 
-**The results are not in.** The 25% and 50% runs were submitted on 23 Dec 2026 (jobs 138508 to
-138514). Their result files are not in the repo. See "Missing". The rule for reading them is
-already written in `docs/EXPERIMENTS.md`: more data "still helps" only if the step from 50% to
-100% is at least 0.005 with both intervals above 0.
+_Figure 6. Chr2 top-k of the final recipe against the share of the train genes. Made by
+`scripts/33_report_figures.py` from the files below._
+
+| step | paired gain (95%): donors / acceptors | mean of the two |
+|---|---|---:|
+| B: from 25% to 50% of the genes | +0.0072 (+0.0046 to +0.0098) / +0.0072 (+0.0048 to +0.0099) | +0.0072 |
+| A: from 50% to 100% of the genes | +0.0053 (+0.0032 to +0.0073) / +0.0058 (+0.0037 to +0.0079) | +0.0055 |
+
+_Source: `results/<run>_valgenes/genes.json` and `results/<run>/runs.json` for `lc25_500m_lora6000`,
+`lc50_500m_lora6000`, `i4_500m_lora6000`; `results/lc_gene_shares/report.md`; the two steps are in
+`results/compare/` (appendix A)._
+
+**The verdict, by the rule committed on 23 Dec 2026** (`docs/EXPERIMENTS.md`):
+
+1. **More data still helps.** Step A is at least 0.005 (+0.0055), and both its intervals are
+   above zero. It is only just over the bar.
+2. **The shape is as expected.** Step B (+0.0072) is larger than step A. The curve flattens: each
+   doubling gives less.
+3. **No run broke down.** The check between the two stages found no collapse.
+4. **What the rule asks next:** the three points again with seeds 1 and 2, before any bigger
+   training set is built. Each point is one seed, and two seeds can differ by 0.005.
+5. **What a 10 times bigger set could give, by the rule:** between +0.0055 (the curve goes flat
+   after one more doubling) and 3.3 × 0.0055 = +0.018 (every doubling gives as much as the last
+   one, which a flattening curve does not). No more is claimed.
+
+Also measured:
+
+- **The frozen stage** shows the same picture: 0.9354 / 0.9273 at 25%, 0.9414 / 0.9337 at 50%,
+  0.9445 / 0.9395 at 100%.
+- **With fewer genes the model overfits sooner.** The kept epoch is 2, 5 and 10. These runs are
+  the first with train top-k. At its last epoch the 25% run scores 0.9928 / 0.9927 on a sample of
+  its train windows and 0.9572 / 0.9546 on the validation windows.
+- **Limits, said in advance.** One seed for each point. The shares are 24.6% and 48.9% of the
+  windows. The genes left out are human genes of the same chromosomes, so this measures more
+  genes of the same kind.
 
 ## 12. Limits
 
@@ -419,12 +452,20 @@ already written in `docs/EXPERIMENTS.md`: more data "still helps" only if the st
 6. **Not every model had the same training length** (section 7). This was forced by time.
 7. **The frozen stage can break down.** Two frozen-stage runs without gradient clipping had a
    sudden loss spike (seed 2 of the 500M, and the first I3 run). The I4 recipe adds clipping.
-8. **The leak check was made for the fully fine-tuned 500M, not for the LoRA runs.** 12 of the
-   3,546 test genes are near-copies of train genes; without them its score does not change
-   (0.9531 / 0.9563).
+8. **Near-copies of train genes.** 12 of the 3,546 test genes are near-copies of train genes.
+   Without them the final model's score is the same, 0.9617 / 0.9641 (mean of 3 seeds; no seed
+   moves by more than 0.0001). On the 12 genes alone the seeds find 53 to 55 of the 57 donors and
+   56 of the 57 acceptors.
+9. **The DNA model has read our test chromosomes, without labels.** NT-v2 was pre-trained on 850
+   whole genomes by filling in hidden letters. No labels were used [4, 5]. The published list of
+   these genomes includes the human reference genome GRCh38, the genome our genes come from [5].
+   So the model has very likely read the letters of chr1, 3, 20 and 21 before, but never their
+   splice-site labels. This is normal for DNA language models. We cannot rule out that it helps
+   on these chromosomes.
 
 _Source: `results/VERIFICATION.md`, `results/v2_500m_lora6000_genes/genes.json`,
-`results/v3_seeds/report.md`, `results/v4_leak/report.md`, `docs/EXPERIMENTS.md`._
+`results/v3_seeds/report.md`, `results/v4_leak/report.md`, `results/v4_leak_lora/report.md`,
+`docs/EXPERIMENTS.md`; references 4 and 5._
 
 ## 13. Next steps
 
@@ -457,11 +498,27 @@ What was asked for and is not in the repo.
 
 | what | state | what it needs |
 |---|---|---|
-| Learning-curve results for 25% and 50% of the genes (section 11) | The runs were submitted on 23 Dec 2026. Their results are not in the repo. The cluster could not be reached when this report was written. | Fetch the four result folders of `lc25_*` and `lc50_*`, run the two comparisons written in `docs/EXPERIMENTS.md`, and read them by the rule there. |
-| Train top-k for each epoch in the curves (section 9) | Not logged before 22 Dec 2026. It cannot be rebuilt. | New runs log it. The learning-curve runs are the first. |
+| Seeds 1 and 2 of the three learning-curve points (section 11) | One seed for each point. The rule asks for the other two before any bigger training set is built. | Six two-stage runs on the cluster, then the same two comparisons on the seed means. |
+| Train top-k for each epoch in the curves (section 9) | The runs of figures 4 and 5 did not log it, and it cannot be rebuilt. The four learning-curve runs have it in `runs.json` (`history`). | Curve figures of the new runs: `scripts/30_training_curves.py`. |
 | A test-gene score for the improved model (section 10) | I4, the ensemble and the token shifts are scored on chr2 only, by design. | The final combined run with 3 seeds, then one scoring on the test genes. |
 | A saved output file of the worked example (section 3) | The positions and probabilities are written in `docs/DEBUG_WALKTHROUGH.md`. The results file holds k, the hits and the missed site's probability. | Save the printout of `scripts/debug_one_example.py` under `results/`. |
 | More seeds for the 50M runs (sections 5 to 7) | One run each. | Seeds 1 and 2 of `e2_unet6000` and `e3_lora6000`, if these numbers are shown as final. |
+
+## References
+
+1. Wilkinson ME, Charenton C, Nagai K. RNA Splicing by the Spliceosome. _Annu Rev Biochem._
+   2020;89:359–388. doi:10.1146/annurev-biochem-091719-064225. A review of how the cell cuts out
+   introns.
+2. Scotti MM, Swanson MS. RNA mis-splicing in disease. _Nat Rev Genet._ 2016;17(1):19–32.
+   doi:10.1038/nrg.2015.3. A review of diseases caused by wrong splicing.
+3. Jaganathan K, et al. Predicting Splicing from Primary Sequence with Deep Learning. _Cell._
+   2019;176(3):535–548.e24. doi:10.1016/j.cell.2018.12.015. The SpliceAI paper.
+4. Dalla-Torre H, et al. Nucleotide Transformer: building and evaluating robust foundation models
+   for human genomics. _Nat Methods._ 2025;22(2):287–297. doi:10.1038/s41592-024-02523-z.
+5. InstaDeepAI, on Hugging Face (read on 1 Jan 2027): the model card of
+   `nucleotide-transformer-v2-500m-multi-species`, "Training data"; and the dataset
+   `multi_species_genomes`, whose genome lists (`urls.txt`, `original_urls.csv`) name the
+   assembly GCF_000001405.40 (human, GRCh38.p14).
 
 ## Appendix A: where each number comes from
 
@@ -473,17 +530,14 @@ All paths are inside `02_dna-splicing-pipeline/`. `<run>_genes` is the score on 
 | top, 6, 7, 8 | final model 0.9617 / 0.9641, seeds, SD, any-transcript 0.9816 / 0.9823 | `results/v3_seeds/seeds.json`, `results/v3_seeds/report.md` |
 | 2 | genes, windows, sites, share "none", 1 in 3,456, 55.5%, skipped genes, 99.967% | `docs/DATASET.md` (from `results/dataset_sizes/sizes.json`) |
 | 2 | the first train window: 5,979 / 8 / 8 / 5 | `docs/INPUT_OUTPUT.md`, section 4b |
-| 3 | MAP1LC3A: k, hits, wrong pick's group, 0.0561 | `results/e3_lora6000_genes/genes.json` |
+| 3 | MAP1LC3A: k, hits, wrong pick's group, 0.0561; 33,251 ÷ 36,103 = 0.921 | `results/e3_lora6000_genes/genes.json` |
 | 3 | MAP1LC3A: letters 2376, 2731, 2921, 2946 and the probabilities | `docs/DEBUG_WALKTHROUGH.md` |
-| 3 | 33,251 ÷ 36,103 = 0.921 | `results/e3_lora6000_genes/genes.json` |
 | 4 | shapes; ±42 tokens (±250 letters) | `results/e3_lora6000/runs.json`, `results/v2_500m_lora6000/runs.json`; `docs/EXPERIMENTS.md`, E2 |
 | 5, 7 | weights trained, LoRA rank and layers, learning rate, epoch limits | `results/<run>/runs.json` |
 | 5, 6, 7 | top-k of each 50M and 500M run; wrong picks by group | `results/<run>_genes/genes.json` |
 | 5 | full − LoRA on 50M: +0.0039 / +0.0024 | `results/compare/e3_full6000_vs_e3_lora6000.json` |
 | 5 | LoRA − full on 500M, 3 seeds; seed spread 0.005 | `results/v3_seeds/report.md`, `results/VERIFICATION.md` |
-| 6 | step 1 gain | `results/compare/e1_ctx6000_vs_e1_ctx600.json` |
-| 6 | step 2 gain; big MLP control | `results/compare/e2_unet6000_vs_e1_ctx6000.json`, `e2_mlp_big_vs_e1_ctx6000.json` |
-| 6 | step 3 gain; full fine-tuning +0.0639 / +0.0617 | `results/compare/e3_lora6000_vs_e2_unet6000.json`, `e3_full6000_vs_e2_unet6000.json` |
+| 6 | gains of steps 1 to 3; big MLP control; full fine-tuning +0.0639 / +0.0617 | `results/compare/e1_ctx6000_vs_e1_ctx600.json`, `e2_unet6000_vs_e1_ctx6000.json`, `e2_mlp_big_vs_e1_ctx6000.json`, `e3_lora6000_vs_e2_unet6000.json`, `e3_full6000_vs_e2_unet6000.json` |
 | 6, 7 | step 4 gain (3-seed mean against 50M LoRA) | `results/compare/v2_500m_lora6000__v3_500m_lora6000_s1__v3_500m_lora6000_s2_vs_e3_lora6000.json` |
 | 6, 7 | frozen 500M − frozen 50M | `results/compare/e4_500m_unet6000_vs_e2_unet6000.json` |
 | 6 | the first model 0.508 / 0.421 | `results/per_position_genes/genes.json` |
@@ -496,8 +550,11 @@ All paths are inside `02_dna-splicing-pipeline/`. `<run>_genes` is the score on 
 | 10 | chr2 scores | `results/<run>_valgenes/genes.json` |
 | 10 | chr2 differences and baselines | `results/compare/*_val.json`, `results/IMPROVEMENTS.md` |
 | 10 | I3 time and memory | `docs/EXPERIMENTS.md`, "I3 again, I5 and I6" |
-| 11 | genes and windows of each share | `results/lc_gene_shares/report.md` |
-| 12 | leak check | `results/v4_leak/report.md` |
+| 11 | genes and windows of each share; chr2 top-k; kept epochs; train-sample top-k | `results/lc_gene_shares/report.md`; `results/<run>_valgenes/genes.json` and `results/<run>/runs.json` for `lc25_*`, `lc50_*`, `i4_*` |
+| 11 | steps A and B | `results/compare/i4_500m_lora6000_vs_lc50_500m_lora6000_val.json`, `lc50_500m_lora6000_vs_lc25_500m_lora6000_val.json` |
+| 12 | leak check: the 12 genes; the final model without them | `results/v4_leak/report.md`; `results/v4_leak_lora/report.md` |
+| 12 | what NT-v2 was pre-trained on | references 4 and 5 (not a results file) |
 
-Two paired comparisons were added on 1 Jan 2027 with `scripts/24_compare_runs.py`: the step 4
-gain and the 2.5B LoRA row of section 7. They only read saved gene reports; no model ran.
+Made on 1 Jan 2027 from saved gene reports, with no model run: the comparisons for step 4, the
+2.5B LoRA row and section 11 (`scripts/24_compare_runs.py`), and the leak rescoring
+(`scripts/35_leak_rescore.py`).
