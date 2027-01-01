@@ -1830,3 +1830,46 @@ The interval of a seed mean covers the choice of the chr2 genes; the mean over t
 out a part of the seed noise, not all of it. For 25% and 50% a seed is also another draw of
 genes, so these means are over draws of genes as well. The genes left out are human genes of the
 same chromosomes. The test genes stay unscored.
+
+**Submitted on 1 Jan 2027** (cluster time 11:53; code `2133f11`, the commit of the configs and of
+this plan). Job numbers:
+
+| share of the train genes | seed | stage-1 smoke run | stage 1 | collapse check | stage-2 smoke run | stage 2 |
+|---|---|---|---|---|---|---|
+| 100% | 1 | 158998 | 158999 | 159000 | 159001 | 159002 |
+| 50% | 1 | 159003 | 159004 | 159005 | 159006 | 159007 |
+| 25% | 1 | 159008 | 159009 | 159010 | 159011 | 159012 |
+| 100% | 2 | 159013 | 159014 | 159015 | 159016 | 159017 |
+| 50% | 2 | 159018 | 159019 | 159020 | 159021 | 159022 |
+| 25% | 2 | 159023 | 159024 | 159025 | 159026 | 159027 |
+
+Each line of a seed runs from left to right and from top to bottom: a job waits for the job on
+its left, and the first job of a share waits for the stage 2 of the share above it.
+
+State at 11:57:
+
+- **Both stage-1 smoke runs of the 100% point passed** (jobs 158998 and 159013, 1 min 47 s each,
+  6.3 GB). The loss stays near 1.10 for both epochs, as in every stage-1 smoke run of this recipe
+  (the warm-up keeps the learning rate near 0).
+- **Both stage-1 runs of the 100% point are running** (jobs 158999 and 159014, since 11:55, on
+  2 L40S). The other 26 jobs wait for the job before them.
+- With the times of seed 0 (stage 1: 11.4 h, 9.5 h, 5.8 h; stage 2: 9.2 h, 7.3 h, 5.0 h) each
+  line needs about two days, if the two GPUs stay free for us.
+
+**The gene shares of seeds 1 and 2, counted** (jobs 159028 and 159029, under a minute each, no
+model; `results/lc_gene_shares_s1/`, `results/lc_gene_shares_s2/`; seed 0 for comparison):
+
+| seed | 25%: genes | windows | share of the windows | 50%: genes | windows | share of the windows |
+|---|---:|---:|---:|---:|---:|---:|
+| 0 | 3,356 | 37,828 | 24.6% | 6,710 | 75,200 | 48.9% |
+| 1 | 3,355 | 38,992 | 25.4% | 6,710 | 77,112 | 50.2% |
+| 2 | 3,355 | 39,174 | 25.5% | 6,710 | 77,080 | 50.2% |
+
+For both new seeds: genes cut 0, letters shared with left-out windows 0, the 25% inside the 50%:
+yes. The shares are of the gene groups, so the number of genes and windows differs a little from
+seed to seed.
+
+**When all jobs have ended:** fetch `results/<run>/` and `results/<run>_valgenes/` of the 12 new
+runs; read the three points as seed means by the rule above; draw the curve figures
+(`scripts/30_training_curves.py`; the new runs have train top-k); update section 11 and "Missing"
+of `docs/REPORT.md`. No test gene is scored.
