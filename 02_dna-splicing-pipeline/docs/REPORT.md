@@ -462,10 +462,13 @@ Also measured:
    So the model has very likely read the letters of chr1, 3, 20 and 21 before, but never their
    splice-site labels. This is normal for DNA language models. We cannot rule out that it helps
    on these chromosomes.
+10. **Scores are rounded before they are ranked.** Probabilities are stored with about 3 digits,
+    and equal scores are ranked by their place in the gene. The effect is being measured
+    (`docs/EXPERIMENTS.md`, "R1"); it is likely small.
 
 _Source: `results/VERIFICATION.md`, `results/v2_500m_lora6000_genes/genes.json`,
 `results/v3_seeds/report.md`, `results/v4_leak/report.md`, `results/v4_leak_lora/report.md`,
-`docs/EXPERIMENTS.md`; references 4 and 5._
+`docs/EXPERIMENTS.md`, `docs/REVIEW_2027-01.md` (W1); references 4 and 5._
 
 ## 13. Next steps
 
