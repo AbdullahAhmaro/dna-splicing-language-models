@@ -38,6 +38,10 @@ Numbers are from `02_dna-splicing-pipeline/results/`.
   ahead of the published SpliceAI (0.928 / 0.930) on the same genes. Checks (SpliceAI, seeds,
   leaks, other transcripts): `results/VERIFICATION.md`. Summary: `results/MONDAY.md`; every run:
   `docs/EXPERIMENTS.md`; each run's settings: `configs/<run>.yaml`.
+- **Project report** (1 Jan 2027): `02_dna-splicing-pipeline/docs/REPORT.md` and `REPORT.pdf`:
+  the problem, the data, the metric, the model, the four jumps, SpliceAI, the training curves,
+  the improvement round, the limits and what is still missing. Every number names its results
+  file. `docs/REPORT_CLAIMS.md` lists the claims a reviewer could attack.
 - **Open (late Nov):** which phase-2 direction to take (fine-tuning, longer context, per-position
   labels; see `03_meetings/2026-11-23/00_results_summary.pdf`). Also open: the proposal due
   date.
