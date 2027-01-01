@@ -18,7 +18,7 @@
       "embedding_dim": 512,
       "load_seconds": 18.9,
       "forward_seconds": 0.07,
-      "saved_to": "/home/kodkod/Desktop/FinalProject/dna-phase/results/nt50_embeddings.pt"
+      "saved_to": "<project>/dna-phase/results/nt50_embeddings.pt"
     },
     {
       "key": "nt100",

@@ -129,7 +129,7 @@ You should probably TRAIN this model on a down-stream task to be able to use it 
   OGFR: 11 forward passes in 5.9s
     p(donor) at true donors [0.91, 0.49, 0.99, 0.83, 0.94, 0.96]; p(acceptor) at true acceptors [0.9, 0.96, 0.89, 0.81, 0.07, 0.03]
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 exit 0
 
 MMP9 ENSG00000100985 chr20:46008869-46016561 strand + (GRCh38), canonical ENST00000372330, 13 exons; scanned 9,693 bases (gene + 1000 flank each side, transcript orientation)
@@ -264,7 +264,7 @@ You should probably TRAIN this model on a down-stream task to be able to use it 
   OGFR: 11 forward passes in 4.6s
     p(donor) at true donors [0.68, 0.58, 0.98, 0.82, 0.65, 0.96]; p(acceptor) at true acceptors [0.45, 0.98, 0.87, 0.47, 0.29, 0.07]
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 exit 0
 ### DNABERT-2 hard-negative head, long context
 
@@ -372,5 +372,5 @@ You should probably TRAIN this model on a down-stream task to be able to use it 
   OGFR: 11 forward passes in 4.6s
     p(donor) at true donors [0.46, 0.75, 0.98, 0.7, 0.75, 0.67]; p(acceptor) at true acceptors [0.79, 0.91, 0.49, 0.71, 0.63, 0.28]
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 exit 0

@@ -13,7 +13,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   decoy            original head 0.607   hard-negative head 0.830
   exon_interior    original head 0.847   hard-negative head 0.927
   intron_interior  original head 0.860   hard-negative head 0.943
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 === 03 InstaDeepAI/nucleotide-transformer-v2-50m-multi-species prev_tok --hardneg
 + 3600 hard negatives (label none) from the training genes of 13_hard_negatives.py: decoy 1200, exon_interior 1200, intron_interior 1200
   early stop at epoch 22 (no val-loss improvement for 20 epochs); restoring epoch 2
@@ -29,7 +29,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   decoy            original head 0.650   hard-negative head 0.813
   exon_interior    original head 0.837   hard-negative head 0.900
   intron_interior  original head 0.870   hard-negative head 0.920
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in <project>/dna-phase/results/phase1_results.json
 === 03 InstaDeepAI/nucleotide-transformer-v2-50m-multi-species center_plus_prev --hardneg
 + 3600 hard negatives (label none) from the training genes of 13_hard_negatives.py: decoy 1200, exon_interior 1200, intron_interior 1200
   early stop at epoch 22 (no val-loss improvement for 20 epochs); restoring epoch 2
@@ -45,7 +45,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   decoy            original head 0.710   hard-negative head 0.817
   exon_interior    original head 0.803   hard-negative head 0.907
   intron_interior  original head 0.887   hard-negative head 0.943
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in <project>/dna-phase/results/phase1_results.json
 === 03 InstaDeepAI/nucleotide-transformer-v2-50m-multi-species center_plus_prev_concat --hardneg
 + 3600 hard negatives (label none) from the training genes of 13_hard_negatives.py: decoy 1200, exon_interior 1200, intron_interior 1200
   early stop at epoch 22 (no val-loss improvement for 20 epochs); restoring epoch 2
@@ -61,7 +61,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   decoy            original head 0.703   hard-negative head 0.877
   exon_interior    original head 0.877   hard-negative head 0.927
   intron_interior  original head 0.907   hard-negative head 0.960
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in <project>/dna-phase/results/phase1_results.json
 === 03 zhihan1996/DNABERT-2-117M center_tok --hardneg
 + 3600 hard negatives (label none) from the training genes of 13_hard_negatives.py: decoy 1200, exon_interior 1200, intron_interior 1200
   early stop at epoch 22 (no val-loss improvement for 20 epochs); restoring epoch 2
@@ -77,7 +77,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   decoy            original head 0.733   hard-negative head 0.887
   exon_interior    original head 0.627   hard-negative head 0.890
   intron_interior  original head 0.780   hard-negative head 0.897
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 === 03 zhihan1996/DNABERT-2-117M prev_tok --hardneg
 + 3600 hard negatives (label none) from the training genes of 13_hard_negatives.py: decoy 1200, exon_interior 1200, intron_interior 1200
   early stop at epoch 22 (no val-loss improvement for 20 epochs); restoring epoch 2
@@ -93,7 +93,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   decoy            original head 0.697   hard-negative head 0.880
   exon_interior    original head 0.430   hard-negative head 0.767
   intron_interior  original head 0.747   hard-negative head 0.907
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in <project>/dna-phase/results/phase1_results.json
 === 03 zhihan1996/DNABERT-2-117M center_plus_prev --hardneg
 + 3600 hard negatives (label none) from the training genes of 13_hard_negatives.py: decoy 1200, exon_interior 1200, intron_interior 1200
   early stop at epoch 22 (no val-loss improvement for 20 epochs); restoring epoch 2
@@ -109,7 +109,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   decoy            original head 0.763   hard-negative head 0.930
   exon_interior    original head 0.500   hard-negative head 0.843
   intron_interior  original head 0.777   hard-negative head 0.917
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in <project>/dna-phase/results/phase1_results.json
 === 03 zhihan1996/DNABERT-2-117M center_plus_prev_concat --hardneg
 + 3600 hard negatives (label none) from the training genes of 13_hard_negatives.py: decoy 1200, exon_interior 1200, intron_interior 1200
   early stop at epoch 22 (no val-loss improvement for 20 epochs); restoring epoch 2
@@ -125,7 +125,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   decoy            original head 0.730   hard-negative head 0.893
   exon_interior    original head 0.637   hard-negative head 0.867
   intron_interior  original head 0.793   hard-negative head 0.930
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in <project>/dna-phase/results/phase1_results.json
 === 07 --hardneg
 
 === NT-v2-50M: selection split = 800 original rows + 360 hard negatives from 6 genes; selection heads fit on 7200 original rows (+ 3240 hard negatives)
@@ -152,4 +152,4 @@ Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_con
   -> selected on validation: center_plus_prev_concat (all-rows val acc 0.8388)
   -> final test score (03 --hardneg, head refit on all training rows + hard negatives): accuracy 0.8225
 
-Saved under 'variant_selection_hardneg' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'variant_selection_hardneg' in <project>/dna-phase/results/phase1_results.json

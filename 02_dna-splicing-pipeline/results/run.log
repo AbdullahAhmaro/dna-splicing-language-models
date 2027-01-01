@@ -4,7 +4,7 @@
 
 ========== 14:20:17 START 01_get_data
 $ python scripts/01_get_data.py
-Using cached dataset at /home/kodkod/Desktop/FinalProject/dna-phase/data/splice_sites_all
+Using cached dataset at <project>/dna-phase/data/splice_sites_all
 DatasetDict({
     train: Dataset({
         features: ['sequence', 'name', 'label', 'task'],
@@ -28,9 +28,9 @@ Label semantics: INFERRED  names = {'0': 'none', '1': 'acceptor', '2': 'donor'}
   Label names are NOT documented in the dataset card; they were inferred from canonical-motif enrichment on the training split. The evidence is strong: 98.5% of label-2 rows carry GT (or its reverse complement AC) at one fixed offset, 99.8% of label-1 rows carry AG (or CT), versus at most 13.6% of label-0 rows.
   motif offsets (0-based): {'donor_GT_plus': 301, 'donor_AC_minus': 298, 'acceptor_AG_plus': 298, 'acceptor_CT_minus': 301}
   strand mix: {'donor_plus': 0.5072, 'donor_minus': 0.5148, 'acceptor_plus': 0.5335, 'acceptor_minus': 0.5277}
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/data/label_info.json
+  wrote <project>/dna-phase/data/label_info.json
 Creating CSV from Arrow format:   0%|          | 0/1 [00:00<?, ?ba/s]Creating CSV from Arrow format: 100%|██████████| 1/1 [00:00<00:00, 191.76ba/s]
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
+  wrote <project>/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
 
 Example row 3 (label 0 = none): name=chr11:102741000-102741600|0
    0  CTTGTTATTGATTTCTAGTTTTATTCCATTGTGATCAGAAAAGACACTTGATATTATTTCAGTTTTTTTTTTTTGAATTTTATAGACTTGTTTTATGGTG
@@ -56,14 +56,14 @@ Example row 4 (label 2 = donor): name=chr7:80391128-80391728|2
  400  AATCATGGCAGAAAACAAAGGAGAAAAAAAGGCACATCTTACATGGTGGCAGGCAAGAGAGAGCTTGTGCAGGGGAATGCCTATTTATAAAACCATTAGA
  500  TCTCATGAGACTTATTCCCTACCATGAGAACAGTATGGGGGAAACTGCCCCCATGATTCAATTATTTCCACCTAGCCCCACCCTTGACATTTGGGGTTTA
 
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/dataset_format.md
+Wrote <project>/dna-phase/results/dataset_format.md
 ========== 14:20:21 OK     01_get_data (4s)
 
 ========== 14:20:21 START 02_embed:nucleotide-transformer-v2-50m-multi-species
 $ python scripts/02_embed.py --model InstaDeepAI/nucleotide-transformer-v2-50m-multi-species --max-train 8000 --max-test 2000
 Model: InstaDeepAI/nucleotide-transformer-v2-50m-multi-species
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
+Out  : <project>/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
 Loaded via AutoModelForMaskedLM in 1.1s; max_length=2048; torch threads=12
 [train]     16/8000   0% |                         |  22.5 seq/s  elapsed 0:00:00  ETA 0:05:55
 [train]    464/8000   6% |#                        |  22.2 seq/s  elapsed 0:00:20  ETA 0:05:39
@@ -95,10 +95,10 @@ Loaded via AutoModelForMaskedLM in 1.1s; max_length=2048; torch threads=12
 [test]   1948/2000  97% |######################## |  19.2 seq/s  elapsed 0:01:41  ETA 0:00:02
 [test]   2000/2000 100% |#########################|  19.1 seq/s  elapsed 0:01:44  ETA 0:00:00
 
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species/X_train.npy (8000, 512), X_test.npy (2000, 512)
+Saved <project>/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species/X_train.npy (8000, 512), X_test.npy (2000, 512)
 tokens/sequence mean 101.0 (min 101, max 101), truncated 0
 52.9 ms/sequence (18.92 seq/s), compute 0:08:48
-Stats -> /home/kodkod/Desktop/FinalProject/dna-phase/results/embed_stats.json
+Stats -> <project>/dna-phase/results/embed_stats.json
 {"tokens_per_sequence": 101.0, "seconds_per_sequence": 0.05286}
 ========== 14:29:14 OK     02_embed:nucleotide-transformer-v2-50m-multi-species (533s)
 
@@ -107,7 +107,7 @@ $ python scripts/03_train_head.py --model InstaDeepAI/nucleotide-transformer-v2-
 Model InstaDeepAI/nucleotide-transformer-v2-50m-multi-species: X_train (8000, 512), X_test (2000, 512), classes ['0=none', '1=acceptor', '2=donor']
 
 MLP head: fit on 7200, early-stop on 800 validation rows
-/home/kodkod/Desktop/FinalProject/dna-phase/scripts/03_train_head.py:99: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+<project>/dna-phase/scripts/03_train_head.py:99: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
 Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
   total += float(loss) * len(b)
   epoch   1  train loss 0.9849  val loss 0.9205  val acc 0.5250
@@ -139,15 +139,15 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    132    294    209
      donor    123    214    342
 
-Saved under models['InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under models['InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in <project>/dna-phase/results/phase1_results.json
 ========== 14:30:02 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species (48s)
 
 ========== 14:30:02 START 02_embed:DNABERT-2-117M
 $ python scripts/02_embed.py --model zhihan1996/DNABERT-2-117M --max-train 8000 --max-test 2000
 Model: zhihan1996/DNABERT-2-117M
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
-/home/kodkod/.cache/huggingface/modules/transformers_modules/zhihan1996/DNABERT-2-117M/7bce263b15377fc15361f52cfab88f8b586abda0/bert_layers.py:126: UserWarning: Unable to import Triton; defaulting MosaicBERT attention implementation to pytorch (this will reduce throughput when using this model).
+Out  : <project>/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
+<home>/.cache/huggingface/modules/transformers_modules/zhihan1996/DNABERT-2-117M/7bce263b15377fc15361f52cfab88f8b586abda0/bert_layers.py:126: UserWarning: Unable to import Triton; defaulting MosaicBERT attention implementation to pytorch (this will reduce throughput when using this model).
   warnings.warn(
 Some weights of BertModel were not initialized from the model checkpoint at zhihan1996/DNABERT-2-117M and are newly initialized: ['bert.pooler.dense.bias', 'bert.pooler.dense.weight']
 You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
@@ -228,10 +228,10 @@ Loaded via AutoModel in 1.4s; max_length=512; torch threads=12
 [test]   1948/2000  97% |######################## |   6.9 seq/s  elapsed 0:04:40  ETA 0:00:07
 [test]   2000/2000 100% |#########################|   7.0 seq/s  elapsed 0:04:46  ETA 0:00:00
 
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/zhihan1996__DNABERT-2-117M/X_train.npy (8000, 768), X_test.npy (2000, 768)
+Saved <project>/dna-phase/data/emb/zhihan1996__DNABERT-2-117M/X_train.npy (8000, 768), X_test.npy (2000, 768)
 tokens/sequence mean 120.07 (min 95, max 140), truncated 0
 153.5 ms/sequence (6.51 seq/s), compute 0:25:34
-Stats -> /home/kodkod/Desktop/FinalProject/dna-phase/results/embed_stats.json
+Stats -> <project>/dna-phase/results/embed_stats.json
 {"tokens_per_sequence": 120.07, "seconds_per_sequence": 0.15349}
 ========== 14:55:46 OK     02_embed:DNABERT-2-117M (1544s)
 
@@ -240,7 +240,7 @@ $ python scripts/03_train_head.py --model zhihan1996/DNABERT-2-117M
 Model zhihan1996/DNABERT-2-117M: X_train (8000, 768), X_test (2000, 768), classes ['0=none', '1=acceptor', '2=donor']
 
 MLP head: fit on 7200, early-stop on 800 validation rows
-/home/kodkod/Desktop/FinalProject/dna-phase/scripts/03_train_head.py:99: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+<project>/dna-phase/scripts/03_train_head.py:99: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
 Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
   total += float(loss) * len(b)
   epoch   1  train loss 0.9044  val loss 0.8301  val acc 0.5525
@@ -272,7 +272,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    137    253    245
      donor    139    260    280
 
-Saved under models['zhihan1996/DNABERT-2-117M'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under models['zhihan1996/DNABERT-2-117M'] in <project>/dna-phase/results/phase1_results.json
 ========== 14:56:27 OK     03_train_head:DNABERT-2-117M (41s)
 
 ========== 14:56:27 START 04_baseline
@@ -295,12 +295,12 @@ Rule B (strand-aware, offsets picked on train)
      acceptor: precision 0.859 recall 0.953 f1 0.903
         donor: precision 0.872 recall 0.985 f1 0.925
 
-Saved under 'baseline' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'baseline' in <project>/dna-phase/results/phase1_results.json
 ========== 14:56:33 OK     04_baseline (6s)
 
 ========== 14:56:33 START 05_chart
 $ python scripts/05_chart.py
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_comparison.png
+Saved <project>/dna-phase/results/phase1_comparison.png
   GT/AG rule one offset (301), as specified     acc 0.4975  macro-F1 0.4292
   GT/AG rule strand-aware (no learning)         acc 0.8885  macro-F1 0.8858
   NT-v2-50M + MLP head (frozen)                 acc 0.5355  macro-F1 0.5183
@@ -309,7 +309,7 @@ Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_comparison.png
 
 ========== 14:56:34 START 06_summary
 $ python scripts/06_summary.py
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_summary.md
+Wrote <project>/dna-phase/results/phase1_summary.md
 ========== 14:56:34 OK     06_summary (0s)
 
 ########## finished 2026-11-19 14:56:34 in 36m 18s
@@ -353,14 +353,14 @@ Tokens pooled per sequence (mean, min-max):
   center_w10     4.00  (4-4)
   center_w25    10.00  (10-10)
   center_w50    18.00  (18-18)
-Raw centre tokens: /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species/center_tokens.npy (210000, 512) float16, 215 MB
-Variants saved under /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species/<variant>/ : center_tok, center_w10, center_w25, center_w50, concat_c25_full
+Raw centre tokens: <project>/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species/center_tokens.npy (210000, 512) float16, 215 MB
+Variants saved under <project>/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species/<variant>/ : center_tok, center_w10, center_w25, center_w50, concat_c25_full
 44.1 ms/sequence, compute 0:07:20
 ========== 15:45:39 OK 02b_embed_center:nucleotide-transformer-v2-50m-multi-species (446s, exit 0)
 ========== 15:45:39 START 02b_embed_center:DNABERT-2-117M
 Model: zhihan1996/DNABERT-2-117M
 Rows : train 8000, test 2000 (seed 42)
-/home/kodkod/.cache/huggingface/modules/transformers_modules/zhihan1996/DNABERT-2-117M/7bce263b15377fc15361f52cfab88f8b586abda0/bert_layers.py:126: UserWarning: Unable to import Triton; defaulting MosaicBERT attention implementation to pytorch (this will reduce throughput when using this model).
+<home>/.cache/huggingface/modules/transformers_modules/zhihan1996/DNABERT-2-117M/7bce263b15377fc15361f52cfab88f8b586abda0/bert_layers.py:126: UserWarning: Unable to import Triton; defaulting MosaicBERT attention implementation to pytorch (this will reduce throughput when using this model).
   warnings.warn(
 Some weights of BertModel were not initialized from the model checkpoint at zhihan1996/DNABERT-2-117M and are newly initialized: ['bert.pooler.dense.bias', 'bert.pooler.dense.weight']
 You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
@@ -429,8 +429,8 @@ Tokens pooled per sequence (mean, min-max):
   center_w10     4.95  (2-7)
   center_w25    10.82  (6-14)
   center_w50    20.64  (13-26)
-Raw centre tokens: /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/zhihan1996__DNABERT-2-117M/center_tokens.npy (245732, 768) float16, 377 MB
-Variants saved under /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/zhihan1996__DNABERT-2-117M/<variant>/ : center_tok, center_w10, center_w25, center_w50, concat_c25_full
+Raw centre tokens: <project>/dna-phase/data/emb/zhihan1996__DNABERT-2-117M/center_tokens.npy (245732, 768) float16, 377 MB
+Variants saved under <project>/dna-phase/data/emb/zhihan1996__DNABERT-2-117M/<variant>/ : center_tok, center_w10, center_w25, center_w50, concat_c25_full
 112.4 ms/sequence, compute 0:18:43
 ========== 16:04:30 OK 02b_embed_center:DNABERT-2-117M (1131s, exit 0)
 
@@ -440,7 +440,7 @@ previous results moved to results/phase1_results.prev.json
 
 ========== 16:04:44 START 01_get_data
 $ python scripts/01_get_data.py
-Using cached dataset at /home/kodkod/Desktop/FinalProject/dna-phase/data/splice_sites_all
+Using cached dataset at <project>/dna-phase/data/splice_sites_all
 DatasetDict({
     train: Dataset({
         features: ['sequence', 'name', 'label', 'task'],
@@ -464,9 +464,9 @@ Label semantics: INFERRED  names = {'0': 'none', '1': 'acceptor', '2': 'donor'}
   Label names are NOT documented in the dataset card; they were inferred from canonical-motif enrichment on the training split. The evidence is strong: 98.5% of label-2 rows carry GT (or its reverse complement AC) at one fixed offset, 99.8% of label-1 rows carry AG (or CT), versus at most 13.6% of label-0 rows.
   motif offsets (0-based): {'donor_GT_plus': 301, 'donor_AC_minus': 298, 'acceptor_AG_plus': 298, 'acceptor_CT_minus': 301}
   strand mix: {'donor_plus': 0.5072, 'donor_minus': 0.5148, 'acceptor_plus': 0.5335, 'acceptor_minus': 0.5277}
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/data/label_info.json
+  wrote <project>/dna-phase/data/label_info.json
 Creating CSV from Arrow format:   0%|          | 0/1 [00:00<?, ?ba/s]Creating CSV from Arrow format: 100%|██████████| 1/1 [00:00<00:00, 144.85ba/s]
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
+  wrote <project>/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
 
 Example row 3 (label 0 = none): name=chr11:102741000-102741600|0
    0  CTTGTTATTGATTTCTAGTTTTATTCCATTGTGATCAGAAAAGACACTTGATATTATTTCAGTTTTTTTTTTTTGAATTTTATAGACTTGTTTTATGGTG
@@ -492,14 +492,14 @@ Example row 4 (label 2 = donor): name=chr7:80391128-80391728|2
  400  AATCATGGCAGAAAACAAAGGAGAAAAAAAGGCACATCTTACATGGTGGCAGGCAAGAGAGAGCTTGTGCAGGGGAATGCCTATTTATAAAACCATTAGA
  500  TCTCATGAGACTTATTCCCTACCATGAGAACAGTATGGGGGAAACTGCCCCCATGATTCAATTATTTCCACCTAGCCCCACCCTTGACATTTGGGGTTTA
 
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/dataset_format.md
+Wrote <project>/dna-phase/results/dataset_format.md
 ========== 16:04:48 OK     01_get_data (4s)
 
 ========== 16:04:48 START 02_embed:nucleotide-transformer-v2-50m-multi-species
 $ python scripts/02_embed.py --model InstaDeepAI/nucleotide-transformer-v2-50m-multi-species --max-train 8000 --max-test 2000
 Model: InstaDeepAI/nucleotide-transformer-v2-50m-multi-species
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
+Out  : <project>/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 16:04:51 OK     02_embed:nucleotide-transformer-v2-50m-multi-species (3s)
 
@@ -537,14 +537,14 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    132    294    209
      donor    123    214    342
 
-Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:05:22 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species (31s)
 
 ========== 16:05:22 START 02_embed:DNABERT-2-117M
 $ python scripts/02_embed.py --model zhihan1996/DNABERT-2-117M --max-train 8000 --max-test 2000
 Model: zhihan1996/DNABERT-2-117M
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
+Out  : <project>/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 16:05:25 OK     02_embed:DNABERT-2-117M (3s)
 
@@ -582,7 +582,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    137    253    245
      donor    139    260    280
 
-Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:06:02 OK     03_train_head:DNABERT-2-117M (37s)
 
 ========== 16:06:02 START 02b_embed_center:nucleotide-transformer-v2-50m-multi-species
@@ -623,8 +623,8 @@ Tokens pooled per sequence (mean, min-max):
   center_w10     4.00  (4-4)
   center_w25    10.00  (10-10)
   center_w50    18.00  (18-18)
-Raw centre tokens: /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species/center_tokens.npy (210000, 512) float16, 215 MB
-Variants saved under /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species/<variant>/ : center_tok, center_w10, center_w25, center_w50, concat_c25_full
+Raw centre tokens: <project>/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species/center_tokens.npy (210000, 512) float16, 215 MB
+Variants saved under <project>/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species/<variant>/ : center_tok, center_w10, center_w25, center_w50, concat_c25_full
 43.9 ms/sequence, compute 0:07:18
 ========== 16:13:26 OK     02b_embed_center:nucleotide-transformer-v2-50m-multi-species (444s)
 
@@ -662,7 +662,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     42    586      7
      donor     36     13    630
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:13:43 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_tok (17s)
 
 ========== 16:13:43 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10
@@ -699,7 +699,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     67    536     32
      donor     48     26    605
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:14:01 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10 (18s)
 
 ========== 16:14:01 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25
@@ -736,7 +736,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     93    473     69
      donor     91     71    517
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:14:21 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25 (20s)
 
 ========== 16:14:21 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50
@@ -773,7 +773,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    105    435     95
      donor    101    115    463
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:14:43 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50 (22s)
 
 ========== 16:14:43 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full
@@ -810,14 +810,14 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    454     77
      donor     92     73    514
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:15:24 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full (41s)
 
 ========== 16:15:24 START 02b_embed_center:DNABERT-2-117M
 $ python scripts/02b_embed_center.py --model zhihan1996/DNABERT-2-117M --max-train 8000 --max-test 2000
 Model: zhihan1996/DNABERT-2-117M
 Rows : train 8000, test 2000 (seed 42)
-/home/kodkod/.cache/huggingface/modules/transformers_modules/zhihan1996/DNABERT-2-117M/7bce263b15377fc15361f52cfab88f8b586abda0/bert_layers.py:126: UserWarning: Unable to import Triton; defaulting MosaicBERT attention implementation to pytorch (this will reduce throughput when using this model).
+<home>/.cache/huggingface/modules/transformers_modules/zhihan1996/DNABERT-2-117M/7bce263b15377fc15361f52cfab88f8b586abda0/bert_layers.py:126: UserWarning: Unable to import Triton; defaulting MosaicBERT attention implementation to pytorch (this will reduce throughput when using this model).
   warnings.warn(
 Some weights of BertModel were not initialized from the model checkpoint at zhihan1996/DNABERT-2-117M and are newly initialized: ['bert.pooler.dense.bias', 'bert.pooler.dense.weight']
 You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
@@ -889,8 +889,8 @@ Tokens pooled per sequence (mean, min-max):
   center_w10     4.95  (2-7)
   center_w25    10.82  (6-14)
   center_w50    20.64  (13-26)
-Raw centre tokens: /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/zhihan1996__DNABERT-2-117M/center_tokens.npy (245732, 768) float16, 377 MB
-Variants saved under /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/zhihan1996__DNABERT-2-117M/<variant>/ : center_tok, center_w10, center_w25, center_w50, concat_c25_full
+Raw centre tokens: <project>/dna-phase/data/emb/zhihan1996__DNABERT-2-117M/center_tokens.npy (245732, 768) float16, 377 MB
+Variants saved under <project>/dna-phase/data/emb/zhihan1996__DNABERT-2-117M/<variant>/ : center_tok, center_w10, center_w25, center_w50, concat_c25_full
 118.5 ms/sequence, compute 0:19:45
 ========== 16:35:17 OK     02b_embed_center:DNABERT-2-117M (1193s)
 
@@ -928,7 +928,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     96    494     45
      donor     54     30    595
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:35:31 OK     03_train_head:DNABERT-2-117M:center_tok (14s)
 
 ========== 16:35:31 START 03_train_head:DNABERT-2-117M:center_w10
@@ -965,7 +965,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     98    504     33
      donor     75     47    557
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:35:44 OK     03_train_head:DNABERT-2-117M:center_w10 (13s)
 
 ========== 16:35:44 START 03_train_head:DNABERT-2-117M:center_w25
@@ -1002,7 +1002,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    109    470     56
      donor    109     55    515
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:36:04 OK     03_train_head:DNABERT-2-117M:center_w25 (20s)
 
 ========== 16:36:04 START 03_train_head:DNABERT-2-117M:center_w50
@@ -1039,7 +1039,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    127    438     70
      donor    109     96    474
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:36:30 OK     03_train_head:DNABERT-2-117M:center_w50 (26s)
 
 ========== 16:36:30 START 03_train_head:DNABERT-2-117M:concat_c25_full
@@ -1076,7 +1076,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    452     79
      donor    118     72    489
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:37:32 OK     03_train_head:DNABERT-2-117M:concat_c25_full (62s)
 
 ========== 16:37:32 START 04_baseline
@@ -1099,22 +1099,22 @@ Rule B (strand-aware, offsets picked on train)
      acceptor: precision 0.859 recall 0.953 f1 0.903
         donor: precision 0.872 recall 0.985 f1 0.925
 
-Saved under 'baseline' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'baseline' in <project>/dna-phase/results/phase1_results.json
 ========== 16:37:40 OK     04_baseline (8s)
 
 ========== 16:37:40 START 05_chart
 $ python scripts/05_chart.py
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_comparison.png
+Saved <project>/dna-phase/results/phase1_comparison.png
   GT/AG rule one offset (301), as specified     acc 0.4975  macro-F1 0.4292
   GT/AG rule strand-aware (no learning)         acc 0.8885  macro-F1 0.8858
   NT-v2-50M + MLP head (frozen)                 acc 0.5355  macro-F1 0.5183
   DNABERT-2 + MLP head (frozen)                 acc 0.5490  macro-F1 0.5238
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_pooling_variants.png
+Saved <project>/dna-phase/results/phase1_pooling_variants.png
 ========== 16:37:41 OK     05_chart (1s)
 
 ========== 16:37:41 START 06_summary
 $ python scripts/06_summary.py
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_summary.md
+Wrote <project>/dna-phase/results/phase1_summary.md
 ========== 16:37:41 OK     06_summary (0s)
 
 ########## finished 2026-11-19 16:37:41 in 32m 58s
@@ -1126,7 +1126,7 @@ previous results moved to results/phase1_results.prev.json
 
 ========== 16:55:09 START 01_get_data
 $ python scripts/01_get_data.py
-Using cached dataset at /home/kodkod/Desktop/FinalProject/dna-phase/data/splice_sites_all
+Using cached dataset at <project>/dna-phase/data/splice_sites_all
 DatasetDict({
     train: Dataset({
         features: ['sequence', 'name', 'label', 'task'],
@@ -1150,9 +1150,9 @@ Label semantics: INFERRED  names = {'0': 'none', '1': 'acceptor', '2': 'donor'}
   Label names are NOT documented in the dataset card; they were inferred from canonical-motif enrichment on the training split. The evidence is strong: 98.5% of label-2 rows carry GT (or its reverse complement AC) at one fixed offset, 99.8% of label-1 rows carry AG (or CT), versus at most 13.6% of label-0 rows.
   motif offsets (0-based): {'donor_GT_plus': 301, 'donor_AC_minus': 298, 'acceptor_AG_plus': 298, 'acceptor_CT_minus': 301}
   strand mix: {'donor_plus': 0.5072, 'donor_minus': 0.5148, 'acceptor_plus': 0.5335, 'acceptor_minus': 0.5277}
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/data/label_info.json
+  wrote <project>/dna-phase/data/label_info.json
 Creating CSV from Arrow format:   0%|          | 0/1 [00:00<?, ?ba/s]Creating CSV from Arrow format: 100%|██████████| 1/1 [00:00<00:00, 130.40ba/s]
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
+  wrote <project>/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
 
 Example row 3 (label 0 = none): name=chr11:102741000-102741600|0
    0  CTTGTTATTGATTTCTAGTTTTATTCCATTGTGATCAGAAAAGACACTTGATATTATTTCAGTTTTTTTTTTTTGAATTTTATAGACTTGTTTTATGGTG
@@ -1178,14 +1178,14 @@ Example row 4 (label 2 = donor): name=chr7:80391128-80391728|2
  400  AATCATGGCAGAAAACAAAGGAGAAAAAAAGGCACATCTTACATGGTGGCAGGCAAGAGAGAGCTTGTGCAGGGGAATGCCTATTTATAAAACCATTAGA
  500  TCTCATGAGACTTATTCCCTACCATGAGAACAGTATGGGGGAAACTGCCCCCATGATTCAATTATTTCCACCTAGCCCCACCCTTGACATTTGGGGTTTA
 
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/dataset_format.md
+Wrote <project>/dna-phase/results/dataset_format.md
 ========== 16:55:14 OK     01_get_data (5s)
 
 ========== 16:55:14 START 02_embed:nucleotide-transformer-v2-50m-multi-species
 $ python scripts/02_embed.py --model InstaDeepAI/nucleotide-transformer-v2-50m-multi-species --max-train 8000 --max-test 2000
 Model: InstaDeepAI/nucleotide-transformer-v2-50m-multi-species
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
+Out  : <project>/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 16:55:17 OK     02_embed:nucleotide-transformer-v2-50m-multi-species (3s)
 
@@ -1223,14 +1223,14 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    132    294    209
      donor    123    214    342
 
-Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:56:04 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species (47s)
 
 ========== 16:56:04 START 02_embed:DNABERT-2-117M
 $ python scripts/02_embed.py --model zhihan1996/DNABERT-2-117M --max-train 8000 --max-test 2000
 Model: zhihan1996/DNABERT-2-117M
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
+Out  : <project>/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 16:56:09 OK     02_embed:DNABERT-2-117M (5s)
 
@@ -1268,7 +1268,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    137    253    245
      donor    139    260    280
 
-Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:57:01 OK     03_train_head:DNABERT-2-117M (52s)
 
 ========== 16:57:01 START 02b_embed_center:nucleotide-transformer-v2-50m-multi-species
@@ -1312,7 +1312,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     42    586      7
      donor     36     13    630
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:57:22 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_tok (16s)
 
 ========== 16:57:22 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10
@@ -1349,7 +1349,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     67    536     32
      donor     48     26    605
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:57:40 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10 (18s)
 
 ========== 16:57:40 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25
@@ -1386,7 +1386,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     93    473     69
      donor     91     71    517
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:57:58 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25 (18s)
 
 ========== 16:57:58 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50
@@ -1423,7 +1423,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    105    435     95
      donor    101    115    463
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:58:22 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50 (24s)
 
 ========== 16:58:22 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full
@@ -1460,7 +1460,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    454     77
      donor     92     73    514
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:59:02 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full (40s)
 
 ========== 16:59:02 START 02b_embed_center:DNABERT-2-117M
@@ -1504,7 +1504,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     96    494     45
      donor     54     30    595
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:59:20 OK     03_train_head:DNABERT-2-117M:center_tok (14s)
 
 ========== 16:59:20 START 03_train_head:DNABERT-2-117M:center_w10
@@ -1541,7 +1541,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     98    504     33
      donor     75     47    557
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:59:34 OK     03_train_head:DNABERT-2-117M:center_w10 (14s)
 
 ========== 16:59:34 START 03_train_head:DNABERT-2-117M:center_w25
@@ -1578,7 +1578,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    109    470     56
      donor    109     55    515
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in <project>/dna-phase/results/phase1_results.json
 ========== 16:59:51 OK     03_train_head:DNABERT-2-117M:center_w25 (17s)
 
 ========== 16:59:51 START 03_train_head:DNABERT-2-117M:center_w50
@@ -1615,7 +1615,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    127    438     70
      donor    109     96    474
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:00:17 OK     03_train_head:DNABERT-2-117M:center_w50 (26s)
 
 ========== 17:00:17 START 03_train_head:DNABERT-2-117M:concat_c25_full
@@ -1652,7 +1652,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    452     79
      donor    118     72    489
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:01:09 OK     03_train_head:DNABERT-2-117M:concat_c25_full (52s)
 
 ========== 17:01:09 START 04_baseline
@@ -1675,7 +1675,7 @@ Rule B (strand-aware, offsets picked on train)
      acceptor: precision 0.859 recall 0.953 f1 0.903
         donor: precision 0.872 recall 0.985 f1 0.925
 
-Saved under 'baseline' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'baseline' in <project>/dna-phase/results/phase1_results.json
 ========== 17:01:16 OK     04_baseline (7s)
 
 ========== 17:01:16 START 07_select_variant
@@ -1703,7 +1703,7 @@ $ python scripts/07_select_variant.py
   -> final test score (03 head refit on all train rows): accuracy 0.8215, macro-F1 0.8212
   -> test-selected (leaky) best was 0.8215; the number moved +0.0 points (same variant)
 
-Saved under 'variant_selection' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'variant_selection' in <project>/dna-phase/results/phase1_results.json
 ========== 17:01:51 OK     07_select_variant (35s)
 
 ========== 17:01:51 START 09_motif_analysis
@@ -1740,22 +1740,22 @@ DNABERT-2: using `center_tok` (selected on validation), test accuracy 0.8215
 | NT-v2-50M (`center_tok`) | 0.958 | **0.609** | 0.043 |
 | DNABERT-2 (`center_tok`) | 0.816 | **0.821** | 0.348 |
 
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/motif_analysis.md and /home/kodkod/Desktop/FinalProject/dna-phase/results/motif_analysis.json
+Wrote <project>/dna-phase/results/motif_analysis.md and <project>/dna-phase/results/motif_analysis.json
 ========== 17:01:54 OK     09_motif_analysis (3s)
 
 ========== 17:01:54 START 05_chart
 $ python scripts/05_chart.py
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_comparison.png
+Saved <project>/dna-phase/results/phase1_comparison.png
   GT/AG rule one offset (301), as specified     acc 0.4975  macro-F1 0.4292
   GT/AG rule strand-aware (no learning)         acc 0.8885  macro-F1 0.8858
   NT-v2-50M + MLP head (frozen)                 acc 0.5355  macro-F1 0.5183
   DNABERT-2 + MLP head (frozen)                 acc 0.5490  macro-F1 0.5238
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_pooling_variants.png
+Saved <project>/dna-phase/results/phase1_pooling_variants.png
 ========== 17:01:55 OK     05_chart (1s)
 
 ========== 17:01:55 START 06_summary
 $ python scripts/06_summary.py
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_summary.md
+Wrote <project>/dna-phase/results/phase1_summary.md
 ========== 17:01:55 OK     06_summary (0s)
 
 ########## finished 2026-11-19 17:01:55 in 6m 47s
@@ -1767,7 +1767,7 @@ previous results moved to results/phase1_results.prev.json
 
 ========== 17:43:50 START 01_get_data
 $ python scripts/01_get_data.py
-Using cached dataset at /home/kodkod/Desktop/FinalProject/dna-phase/data/splice_sites_all
+Using cached dataset at <project>/dna-phase/data/splice_sites_all
 DatasetDict({
     train: Dataset({
         features: ['sequence', 'name', 'label', 'task'],
@@ -1791,9 +1791,9 @@ Label semantics: INFERRED  names = {'0': 'none', '1': 'acceptor', '2': 'donor'}
   Label names are NOT documented in the dataset card; they were inferred from canonical-motif enrichment on the training split. The evidence is strong: 98.5% of label-2 rows carry GT (or its reverse complement AC) at one fixed offset, 99.8% of label-1 rows carry AG (or CT), versus at most 13.6% of label-0 rows.
   motif offsets (0-based): {'donor_GT_plus': 301, 'donor_AC_minus': 298, 'acceptor_AG_plus': 298, 'acceptor_CT_minus': 301}
   strand mix: {'donor_plus': 0.5072, 'donor_minus': 0.5148, 'acceptor_plus': 0.5335, 'acceptor_minus': 0.5277}
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/data/label_info.json
+  wrote <project>/dna-phase/data/label_info.json
 Creating CSV from Arrow format:   0%|          | 0/1 [00:00<?, ?ba/s]Creating CSV from Arrow format: 100%|██████████| 1/1 [00:00<00:00, 177.42ba/s]
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
+  wrote <project>/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
 
 Example row 3 (label 0 = none): name=chr11:102741000-102741600|0
    0  CTTGTTATTGATTTCTAGTTTTATTCCATTGTGATCAGAAAAGACACTTGATATTATTTCAGTTTTTTTTTTTTGAATTTTATAGACTTGTTTTATGGTG
@@ -1819,14 +1819,14 @@ Example row 4 (label 2 = donor): name=chr7:80391128-80391728|2
  400  AATCATGGCAGAAAACAAAGGAGAAAAAAAGGCACATCTTACATGGTGGCAGGCAAGAGAGAGCTTGTGCAGGGGAATGCCTATTTATAAAACCATTAGA
  500  TCTCATGAGACTTATTCCCTACCATGAGAACAGTATGGGGGAAACTGCCCCCATGATTCAATTATTTCCACCTAGCCCCACCCTTGACATTTGGGGTTTA
 
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/dataset_format.md
+Wrote <project>/dna-phase/results/dataset_format.md
 ========== 17:43:53 OK     01_get_data (3s)
 
 ========== 17:43:53 START 02_embed:nucleotide-transformer-v2-50m-multi-species
 $ python scripts/02_embed.py --model InstaDeepAI/nucleotide-transformer-v2-50m-multi-species --max-train 8000 --max-test 2000
 Model: InstaDeepAI/nucleotide-transformer-v2-50m-multi-species
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
+Out  : <project>/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 17:43:56 OK     02_embed:nucleotide-transformer-v2-50m-multi-species (3s)
 
@@ -1864,14 +1864,14 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    132    294    209
      donor    123    214    342
 
-Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:44:29 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species (33s)
 
 ========== 17:44:29 START 02_embed:DNABERT-2-117M
 $ python scripts/02_embed.py --model zhihan1996/DNABERT-2-117M --max-train 8000 --max-test 2000
 Model: zhihan1996/DNABERT-2-117M
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
+Out  : <project>/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 17:44:32 OK     02_embed:DNABERT-2-117M (3s)
 
@@ -1909,7 +1909,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    137    253    245
      donor    139    260    280
 
-Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:45:09 OK     03_train_head:DNABERT-2-117M (37s)
 
 ========== 17:45:09 START 02b_embed_center:nucleotide-transformer-v2-50m-multi-species
@@ -1953,7 +1953,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     42    586      7
      donor     36     13    630
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:45:29 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_tok (17s)
 
 ========== 17:45:29 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10
@@ -1990,7 +1990,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     67    536     32
      donor     48     26    605
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:45:43 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10 (14s)
 
 ========== 17:45:43 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25
@@ -2027,7 +2027,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     93    473     69
      donor     91     71    517
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:46:02 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25 (19s)
 
 ========== 17:46:02 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50
@@ -2064,7 +2064,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    105    435     95
      donor    101    115    463
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:46:21 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50 (19s)
 
 ========== 17:46:21 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full
@@ -2101,7 +2101,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    454     77
      donor     92     73    514
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:46:58 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full (37s)
 
 ========== 17:46:58 START 02b_embed_center:DNABERT-2-117M
@@ -2145,7 +2145,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     96    494     45
      donor     54     30    595
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:47:13 OK     03_train_head:DNABERT-2-117M:center_tok (12s)
 
 ========== 17:47:13 START 03_train_head:DNABERT-2-117M:center_w10
@@ -2182,7 +2182,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     98    504     33
      donor     75     47    557
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:47:27 OK     03_train_head:DNABERT-2-117M:center_w10 (14s)
 
 ========== 17:47:27 START 03_train_head:DNABERT-2-117M:center_w25
@@ -2219,7 +2219,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    109    470     56
      donor    109     55    515
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:47:43 OK     03_train_head:DNABERT-2-117M:center_w25 (16s)
 
 ========== 17:47:43 START 03_train_head:DNABERT-2-117M:center_w50
@@ -2256,7 +2256,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    127    438     70
      donor    109     96    474
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:48:04 OK     03_train_head:DNABERT-2-117M:center_w50 (21s)
 
 ========== 17:48:04 START 03_train_head:DNABERT-2-117M:concat_c25_full
@@ -2293,7 +2293,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    452     79
      donor    118     72    489
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in <project>/dna-phase/results/phase1_results.json
 ========== 17:48:56 OK     03_train_head:DNABERT-2-117M:concat_c25_full (52s)
 
 ========== 17:48:56 START 04_baseline
@@ -2316,7 +2316,7 @@ Rule B (strand-aware, offsets picked on train)
      acceptor: precision 0.859 recall 0.953 f1 0.903
         donor: precision 0.872 recall 0.985 f1 0.925
 
-Saved under 'baseline' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'baseline' in <project>/dna-phase/results/phase1_results.json
 ========== 17:49:02 OK     04_baseline (6s)
 
 ========== 17:49:02 START 07_select_variant
@@ -2344,7 +2344,7 @@ $ python scripts/07_select_variant.py
   -> final test score (03 head refit on all train rows): accuracy 0.8215, macro-F1 0.8212
   -> test-selected (leaky) best was 0.8215; the number moved +0.0 points (same variant)
 
-Saved under 'variant_selection' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'variant_selection' in <project>/dna-phase/results/phase1_results.json
 ========== 17:49:24 OK     07_select_variant (22s)
 
 ========== 17:49:24 START 09_motif_analysis
@@ -2381,7 +2381,7 @@ DNABERT-2: using `center_tok` (selected on validation), test accuracy 0.8215
 | NT-v2-50M (`center_tok`) | 0.958 | **0.609** | 0.043 |
 | DNABERT-2 (`center_tok`) | 0.816 | **0.821** | 0.348 |
 
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/motif_analysis.md and /home/kodkod/Desktop/FinalProject/dna-phase/results/motif_analysis.json
+Wrote <project>/dna-phase/results/motif_analysis.md and <project>/dna-phase/results/motif_analysis.json
 ========== 17:49:27 OK     09_motif_analysis (3s)
 
 ========== 17:49:27 START 10_scan_gene
@@ -2406,7 +2406,7 @@ NT-v2-50M: all genes already scanned (--force to redo)
 
 DNABERT-2: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 ========== 17:49:29 OK     10_scan_gene (2s)
 
 ========== 17:49:29 START 11_scan_report
@@ -2414,22 +2414,22 @@ $ python scripts/11_scan_report.py
 MMP9: scan_MMP9.png; NT-v2-50M top-k donors 9/12, acceptors 2/12; DNABERT-2 top-k donors 2/12, acceptors 2/12
 SOD1: scan_SOD1.png; NT-v2-50M top-k donors 1/4, acceptors 0/4; DNABERT-2 top-k donors 0/4, acceptors 1/4
 PCNA: scan_PCNA.png; NT-v2-50M top-k donors 1/5, acceptors 1/5; DNABERT-2 top-k donors 0/5, acceptors 0/5
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/position_scan.json and /home/kodkod/Desktop/FinalProject/dna-phase/results/position_scan_summary.md
+Wrote <project>/dna-phase/results/position_scan.json and <project>/dna-phase/results/position_scan_summary.md
 ========== 17:49:33 OK     11_scan_report (4s)
 
 ========== 17:49:33 START 05_chart
 $ python scripts/05_chart.py
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_comparison.png
+Saved <project>/dna-phase/results/phase1_comparison.png
   GT/AG rule one offset (301), as specified     acc 0.4975  macro-F1 0.4292
   GT/AG rule strand-aware (no learning)         acc 0.8885  macro-F1 0.8858
   NT-v2-50M + MLP head (frozen)                 acc 0.5355  macro-F1 0.5183
   DNABERT-2 + MLP head (frozen)                 acc 0.5490  macro-F1 0.5238
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_pooling_variants.png
+Saved <project>/dna-phase/results/phase1_pooling_variants.png
 ========== 17:49:34 OK     05_chart (1s)
 
 ========== 17:49:34 START 06_summary
 $ python scripts/06_summary.py
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_summary.md
+Wrote <project>/dna-phase/results/phase1_summary.md
 ========== 17:49:34 OK     06_summary (0s)
 
 ########## finished 2026-11-19 17:49:34 in 5m 45s
@@ -2441,7 +2441,7 @@ previous results moved to results/phase1_results.prev.json
 
 ========== 18:32:00 START 01_get_data
 $ python scripts/01_get_data.py
-Using cached dataset at /home/kodkod/Desktop/FinalProject/dna-phase/data/splice_sites_all
+Using cached dataset at <project>/dna-phase/data/splice_sites_all
 DatasetDict({
     train: Dataset({
         features: ['sequence', 'name', 'label', 'task'],
@@ -2465,9 +2465,9 @@ Label semantics: INFERRED  names = {'0': 'none', '1': 'acceptor', '2': 'donor'}
   Label names are NOT documented in the dataset card; they were inferred from canonical-motif enrichment on the training split. The evidence is strong: 98.5% of label-2 rows carry GT (or its reverse complement AC) at one fixed offset, 99.8% of label-1 rows carry AG (or CT), versus at most 13.6% of label-0 rows.
   motif offsets (0-based): {'donor_GT_plus': 301, 'donor_AC_minus': 298, 'acceptor_AG_plus': 298, 'acceptor_CT_minus': 301}
   strand mix: {'donor_plus': 0.5072, 'donor_minus': 0.5148, 'acceptor_plus': 0.5335, 'acceptor_minus': 0.5277}
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/data/label_info.json
+  wrote <project>/dna-phase/data/label_info.json
 Creating CSV from Arrow format:   0%|          | 0/1 [00:00<?, ?ba/s]Creating CSV from Arrow format: 100%|██████████| 1/1 [00:00<00:00, 183.01ba/s]
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
+  wrote <project>/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
 
 Example row 3 (label 0 = none): name=chr11:102741000-102741600|0
    0  CTTGTTATTGATTTCTAGTTTTATTCCATTGTGATCAGAAAAGACACTTGATATTATTTCAGTTTTTTTTTTTTGAATTTTATAGACTTGTTTTATGGTG
@@ -2493,14 +2493,14 @@ Example row 4 (label 2 = donor): name=chr7:80391128-80391728|2
  400  AATCATGGCAGAAAACAAAGGAGAAAAAAAGGCACATCTTACATGGTGGCAGGCAAGAGAGAGCTTGTGCAGGGGAATGCCTATTTATAAAACCATTAGA
  500  TCTCATGAGACTTATTCCCTACCATGAGAACAGTATGGGGGAAACTGCCCCCATGATTCAATTATTTCCACCTAGCCCCACCCTTGACATTTGGGGTTTA
 
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/dataset_format.md
+Wrote <project>/dna-phase/results/dataset_format.md
 ========== 18:32:03 OK     01_get_data (3s)
 
 ========== 18:32:03 START 02_embed:nucleotide-transformer-v2-50m-multi-species
 $ python scripts/02_embed.py --model InstaDeepAI/nucleotide-transformer-v2-50m-multi-species --max-train 8000 --max-test 2000
 Model: InstaDeepAI/nucleotide-transformer-v2-50m-multi-species
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
+Out  : <project>/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 18:32:06 OK     02_embed:nucleotide-transformer-v2-50m-multi-species (3s)
 
@@ -2538,14 +2538,14 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    132    294    209
      donor    123    214    342
 
-Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:32:41 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species (35s)
 
 ========== 18:32:41 START 02_embed:DNABERT-2-117M
 $ python scripts/02_embed.py --model zhihan1996/DNABERT-2-117M --max-train 8000 --max-test 2000
 Model: zhihan1996/DNABERT-2-117M
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
+Out  : <project>/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 18:32:44 OK     02_embed:DNABERT-2-117M (3s)
 
@@ -2583,7 +2583,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    137    253    245
      donor    139    260    280
 
-Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:33:18 OK     03_train_head:DNABERT-2-117M (34s)
 
 ========== 18:33:18 START 02b_embed_center:nucleotide-transformer-v2-50m-multi-species
@@ -2640,7 +2640,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     42    586      7
      donor     36     13    630
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:33:38 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_tok (13s)
 
 ========== 18:33:38 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10
@@ -2677,7 +2677,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     67    536     32
      donor     48     26    605
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:33:54 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10 (16s)
 
 ========== 18:33:54 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25
@@ -2714,7 +2714,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     93    473     69
      donor     91     71    517
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:34:13 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25 (19s)
 
 ========== 18:34:13 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50
@@ -2751,7 +2751,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    105    435     95
      donor    101    115    463
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:34:31 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50 (18s)
 
 ========== 18:34:31 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full
@@ -2788,7 +2788,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    454     77
      donor     92     73    514
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:35:10 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full (39s)
 
 ========== 18:35:10 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:prev_tok
@@ -2825,7 +2825,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     43    583      9
      donor     33     10    636
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:35:26 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:prev_tok (16s)
 
 ========== 18:35:26 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev
@@ -2862,7 +2862,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     51    572     12
      donor     29     11    639
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:35:43 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev (17s)
 
 ========== 18:35:43 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev_concat
@@ -2899,7 +2899,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     40    587      8
      donor     23     15    641
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:35:57 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev_concat (14s)
 
 ========== 18:35:57 START 03_train_head:DNABERT-2-117M:center_tok
@@ -2936,7 +2936,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     96    494     45
      donor     54     30    595
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:36:12 OK     03_train_head:DNABERT-2-117M:center_tok (15s)
 
 ========== 18:36:12 START 03_train_head:DNABERT-2-117M:center_w10
@@ -2973,7 +2973,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     98    504     33
      donor     75     47    557
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:36:27 OK     03_train_head:DNABERT-2-117M:center_w10 (15s)
 
 ========== 18:36:27 START 03_train_head:DNABERT-2-117M:center_w25
@@ -3010,7 +3010,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    109    470     56
      donor    109     55    515
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:36:42 OK     03_train_head:DNABERT-2-117M:center_w25 (15s)
 
 ========== 18:36:42 START 03_train_head:DNABERT-2-117M:center_w50
@@ -3047,7 +3047,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    127    438     70
      donor    109     96    474
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:37:05 OK     03_train_head:DNABERT-2-117M:center_w50 (23s)
 
 ========== 18:37:05 START 03_train_head:DNABERT-2-117M:concat_c25_full
@@ -3084,7 +3084,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    452     79
      donor    118     72    489
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:37:58 OK     03_train_head:DNABERT-2-117M:concat_c25_full (53s)
 
 ========== 18:37:58 START 03_train_head:DNABERT-2-117M:prev_tok
@@ -3121,7 +3121,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     96    464     75
      donor     83     53    543
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:38:09 OK     03_train_head:DNABERT-2-117M:prev_tok (11s)
 
 ========== 18:38:09 START 03_train_head:DNABERT-2-117M:center_plus_prev
@@ -3158,7 +3158,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    100    489     46
      donor     57     44    578
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:38:21 OK     03_train_head:DNABERT-2-117M:center_plus_prev (12s)
 
 ========== 18:38:21 START 03_train_head:DNABERT-2-117M:center_plus_prev_concat
@@ -3195,7 +3195,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     91    503     41
      donor     61     45    573
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in <project>/dna-phase/results/phase1_results.json
 ========== 18:38:33 OK     03_train_head:DNABERT-2-117M:center_plus_prev_concat (12s)
 
 ========== 18:38:33 START 04_baseline
@@ -3218,7 +3218,7 @@ Rule B (strand-aware, offsets picked on train)
      acceptor: precision 0.859 recall 0.953 f1 0.903
         donor: precision 0.872 recall 0.985 f1 0.925
 
-Saved under 'baseline' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'baseline' in <project>/dna-phase/results/phase1_results.json
 ========== 18:38:39 OK     04_baseline (6s)
 
 ========== 18:38:39 START 07_select_variant
@@ -3252,7 +3252,7 @@ $ python scripts/07_select_variant.py
   -> final test score (03 head refit on all train rows): accuracy 0.8265, macro-F1 0.8263
   -> test-selected (leaky) best was 0.8265; the number moved +0.0 points (same variant)
 
-Saved under 'variant_selection' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'variant_selection' in <project>/dna-phase/results/phase1_results.json
 ========== 18:39:16 OK     07_select_variant (37s)
 
 ========== 18:39:16 START 09_motif_analysis
@@ -3289,7 +3289,7 @@ DNABERT-2: using `center_plus_prev_concat` (selected on validation), test accura
 | NT-v2-50M (`center_plus_prev_concat`) | 0.965 | **0.712** | 0.043 |
 | DNABERT-2 (`center_plus_prev_concat`) | 0.835 | **0.815** | 0.321 |
 
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/motif_analysis.md and /home/kodkod/Desktop/FinalProject/dna-phase/results/motif_analysis.json
+Wrote <project>/dna-phase/results/motif_analysis.md and <project>/dna-phase/results/motif_analysis.json
 ========== 18:39:19 OK     09_motif_analysis (3s)
 
 ========== 18:39:19 START 10_scan_gene
@@ -3314,7 +3314,7 @@ NT-v2-50M `center_plus_prev_concat` long: all genes already scanned (--force to 
 
 DNABERT-2 `center_plus_prev_concat` long: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 ========== 18:39:21 OK     10_scan_gene (2s)
 
 ========== 18:39:21 START 10_scan_gene:center_tok
@@ -3339,7 +3339,7 @@ NT-v2-50M `center_tok` long: all genes already scanned (--force to redo)
 
 DNABERT-2 `center_tok` long: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 ========== 18:39:24 OK     10_scan_gene:center_tok (3s)
 
 ========== 18:39:24 START 10_scan_gene:window
@@ -3362,7 +3362,7 @@ PCNA ENSG00000132646 chr20:5114953-5127630 strand - (GRCh38), canonical ENST0000
 
 NT-v2-50M `center_plus_prev_concat` window: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 ========== 18:39:26 OK     10_scan_gene:window (2s)
 
 ========== 18:39:26 START 11_scan_report
@@ -3385,22 +3385,22 @@ PCNA: scan_PCNA.png
     DNABERT-2 · centre ++ previous token · long-context scan       top-k donors  3/5, acceptors  0/5
     NT-v2-50M · centre token · long-context scan                   top-k donors  1/5, acceptors  1/5
     DNABERT-2 · centre token · long-context scan                   top-k donors  0/5, acceptors  0/5
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/position_scan.json and /home/kodkod/Desktop/FinalProject/dna-phase/results/position_scan_summary.md
+Wrote <project>/dna-phase/results/position_scan.json and <project>/dna-phase/results/position_scan_summary.md
 ========== 18:39:31 OK     11_scan_report (5s)
 
 ========== 18:39:31 START 05_chart
 $ python scripts/05_chart.py
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_comparison.png
+Saved <project>/dna-phase/results/phase1_comparison.png
   GT/AG rule one offset (301), as specified     acc 0.4975  macro-F1 0.4292
   GT/AG rule strand-aware (no learning)         acc 0.8885  macro-F1 0.8858
   NT-v2-50M + MLP head (frozen)                 acc 0.5355  macro-F1 0.5183
   DNABERT-2 + MLP head (frozen)                 acc 0.5490  macro-F1 0.5238
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_pooling_variants.png
+Saved <project>/dna-phase/results/phase1_pooling_variants.png
 ========== 18:39:32 OK     05_chart (1s)
 
 ========== 18:39:32 START 06_summary
 $ python scripts/06_summary.py
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_summary.md
+Wrote <project>/dna-phase/results/phase1_summary.md
 ========== 18:39:32 OK     06_summary (0s)
 
 ########## finished 2026-11-19 18:39:32 in 7m 33s
@@ -3412,7 +3412,7 @@ previous results moved to results/phase1_results.prev.json
 
 ========== 05:02:32 START 01_get_data
 $ python scripts/01_get_data.py
-Using cached dataset at /home/kodkod/Desktop/FinalProject/dna-phase/data/splice_sites_all
+Using cached dataset at <project>/dna-phase/data/splice_sites_all
 DatasetDict({
     train: Dataset({
         features: ['sequence', 'name', 'label', 'task'],
@@ -3436,9 +3436,9 @@ Label semantics: INFERRED  names = {'0': 'none', '1': 'acceptor', '2': 'donor'}
   Label names are NOT documented in the dataset card; they were inferred from canonical-motif enrichment on the training split. The evidence is strong: 98.5% of label-2 rows carry GT (or its reverse complement AC) at one fixed offset, 99.8% of label-1 rows carry AG (or CT), versus at most 13.6% of label-0 rows.
   motif offsets (0-based): {'donor_GT_plus': 301, 'donor_AC_minus': 298, 'acceptor_AG_plus': 298, 'acceptor_CT_minus': 301}
   strand mix: {'donor_plus': 0.5072, 'donor_minus': 0.5148, 'acceptor_plus': 0.5335, 'acceptor_minus': 0.5277}
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/data/label_info.json
+  wrote <project>/dna-phase/data/label_info.json
 Creating CSV from Arrow format:   0%|          | 0/1 [00:00<?, ?ba/s]Creating CSV from Arrow format: 100%|██████████| 1/1 [00:00<00:00, 124.27ba/s]
-  wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
+  wrote <project>/dna-phase/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
 
 Example row 3 (label 0 = none): name=chr11:102741000-102741600|0
    0  CTTGTTATTGATTTCTAGTTTTATTCCATTGTGATCAGAAAAGACACTTGATATTATTTCAGTTTTTTTTTTTTGAATTTTATAGACTTGTTTTATGGTG
@@ -3464,14 +3464,14 @@ Example row 4 (label 2 = donor): name=chr7:80391128-80391728|2
  400  AATCATGGCAGAAAACAAAGGAGAAAAAAAGGCACATCTTACATGGTGGCAGGCAAGAGAGAGCTTGTGCAGGGGAATGCCTATTTATAAAACCATTAGA
  500  TCTCATGAGACTTATTCCCTACCATGAGAACAGTATGGGGGAAACTGCCCCCATGATTCAATTATTTCCACCTAGCCCCACCCTTGACATTTGGGGTTTA
 
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/dataset_format.md
+Wrote <project>/dna-phase/results/dataset_format.md
 ========== 05:02:34 OK     01_get_data (2s)
 
 ========== 05:02:34 START 02_embed:nucleotide-transformer-v2-50m-multi-species
 $ python scripts/02_embed.py --model InstaDeepAI/nucleotide-transformer-v2-50m-multi-species --max-train 8000 --max-test 2000
 Model: InstaDeepAI/nucleotide-transformer-v2-50m-multi-species
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
+Out  : <project>/dna-phase/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 05:02:37 OK     02_embed:nucleotide-transformer-v2-50m-multi-species (3s)
 
@@ -3509,14 +3509,14 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    132    294    209
      donor    123    214    342
 
-Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:03:10 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species (33s)
 
 ========== 05:03:10 START 02_embed:DNABERT-2-117M
 $ python scripts/02_embed.py --model zhihan1996/DNABERT-2-117M --max-train 8000 --max-test 2000
 Model: zhihan1996/DNABERT-2-117M
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
+Out  : <project>/dna-phase/data/emb/zhihan1996__DNABERT-2-117M
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 05:03:13 OK     02_embed:DNABERT-2-117M (3s)
 
@@ -3554,7 +3554,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    137    253    245
      donor    139    260    280
 
-Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:03:51 OK     03_train_head:DNABERT-2-117M (38s)
 
 ========== 05:03:51 START 02b_embed_center:nucleotide-transformer-v2-50m-multi-species
@@ -3611,7 +3611,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     42    586      7
      donor     36     13    630
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:04:12 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_tok (14s)
 
 ========== 05:04:12 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10
@@ -3648,7 +3648,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     67    536     32
      donor     48     26    605
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:04:26 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10 (14s)
 
 ========== 05:04:26 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25
@@ -3685,7 +3685,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     93    473     69
      donor     91     71    517
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:04:42 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25 (16s)
 
 ========== 05:04:42 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50
@@ -3722,7 +3722,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    105    435     95
      donor    101    115    463
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:05:00 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50 (18s)
 
 ========== 05:05:00 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full
@@ -3759,7 +3759,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    454     77
      donor     92     73    514
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:05:36 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full (36s)
 
 ========== 05:05:36 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:prev_tok
@@ -3796,7 +3796,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     43    583      9
      donor     33     10    636
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:05:48 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:prev_tok (12s)
 
 ========== 05:05:48 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev
@@ -3833,7 +3833,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     51    572     12
      donor     29     11    639
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:06:02 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev (14s)
 
 ========== 05:06:02 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev_concat
@@ -3870,7 +3870,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     40    587      8
      donor     23     15    641
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:06:15 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev_concat (13s)
 
 ========== 05:06:15 START 03_train_head:DNABERT-2-117M:center_tok
@@ -3907,7 +3907,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     96    494     45
      donor     54     30    595
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:06:26 OK     03_train_head:DNABERT-2-117M:center_tok (11s)
 
 ========== 05:06:26 START 03_train_head:DNABERT-2-117M:center_w10
@@ -3944,7 +3944,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     98    504     33
      donor     75     47    557
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:06:39 OK     03_train_head:DNABERT-2-117M:center_w10 (13s)
 
 ========== 05:06:39 START 03_train_head:DNABERT-2-117M:center_w25
@@ -3981,7 +3981,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    109    470     56
      donor    109     55    515
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:06:54 OK     03_train_head:DNABERT-2-117M:center_w25 (15s)
 
 ========== 05:06:54 START 03_train_head:DNABERT-2-117M:center_w50
@@ -4018,7 +4018,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    127    438     70
      donor    109     96    474
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:07:13 OK     03_train_head:DNABERT-2-117M:center_w50 (19s)
 
 ========== 05:07:13 START 03_train_head:DNABERT-2-117M:concat_c25_full
@@ -4055,7 +4055,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    452     79
      donor    118     72    489
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:07:55 OK     03_train_head:DNABERT-2-117M:concat_c25_full (42s)
 
 ========== 05:07:55 START 03_train_head:DNABERT-2-117M:prev_tok
@@ -4092,7 +4092,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     96    464     75
      donor     83     53    543
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:08:05 OK     03_train_head:DNABERT-2-117M:prev_tok (10s)
 
 ========== 05:08:05 START 03_train_head:DNABERT-2-117M:center_plus_prev
@@ -4129,7 +4129,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    100    489     46
      donor     57     44    578
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:08:15 OK     03_train_head:DNABERT-2-117M:center_plus_prev (10s)
 
 ========== 05:08:15 START 03_train_head:DNABERT-2-117M:center_plus_prev_concat
@@ -4166,7 +4166,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     91    503     41
      donor     61     45    573
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:08:29 OK     03_train_head:DNABERT-2-117M:center_plus_prev_concat (14s)
 
 ========== 05:08:29 START 04_baseline
@@ -4189,7 +4189,7 @@ Rule B (strand-aware, offsets picked on train)
      acceptor: precision 0.859 recall 0.953 f1 0.903
         donor: precision 0.872 recall 0.985 f1 0.925
 
-Saved under 'baseline' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'baseline' in <project>/dna-phase/results/phase1_results.json
 ========== 05:08:35 OK     04_baseline (6s)
 
 ========== 05:08:35 START 07_select_variant
@@ -4223,7 +4223,7 @@ $ python scripts/07_select_variant.py
   -> final test score (03 head refit on all train rows): accuracy 0.8265, macro-F1 0.8263
   -> test-selected (leaky) best was 0.8265; the number moved +0.0 points (same variant)
 
-Saved under 'variant_selection' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'variant_selection' in <project>/dna-phase/results/phase1_results.json
 ========== 05:09:10 OK     07_select_variant (35s)
 
 ========== 05:09:10 START 09_motif_analysis
@@ -4260,12 +4260,12 @@ DNABERT-2: using `center_plus_prev_concat` (selected on validation), test accura
 | NT-v2-50M (`center_plus_prev_concat`) | 0.965 | **0.712** | 0.043 |
 | DNABERT-2 (`center_plus_prev_concat`) | 0.835 | **0.815** | 0.321 |
 
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/motif_analysis.md and /home/kodkod/Desktop/FinalProject/dna-phase/results/motif_analysis.json
+Wrote <project>/dna-phase/results/motif_analysis.md and <project>/dna-phase/results/motif_analysis.json
 ========== 05:09:13 OK     09_motif_analysis (3s)
 
 ========== 05:09:13 START 13_hard_negatives
 $ python scripts/13_hard_negatives.py
-Hard negatives already mined (/home/kodkod/Desktop/FinalProject/dna-phase/data/hard_negatives/hard_negatives.tsv): train exon_interior 1200, intron_interior 1200, decoy 1200; holdout exon_interior 300, intron_interior 300, decoy 300
+Hard negatives already mined (<project>/dna-phase/data/hard_negatives/hard_negatives.tsv): train exon_interior 1200, intron_interior 1200, decoy 1200; holdout exon_interior 300, intron_interior 300, decoy 300
 NT-v2-50M: hard-negative embeddings up to date (4500 windows)
 DNABERT-2: hard-negative embeddings up to date (4500 windows)
 ========== 05:09:16 OK     13_hard_negatives (3s)
@@ -4297,7 +4297,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.847   hard-negative head 0.927
   intron_interior  original head 0.860   hard-negative head 0.943
 
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:09:22 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_tok:hardneg (6s)
 
 ========== 05:09:22 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:prev_tok:hardneg
@@ -4327,7 +4327,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.837   hard-negative head 0.900
   intron_interior  original head 0.870   hard-negative head 0.920
 
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:09:29 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:prev_tok:hardneg (7s)
 
 ========== 05:09:29 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev:hardneg
@@ -4357,7 +4357,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.803   hard-negative head 0.907
   intron_interior  original head 0.887   hard-negative head 0.943
 
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:09:36 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev:hardneg (7s)
 
 ========== 05:09:36 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev_concat:hardneg
@@ -4387,7 +4387,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.877   hard-negative head 0.927
   intron_interior  original head 0.907   hard-negative head 0.960
 
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:09:41 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev_concat:hardneg (5s)
 
 ========== 05:09:41 START 03_train_head:DNABERT-2-117M:center_tok:hardneg
@@ -4417,7 +4417,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.627   hard-negative head 0.890
   intron_interior  original head 0.780   hard-negative head 0.897
 
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:09:47 OK     03_train_head:DNABERT-2-117M:center_tok:hardneg (6s)
 
 ========== 05:09:47 START 03_train_head:DNABERT-2-117M:prev_tok:hardneg
@@ -4447,7 +4447,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.430   hard-negative head 0.767
   intron_interior  original head 0.747   hard-negative head 0.907
 
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:09:52 OK     03_train_head:DNABERT-2-117M:prev_tok:hardneg (5s)
 
 ========== 05:09:52 START 03_train_head:DNABERT-2-117M:center_plus_prev:hardneg
@@ -4477,7 +4477,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.500   hard-negative head 0.843
   intron_interior  original head 0.777   hard-negative head 0.917
 
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:09:58 OK     03_train_head:DNABERT-2-117M:center_plus_prev:hardneg (6s)
 
 ========== 05:09:58 START 03_train_head:DNABERT-2-117M:center_plus_prev_concat:hardneg
@@ -4507,7 +4507,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.637   hard-negative head 0.867
   intron_interior  original head 0.793   hard-negative head 0.930
 
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in <project>/dna-phase/results/phase1_results.json
 ========== 05:10:04 OK     03_train_head:DNABERT-2-117M:center_plus_prev_concat:hardneg (6s)
 
 ========== 05:10:04 START 07_select_variant:hardneg
@@ -4537,7 +4537,7 @@ $ python scripts/07_select_variant.py --hardneg
   -> selected on validation: center_plus_prev_concat (all-rows val acc 0.8388)
   -> final test score (03 --hardneg, head refit on all training rows + hard negatives): accuracy 0.8225
 
-Saved under 'variant_selection_hardneg' in /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_results.json
+Saved under 'variant_selection_hardneg' in <project>/dna-phase/results/phase1_results.json
 ========== 05:10:42 OK     07_select_variant:hardneg (38s)
 
 ========== 05:10:42 START 10_scan_gene
@@ -4622,7 +4622,7 @@ NT-v2-50M `center_plus_prev_concat` (original head) long: all genes already scan
 
 DNABERT-2 `center_plus_prev_concat` (original head) long: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 ========== 05:10:45 OK     10_scan_gene (3s)
 
 ========== 05:10:45 START 10_scan_gene:center_tok
@@ -4707,7 +4707,7 @@ NT-v2-50M `center_tok` (original head) long: all genes already scanned (--force 
 
 DNABERT-2 `center_tok` (original head) long: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 ========== 05:10:48 OK     10_scan_gene:center_tok (3s)
 
 ========== 05:10:48 START 10_scan_gene:window
@@ -4790,7 +4790,7 @@ OGFR ENSG00000060491 chr20:62804178-62814000 strand + (GRCh38), canonical ENST00
 
 NT-v2-50M `center_plus_prev_concat` (original head) window: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 ========== 05:10:51 OK     10_scan_gene:window (3s)
 
 ========== 05:10:51 START 10_scan_gene:hardneg:window
@@ -4873,7 +4873,7 @@ OGFR ENSG00000060491 chr20:62804178-62814000 strand + (GRCh38), canonical ENST00
 
 NT-v2-50M `center_plus_prev_concat` (hardneg head) window: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 ========== 05:10:54 OK     10_scan_gene:hardneg:window (3s)
 
 ========== 05:10:54 START 10_scan_gene:hardneg
@@ -4956,7 +4956,7 @@ OGFR ENSG00000060491 chr20:62804178-62814000 strand + (GRCh38), canonical ENST00
 
 DNABERT-2 `center_plus_prev_concat` (hardneg head) long: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 ========== 05:10:57 OK     10_scan_gene:hardneg (3s)
 
 ========== 05:10:57 START 11_scan_report
@@ -4976,22 +4976,22 @@ TMPRSS3: wind/orig NT-v2 d 5/12 a 1/12; wind/hard NT-v2 d 6/12 a 2/12; long/orig
 CDC25B: wind/orig NT-v2 d 3/15 a 4/15; wind/hard NT-v2 d 2/15 a 5/15; long/orig DNABE d 2/15 a 0/15; long/hard DNABE d 2/15 a 1/15
 ZNF512B: wind/orig NT-v2 d 8/16 a 2/16; wind/hard NT-v2 d 8/16 a 3/16; long/orig DNABE d 2/16 a 1/16; long/hard DNABE d 3/16 a 4/16
 OGFR: wind/orig NT-v2 d 3/6 a 1/6; wind/hard NT-v2 d 2/6 a 1/6; long/orig DNABE d 0/6 a 0/6; long/hard DNABE d 1/6 a 0/6
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/position_scan.json and /home/kodkod/Desktop/FinalProject/dna-phase/results/position_scan_summary.md
+Wrote <project>/dna-phase/results/position_scan.json and <project>/dna-phase/results/position_scan_summary.md
 ========== 05:11:09 OK     11_scan_report (12s)
 
 ========== 05:11:09 START 05_chart
 $ python scripts/05_chart.py
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_comparison.png
+Saved <project>/dna-phase/results/phase1_comparison.png
   GT/AG rule one offset (301), as specified     acc 0.4975  macro-F1 0.4292
   GT/AG rule strand-aware (no learning)         acc 0.8885  macro-F1 0.8858
   NT-v2-50M + MLP head (frozen)                 acc 0.5355  macro-F1 0.5183
   DNABERT-2 + MLP head (frozen)                 acc 0.5490  macro-F1 0.5238
-Saved /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_pooling_variants.png
+Saved <project>/dna-phase/results/phase1_pooling_variants.png
 ========== 05:11:10 OK     05_chart (1s)
 
 ========== 05:11:10 START 06_summary
 $ python scripts/06_summary.py
-Wrote /home/kodkod/Desktop/FinalProject/dna-phase/results/phase1_summary.md
+Wrote <project>/dna-phase/results/phase1_summary.md
 ========== 05:11:10 OK     06_summary (0s)
 
 ########## finished 2026-11-20 05:11:10 in 8m 39s
@@ -5003,7 +5003,7 @@ previous results moved to results/phase1_results.prev.json
 
 ========== 18:34:27 START 01_get_data
 $ python scripts/01_get_data.py
-Using cached dataset at /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/data/splice_sites_all
+Using cached dataset at <project>/02_dna-splicing-pipeline/data/splice_sites_all
 DatasetDict({
     train: Dataset({
         features: ['sequence', 'name', 'label', 'task'],
@@ -5027,9 +5027,9 @@ Label semantics: INFERRED  names = {'0': 'none', '1': 'acceptor', '2': 'donor'}
   Label names are NOT documented in the dataset card; they were inferred from canonical-motif enrichment on the training split. The evidence is strong: 98.5% of label-2 rows carry GT (or its reverse complement AC) at one fixed offset, 99.8% of label-1 rows carry AG (or CT), versus at most 13.6% of label-0 rows.
   motif offsets (0-based): {'donor_GT_plus': 301, 'donor_AC_minus': 298, 'acceptor_AG_plus': 298, 'acceptor_CT_minus': 301}
   strand mix: {'donor_plus': 0.5072, 'donor_minus': 0.5148, 'acceptor_plus': 0.5335, 'acceptor_minus': 0.5277}
-  wrote /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/data/label_info.json
+  wrote <project>/02_dna-splicing-pipeline/data/label_info.json
 Creating CSV from Arrow format:   0%|          | 0/1 [00:00<?, ?ba/s]Creating CSV from Arrow format: 100%|██████████| 1/1 [00:00<00:00, 281.63ba/s]
-  wrote /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
+  wrote <project>/02_dna-splicing-pipeline/results/splice_sites_all_sample200.csv (200 train rows, stratified by label, seed 42)
 
 Example row 3 (label 0 = none): name=chr11:102741000-102741600|0
    0  CTTGTTATTGATTTCTAGTTTTATTCCATTGTGATCAGAAAAGACACTTGATATTATTTCAGTTTTTTTTTTTTGAATTTTATAGACTTGTTTTATGGTG
@@ -5055,14 +5055,14 @@ Example row 4 (label 2 = donor): name=chr7:80391128-80391728|2
  400  AATCATGGCAGAAAACAAAGGAGAAAAAAAGGCACATCTTACATGGTGGCAGGCAAGAGAGAGCTTGTGCAGGGGAATGCCTATTTATAAAACCATTAGA
  500  TCTCATGAGACTTATTCCCTACCATGAGAACAGTATGGGGGAAACTGCCCCCATGATTCAATTATTTCCACCTAGCCCCACCCTTGACATTTGGGGTTTA
 
-Wrote /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/dataset_format.md
+Wrote <project>/02_dna-splicing-pipeline/results/dataset_format.md
 ========== 18:34:30 OK     01_get_data (3s)
 
 ========== 18:34:30 START 02_embed:nucleotide-transformer-v2-50m-multi-species
 $ python scripts/02_embed.py --model InstaDeepAI/nucleotide-transformer-v2-50m-multi-species --max-train 8000 --max-test 2000
 Model: InstaDeepAI/nucleotide-transformer-v2-50m-multi-species
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
+Out  : <project>/02_dna-splicing-pipeline/data/emb/InstaDeepAI__nucleotide-transformer-v2-50m-multi-species
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 18:34:33 OK     02_embed:nucleotide-transformer-v2-50m-multi-species (3s)
 
@@ -5100,14 +5100,14 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    132    294    209
      donor    123    214    342
 
-Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['models', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:35:07 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species (34s)
 
 ========== 18:35:07 START 02_embed:DNABERT-2-117M
 $ python scripts/02_embed.py --model zhihan1996/DNABERT-2-117M --max-train 8000 --max-test 2000
 Model: zhihan1996/DNABERT-2-117M
 Rows : train 8000 / 30000, test 2000 / 3000  (seed 42)
-Out  : /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/data/emb/zhihan1996__DNABERT-2-117M
+Out  : <project>/02_dna-splicing-pipeline/data/emb/zhihan1996__DNABERT-2-117M
 Embeddings for these exact settings already exist; nothing to do (pass --force to recompute).
 ========== 18:35:10 OK     02_embed:DNABERT-2-117M (3s)
 
@@ -5145,7 +5145,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    137    253    245
      donor    139    260    280
 
-Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['models', 'zhihan1996/DNABERT-2-117M'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:35:56 OK     03_train_head:DNABERT-2-117M (46s)
 
 ========== 18:35:56 START 02b_embed_center:nucleotide-transformer-v2-50m-multi-species
@@ -5202,7 +5202,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     42    586      7
      donor     36     13    630
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:36:26 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_tok (19s)
 
 ========== 18:36:26 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10
@@ -5239,7 +5239,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     67    536     32
      donor     48     26    605
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w10'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:36:43 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w10 (17s)
 
 ========== 18:36:43 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25
@@ -5276,7 +5276,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     93    473     69
      donor     91     71    517
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w25'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:37:02 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w25 (19s)
 
 ========== 18:37:02 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50
@@ -5313,7 +5313,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    105    435     95
      donor    101    115    463
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_w50'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:37:22 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_w50 (20s)
 
 ========== 18:37:22 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full
@@ -5350,7 +5350,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    454     77
      donor     92     73    514
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'concat_c25_full'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:38:01 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:concat_c25_full (39s)
 
 ========== 18:38:01 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:prev_tok
@@ -5387,7 +5387,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     43    583      9
      donor     33     10    636
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:38:15 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:prev_tok (14s)
 
 ========== 18:38:15 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev
@@ -5424,7 +5424,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     51    572     12
      donor     29     11    639
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:38:31 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev (16s)
 
 ========== 18:38:31 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev_concat
@@ -5461,7 +5461,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     40    587      8
      donor     23     15    641
 
-Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:38:43 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev_concat (12s)
 
 ========== 18:38:43 START 03_train_head:DNABERT-2-117M:center_tok
@@ -5498,7 +5498,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     96    494     45
      donor     54     30    595
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:38:53 OK     03_train_head:DNABERT-2-117M:center_tok (10s)
 
 ========== 18:38:53 START 03_train_head:DNABERT-2-117M:center_w10
@@ -5535,7 +5535,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     98    504     33
      donor     75     47    557
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w10'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:39:05 OK     03_train_head:DNABERT-2-117M:center_w10 (12s)
 
 ========== 18:39:05 START 03_train_head:DNABERT-2-117M:center_w25
@@ -5572,7 +5572,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    109    470     56
      donor    109     55    515
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w25'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:39:19 OK     03_train_head:DNABERT-2-117M:center_w25 (14s)
 
 ========== 18:39:19 START 03_train_head:DNABERT-2-117M:center_w50
@@ -5609,7 +5609,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    127    438     70
      donor    109     96    474
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_w50'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:39:40 OK     03_train_head:DNABERT-2-117M:center_w50 (21s)
 
 ========== 18:39:40 START 03_train_head:DNABERT-2-117M:concat_c25_full
@@ -5646,7 +5646,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    104    452     79
      donor    118     72    489
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'concat_c25_full'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:40:30 OK     03_train_head:DNABERT-2-117M:concat_c25_full (50s)
 
 ========== 18:40:30 START 03_train_head:DNABERT-2-117M:prev_tok
@@ -5683,7 +5683,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     96    464     75
      donor     83     53    543
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:40:43 OK     03_train_head:DNABERT-2-117M:prev_tok (13s)
 
 ========== 18:40:43 START 03_train_head:DNABERT-2-117M:center_plus_prev
@@ -5720,7 +5720,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor    100    489     46
      donor     57     44    578
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:40:58 OK     03_train_head:DNABERT-2-117M:center_plus_prev (15s)
 
 ========== 18:40:58 START 03_train_head:DNABERT-2-117M:center_plus_prev_concat
@@ -5757,7 +5757,7 @@ confusion (rows = true, cols = predicted): none acceptor donor
   acceptor     91    503     41
      donor     61     45    573
 
-Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['pooling_variants', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:41:13 OK     03_train_head:DNABERT-2-117M:center_plus_prev_concat (15s)
 
 ========== 18:41:13 START 04_baseline
@@ -5780,7 +5780,7 @@ Rule B (strand-aware, offsets picked on train)
      acceptor: precision 0.859 recall 0.953 f1 0.903
         donor: precision 0.872 recall 0.985 f1 0.925
 
-Saved under 'baseline' in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under 'baseline' in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:41:20 OK     04_baseline (7s)
 
 ========== 18:41:20 START 07_select_variant
@@ -5814,7 +5814,7 @@ $ python scripts/07_select_variant.py
   -> final test score (03 head refit on all train rows): accuracy 0.8265, macro-F1 0.8263
   -> test-selected (leaky) best was 0.8265; the number moved +0.0 points (same variant)
 
-Saved under 'variant_selection' in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under 'variant_selection' in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:42:02 OK     07_select_variant (42s)
 
 ========== 18:42:02 START 09_motif_analysis
@@ -5851,12 +5851,12 @@ DNABERT-2: using `center_plus_prev_concat` (selected on validation), test accura
 | NT-v2-50M (`center_plus_prev_concat`) | 0.965 | **0.712** | 0.043 |
 | DNABERT-2 (`center_plus_prev_concat`) | 0.835 | **0.815** | 0.321 |
 
-Wrote /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/motif_analysis.md and /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/motif_analysis.json
+Wrote <project>/02_dna-splicing-pipeline/results/motif_analysis.md and <project>/02_dna-splicing-pipeline/results/motif_analysis.json
 ========== 18:42:05 OK     09_motif_analysis (3s)
 
 ========== 18:42:05 START 13_hard_negatives
 $ python scripts/13_hard_negatives.py
-Hard negatives already mined (/home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/data/hard_negatives/hard_negatives.tsv): train exon_interior 1200, intron_interior 1200, decoy 1200; holdout exon_interior 300, intron_interior 300, decoy 300
+Hard negatives already mined (<project>/02_dna-splicing-pipeline/data/hard_negatives/hard_negatives.tsv): train exon_interior 1200, intron_interior 1200, decoy 1200; holdout exon_interior 300, intron_interior 300, decoy 300
 NT-v2-50M: hard-negative embeddings up to date (4500 windows)
 DNABERT-2: hard-negative embeddings up to date (4500 windows)
 ========== 18:42:08 OK     13_hard_negatives (3s)
@@ -5888,7 +5888,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.847   hard-negative head 0.927
   intron_interior  original head 0.860   hard-negative head 0.943
 
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_tok'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:42:15 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_tok:hardneg (7s)
 
 ========== 18:42:15 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:prev_tok:hardneg
@@ -5918,7 +5918,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.837   hard-negative head 0.900
   intron_interior  original head 0.870   hard-negative head 0.920
 
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'prev_tok'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:42:21 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:prev_tok:hardneg (6s)
 
 ========== 18:42:21 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev:hardneg
@@ -5948,7 +5948,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.803   hard-negative head 0.907
   intron_interior  original head 0.887   hard-negative head 0.943
 
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:42:27 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev:hardneg (6s)
 
 ========== 18:42:27 START 03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev_concat:hardneg
@@ -5978,7 +5978,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.877   hard-negative head 0.927
   intron_interior  original head 0.907   hard-negative head 0.960
 
-Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['hardneg_heads', 'InstaDeepAI/nucleotide-transformer-v2-50m-multi-species', 'center_plus_prev_concat'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:42:33 OK     03_train_head:nucleotide-transformer-v2-50m-multi-species:center_plus_prev_concat:hardneg (6s)
 
 ========== 18:42:33 START 03_train_head:DNABERT-2-117M:center_tok:hardneg
@@ -6008,7 +6008,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.627   hard-negative head 0.890
   intron_interior  original head 0.780   hard-negative head 0.897
 
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_tok'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:42:38 OK     03_train_head:DNABERT-2-117M:center_tok:hardneg (5s)
 
 ========== 18:42:38 START 03_train_head:DNABERT-2-117M:prev_tok:hardneg
@@ -6038,7 +6038,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.430   hard-negative head 0.767
   intron_interior  original head 0.747   hard-negative head 0.907
 
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'prev_tok'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:42:44 OK     03_train_head:DNABERT-2-117M:prev_tok:hardneg (6s)
 
 ========== 18:42:44 START 03_train_head:DNABERT-2-117M:center_plus_prev:hardneg
@@ -6068,7 +6068,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.500   hard-negative head 0.843
   intron_interior  original head 0.777   hard-negative head 0.917
 
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:42:49 OK     03_train_head:DNABERT-2-117M:center_plus_prev:hardneg (5s)
 
 ========== 18:42:49 START 03_train_head:DNABERT-2-117M:center_plus_prev_concat:hardneg
@@ -6098,7 +6098,7 @@ Held-out hard-negative genes (900 windows), share called 'none':
   exon_interior    original head 0.637   hard-negative head 0.867
   intron_interior  original head 0.793   hard-negative head 0.930
 
-Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under ['hardneg_heads', 'zhihan1996/DNABERT-2-117M', 'center_plus_prev_concat'] in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:42:56 OK     03_train_head:DNABERT-2-117M:center_plus_prev_concat:hardneg (7s)
 
 ========== 18:42:56 START 07_select_variant:hardneg
@@ -6128,7 +6128,7 @@ $ python scripts/07_select_variant.py --hardneg
   -> selected on validation: center_plus_prev_concat (all-rows val acc 0.8388)
   -> final test score (03 --hardneg, head refit on all training rows + hard negatives): accuracy 0.8225
 
-Saved under 'variant_selection_hardneg' in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_results.json
+Saved under 'variant_selection_hardneg' in <project>/02_dna-splicing-pipeline/results/phase1_results.json
 ========== 18:43:35 OK     07_select_variant:hardneg (39s)
 
 ========== 18:43:35 START 10_scan_gene
@@ -6213,7 +6213,7 @@ NT-v2-50M `center_plus_prev_concat` (original head) long: all genes already scan
 
 DNABERT-2 `center_plus_prev_concat` (original head) long: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/data/scan/<GENE>/
+Outputs in <project>/02_dna-splicing-pipeline/data/scan/<GENE>/
 ========== 18:43:38 OK     10_scan_gene (3s)
 
 ========== 18:43:38 START 10_scan_gene:center_tok
@@ -6298,7 +6298,7 @@ NT-v2-50M `center_tok` (original head) long: all genes already scanned (--force 
 
 DNABERT-2 `center_tok` (original head) long: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/data/scan/<GENE>/
+Outputs in <project>/02_dna-splicing-pipeline/data/scan/<GENE>/
 ========== 18:43:41 OK     10_scan_gene:center_tok (3s)
 
 ========== 18:43:41 START 10_scan_gene:window
@@ -6381,7 +6381,7 @@ OGFR ENSG00000060491 chr20:62804178-62814000 strand + (GRCh38), canonical ENST00
 
 NT-v2-50M `center_plus_prev_concat` (original head) window: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/data/scan/<GENE>/
+Outputs in <project>/02_dna-splicing-pipeline/data/scan/<GENE>/
 ========== 18:43:43 OK     10_scan_gene:window (2s)
 
 ========== 18:43:43 START 10_scan_gene:hardneg:window
@@ -6464,7 +6464,7 @@ OGFR ENSG00000060491 chr20:62804178-62814000 strand + (GRCh38), canonical ENST00
 
 NT-v2-50M `center_plus_prev_concat` (hardneg head) window: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/data/scan/<GENE>/
+Outputs in <project>/02_dna-splicing-pipeline/data/scan/<GENE>/
 ========== 18:43:46 OK     10_scan_gene:hardneg:window (3s)
 
 ========== 18:43:46 START 10_scan_gene:hardneg
@@ -6547,7 +6547,7 @@ OGFR ENSG00000060491 chr20:62804178-62814000 strand + (GRCh38), canonical ENST00
 
 DNABERT-2 `center_plus_prev_concat` (hardneg head) long: all genes already scanned (--force to redo)
 
-Outputs in /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/data/scan/<GENE>/
+Outputs in <project>/02_dna-splicing-pipeline/data/scan/<GENE>/
 ========== 18:43:49 OK     10_scan_gene:hardneg (3s)
 
 ========== 18:43:49 START 11_scan_report
@@ -6567,22 +6567,22 @@ TMPRSS3: wind/orig NT-v2 d 5/12 a 1/12; wind/hard NT-v2 d 6/12 a 2/12; long/orig
 CDC25B: wind/orig NT-v2 d 3/15 a 4/15; wind/hard NT-v2 d 2/15 a 5/15; long/orig DNABE d 2/15 a 0/15; long/hard DNABE d 2/15 a 1/15
 ZNF512B: wind/orig NT-v2 d 8/16 a 2/16; wind/hard NT-v2 d 8/16 a 3/16; long/orig DNABE d 2/16 a 1/16; long/hard DNABE d 3/16 a 4/16
 OGFR: wind/orig NT-v2 d 3/6 a 1/6; wind/hard NT-v2 d 2/6 a 1/6; long/orig DNABE d 0/6 a 0/6; long/hard DNABE d 1/6 a 0/6
-Wrote /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/position_scan.json and /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/position_scan_summary.md
+Wrote <project>/02_dna-splicing-pipeline/results/position_scan.json and <project>/02_dna-splicing-pipeline/results/position_scan_summary.md
 ========== 18:44:00 OK     11_scan_report (11s)
 
 ========== 18:44:00 START 05_chart
 $ python scripts/05_chart.py
-Saved /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_comparison.png
+Saved <project>/02_dna-splicing-pipeline/results/phase1_comparison.png
   GT/AG rule one offset (301), as specified     acc 0.4975  macro-F1 0.4292
   GT/AG rule strand-aware (no learning)         acc 0.8885  macro-F1 0.8858
   NT-v2-50M + MLP head (frozen)                 acc 0.5355  macro-F1 0.5183
   DNABERT-2 + MLP head (frozen)                 acc 0.5490  macro-F1 0.5238
-Saved /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_pooling_variants.png
+Saved <project>/02_dna-splicing-pipeline/results/phase1_pooling_variants.png
 ========== 18:44:01 OK     05_chart (1s)
 
 ========== 18:44:01 START 06_summary
 $ python scripts/06_summary.py
-Wrote /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/phase1_summary.md
+Wrote <project>/02_dna-splicing-pipeline/results/phase1_summary.md
 ========== 18:44:01 OK     06_summary (0s)
 
 ########## finished 2026-11-22 18:44:01 in 9m 35s

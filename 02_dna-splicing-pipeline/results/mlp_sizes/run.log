@@ -22,4 +22,4 @@ MATCH: 1024-256-3 seed 0 gives acc 0.9405, macro-F1 0.9403, epoch 2; phase1_resu
 | 1024 → 512 → 3 | 526,339 | 0.9403 ± 0.0028 [0.9372–0.9428] | 0.9405 ± 0.0028 [0.9375–0.9430] |
 | 1024 → 256 → 128 → 3 | 295,683 | 0.9318 ± 0.0030 [0.9300–0.9352] | 0.9322 ± 0.0029 [0.9305–0.9355] |
 
-Wrote /home/kodkod/Desktop/FinalProject/02_dna-splicing-pipeline/results/mlp_sizes
+Wrote <project>/02_dna-splicing-pipeline/results/mlp_sizes

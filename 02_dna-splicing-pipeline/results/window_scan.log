@@ -300,7 +300,7 @@ OGFR ENSG00000060491 chr20:62804178-62814000 strand + (GRCh38), canonical ENST00
   OGFR: 9,166 windows embedded in 6.3 min; head applied in 0.1s
     p(donor) at true donors [1.0, 1.0, 1.0, 0.99, 1.0, 1.0]; p(acceptor) at true acceptors [1.0, 1.0, 0.97, 1.0, 1.0, 1.0]
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 exit 0
 ### NT-v2 hard-negative head on cached window features
 
@@ -405,5 +405,5 @@ OGFR ENSG00000060491 chr20:62804178-62814000 strand + (GRCh38), canonical ENST00
   OGFR: 9,166 windows scored from cached features; head applied in 0.1s
     p(donor) at true donors [0.98, 0.99, 1.0, 0.99, 1.0, 0.99]; p(acceptor) at true acceptors [0.99, 0.99, 0.81, 1.0, 0.99, 0.99]
 
-Outputs in /home/kodkod/Desktop/FinalProject/dna-phase/data/scan/<GENE>/
+Outputs in <project>/dna-phase/data/scan/<GENE>/
 exit 0
