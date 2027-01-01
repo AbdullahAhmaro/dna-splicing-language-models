@@ -23,8 +23,12 @@ Numbers are from `02_dna-splicing-pipeline/results/`.
   sites well (donor AUROC **0.994**) but *picks* them badly (donor top-k **0.39**,
   acceptor 0.19).
 - **Hard negatives** (exon/intron interiors and GT/AG decoys from training chromosomes):
-  acceptor top-k rose by +0.08 [+0.03, +0.13], and exonic false positives fell by a
-  quarter to a third.
+  acceptor top-k rose by +0.06 [+0.01, +0.10] on the 12 scan genes that were picked by a fixed,
+  seeded rule (18/106 → 24/106), and exonic false positives fell by a quarter to a third.
+  On all 15 genes the gain is +0.08 [+0.03, +0.13] (24/127 → 34/127), but that figure includes
+  the three genes picked by hand in the first scan round (MMP9, SOD1, PCNA: 6/21 → 10/21), whose
+  scans led to the idea. So the 12-gene figure is the one to quote
+  (`02_dna-splicing-pipeline/docs/REVIEW_2027-01.md`, P1).
 - NT 2.5B on the genome dataset (120k train): macro-F1 0.979 vs 0.956 for NT-v2 50M,
   +0.022 [+0.019, +0.026] (genes resampled). Beats NT-v2 50M trained on all 529k windows (0.966).
 - **~80/20 split by chromosome** (run on the college GPU cluster, 2026-11-30): test = chr1, chr3,
@@ -45,7 +49,7 @@ Numbers are from `02_dna-splicing-pipeline/results/`.
 - **Learning-curve test** (runs of 24 Dec, read on 1 Jan 2027): the final recipe trained on 25%,
   50% and 100% of the train genes scores 0.959 / 0.958, 0.966 / 0.966 and 0.971 / 0.971 on the
   chr2 genes. By the rule committed before the runs, more data still helps (50% → 100%:
-  +0.0053 / +0.0058, just over the 0.005 bar); seeds 1 and 2 are still to run. Section 11 of
+  +0.0053 / +0.0058, just over the 0.005 bar); seeds 1 and 2 were submitted on 1 Jan 2027. Section 11 of
   the report; `docs/EXPERIMENTS.md`, "Learning-curve test: results".
 - **Open (late Nov):** which phase-2 direction to take (fine-tuning, longer context, per-position
   labels; see `03_meetings/2026-11-23/00_results_summary.pdf`). Also open: the proposal due
