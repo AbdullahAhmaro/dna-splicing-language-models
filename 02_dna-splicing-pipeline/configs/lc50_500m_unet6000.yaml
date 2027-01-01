@@ -1,7 +1,7 @@
 # Learning-curve test, 50% of the train genes, stage 1: the I4 stage 1 (frozen NT-v2-500M +
 # U-Net) on a seeded 50% of the train genes, with all their windows. The same as
 # configs/i4_500m_unet6000.yaml except train_gene_fraction. docs/EXPERIMENTS.md,
-# "Learning-curve test". NOT RUN YET (23 Dec 2026).
+# "Learning-curve test". Ran on 23-24 Dec 2026 (job 138509).
 # Run: hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_unet6000.yaml [--smoke]
 run: lc50_500m_unet6000
 model:

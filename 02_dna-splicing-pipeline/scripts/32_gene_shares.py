@@ -4,6 +4,7 @@ Step 32: the gene shares of the learning-curve test (docs/EXPERIMENTS.md, "Learn
 test"), counted on the train data. Nothing is trained and no model runs (CPU, about a minute).
 
     python scripts/32_gene_shares.py                 # shares 0.25 and 0.5 of the train genes, seed 0
+    python scripts/32_gene_shares.py --seed 1        # the draw of seed 1, into results/lc_gene_shares_s1/
 On the cluster, where the data is: hpc/submit.sh hpc/gene_shares.sbatch
 
 The draw is made by step 21's own code (gene_share, what --train-gene-fraction runs), so these
@@ -22,6 +23,7 @@ Outputs: results/lc_gene_shares/shares.json and report.md.
 
 import argparse
 import importlib
+import json
 from collections import Counter
 from datetime import datetime, timezone
 
@@ -31,7 +33,7 @@ from phase1_common import GENOME_DIR, RESULTS_DIR, write_json_atomic
 
 pp = importlib.import_module("21_per_position")          # gene_share: the runs' own draw
 sizes = importlib.import_module("31_dataset_sizes")      # read_labels, count
-OUT = RESULTS_DIR / "lc_gene_shares"
+OUT = "lc_gene_shares"                            # seed 0; another seed: lc_gene_shares_s<seed>
 
 
 def checks_of(d, w, keep):
@@ -61,7 +63,12 @@ def main():
     ap.add_argument("--seed", type=int, default=0, help="the runs' seed (configs: training.seed)")
     ap.add_argument("--epoch-bases", type=int, default=178_279_200,
                     help="training letters per epoch of the runs (configs: training.epoch_bases)")
+    ap.add_argument("--out", help="folder in results/ (default: lc_gene_shares for seed 0, "
+                                  "lc_gene_shares_s<seed> for another seed)")
     args = ap.parse_args()
+    out = RESULTS_DIR / (args.out or (OUT if args.seed == 0 else f"{OUT}_s{args.seed}"))
+    if (out / "shares.json").exists() and json.loads((out / "shares.json").read_text()).get("seed") != args.seed:
+        raise SystemExit(f"{out} holds the count of another seed: give another --out")
     y, d = sizes.read_labels(GENOME_DIR / args.data / "train.parquet")
     w = y.shape[1]
     per_epoch = max(1, round(args.epoch_bases / w))
@@ -82,7 +89,8 @@ def main():
     group, group_genes = pp.gene_groups(d, w)
     fs = sorted(args.shares)
     res = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "command": "python scripts/32_gene_shares.py", "data": args.data, "seed": args.seed,
+           "command": "python scripts/32_gene_shares.py" + (f" --seed {args.seed}" if args.seed else ""),
+           "out": f"results/{out.name}", "data": args.data, "seed": args.seed,
            "windows_per_epoch": per_epoch,
            "all": {"genes": c["genes"], "groups": len(group_genes), "data_windows": c["windows"],
                    "letters": c["letters"], "donors": c["donors"], "acceptors": c["acceptors"],
@@ -91,17 +99,18 @@ def main():
            "shares": shares,
            "nested": all(genes[a] <= genes[b] and windows[a] <= windows[b]
                          for a, b in zip(fs[:-1], fs[1:]))}
-    write_json_atomic(OUT / "shares.json", res)
-    write_report(res)
-    print(f"nested: {res['nested']}; wrote {OUT}")
+    out.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(out / "shares.json", res)
+    write_report(res, out)
+    print(f"nested: {res['nested']}; wrote {out}")
     return 0
 
 
-def write_report(res):
+def write_report(res, out):
     a = res["all"]
     md = ["# Gene shares of the learning-curve test, counted on the train data", "",
           f"_Made by `{res['command']}` on {res['generated_utc'][:16].replace('T', ' ')} UTC; every "
-          "number is in `results/lc_gene_shares/shares.json`. No model ran._", "",
+          f"number is in `{res.get('out', 'results/' + OUT)}/shares.json`. No model ran._", "",
           f"A share is a seeded draw (seed {res['seed']}) of whole train genes of `{res['data']}`, "
           "each with all its windows, made by step 21's `gene_share` "
           "(`--train-gene-fraction`). Genes that share a window or letters are one group and are "
@@ -125,7 +134,7 @@ def write_report(res):
                   f"{r['letters_shared_with_left_out_windows']:,}.")
     md.append("- every smaller share is inside every larger one (genes and windows): "
               + ("yes" if res["nested"] else "NO") + ".")
-    with open(OUT / "report.md", "w", encoding="utf-8", newline="\n") as fh:
+    with open(out / "report.md", "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(md) + "\n")
 
 

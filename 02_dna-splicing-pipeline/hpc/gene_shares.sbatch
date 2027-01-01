@@ -6,7 +6,8 @@
 # From ~/dna-splicing/02_dna-splicing-pipeline:
 #     hpc/submit.sh hpc/gene_shares.sbatch
 #     hpc/submit.sh -p rtx3070 hpc/gene_shares.sbatch      if the rtx1080 nodes are full
-# Results: ~/dna-splicing/results/lc_gene_shares/{shares.json,report.md}
+# Results: ~/dna-splicing/results/lc_gene_shares/{shares.json,report.md} (seed 0);
+#          with --seed 1: ~/dna-splicing/results/lc_gene_shares_s1/
 # Log: ~/dna-splicing/logs/job-<job id>.out
 #SBATCH --job-name=gene-shares
 #SBATCH --partition=rtx1080

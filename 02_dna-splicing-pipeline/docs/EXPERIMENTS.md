@@ -1737,3 +1737,96 @@ tokens, with no labels. The published list of these genomes (Hugging Face datase
 names the human assembly GCF_000001405.40 (GRCh38.p14), the genome of our genes. So the DNA model
 has very likely read the letters of our test chromosomes, but never their splice-site labels.
 This is in the report's limits (section 12, with its references 4 and 5).
+
+# Learning-curve test: seeds 1 and 2 (prepared on 1 Jan 2027, before any of these runs)
+
+The rule of 23 Dec says: if step A helps, "the three points are run again with seeds 1 and 2
+before any bigger training set is built". Step A helped, only just (above). This section and the
+12 config files were committed **before any of these runs**.
+
+**The runs.** Each config is its seed-0 config with `seed: 1` or `seed: 2`. Stage 2 starts from
+the stage-1 head of the same seed and share (`init_head`). Nothing else differs
+(checked with `scripts/check_configs.py`'s reader: the settings differ in the run name, the seed
+and, for stage 2, the starting head).
+
+| share of the train genes | stage 1 (frozen + U-Net) | stage 2 (LoRA) |
+|---|---|---|
+| 100% | `configs/i4_500m_unet6000_s1.yaml`, `_s2.yaml` | `configs/i4_500m_lora6000_s1.yaml`, `_s2.yaml` |
+| 50% | `configs/lc50_500m_unet6000_s1.yaml`, `_s2.yaml` | `configs/lc50_500m_lora6000_s1.yaml`, `_s2.yaml` |
+| 25% | `configs/lc25_500m_unet6000_s1.yaml`, `_s2.yaml` | `configs/lc25_500m_lora6000_s1.yaml`, `_s2.yaml` |
+
+- **What the seed changes** (step 21): the draw of the train genes for 25% and 50% (`gene_share`
+  draws with the run's seed, so seeds 1 and 2 train on other genes than seed 0; inside one seed
+  the 25% genes are inside the 50%), the 3,200 chr2 windows of early stopping, the head's
+  starting weights, the order of the train windows, dropout and the train sample. The chr2 genes
+  that are scored are the same 1,175 for every run.
+- **The 100% runs are also seeds 1 and 2 of the I4 recipe**, the final recipe. I4 then has three
+  seeds on chr2.
+- **The same training code as the seed-0 runs of 25% and 50%.** Since their commit `e2a9ca3`
+  only scripts that train nothing were added or changed (33, 34, 35; `--out` in 32). The 100%
+  seed 0 (I4, 11 and 12 Dec) ran before step 21 scored a train sample; that scoring does not
+  change the training (checked on 22 Dec).
+- **Scored on chr2 only** (`hpc/pp_variant.sbatch`: step 21 `--no-test`, step 22 `--split val`).
+  No test window and no test gene is scored.
+- **The gene shares of seeds 1 and 2 are counted** like seed 0's, with the runs' own draw:
+  `scripts/32_gene_shares.py --seed 1` and `--seed 2`, into `results/lc_gene_shares_s1/` and
+  `_s2/`. (The script now has a folder for each seed, so it cannot write over seed 0's count.)
+
+**Order.** At most 2 L40S: two lines of jobs, one for each seed, and each line uses one GPU at a
+time. In each line the 100% point comes first, then 50%, then 25%. For every share:
+
+stage-1 smoke run → stage 1 → collapse check of that run → stage-2 smoke run → stage 2
+
+- Each job waits for the one before it (`--dependency=afterok`), so a stage 2 starts only if its
+  own stage 1 ran and did not collapse (`hpc/stage1_gate.sbatch`, the rule of 11 Dec).
+- The next share waits until the stage 2 before it has ended, whatever its end (`afterany`). So a
+  share that fails does not stop the shares after it.
+- One difference from 23 Dec: the collapse check is made for each run by itself, not for both
+  seeds together. A collapse in one seed then does not hold back the other seed's stage 2.
+- Until the last job ends, the cluster's code stays as it is (no `sync_to_hpc.sh`).
+
+```bash
+# on the cluster, in ~/dna-splicing/02_dna-splicing-pipeline; for S in 1 2 (one line of jobs each)
+# and for P in i4 lc50 lc25 (100%, 50%, 25%), each job waiting as written above:
+hpc/submit.sh hpc/pp_variant.sbatch configs/${P}_500m_unet6000_s${S}.yaml --smoke
+hpc/submit.sh hpc/pp_variant.sbatch configs/${P}_500m_unet6000_s${S}.yaml
+hpc/submit.sh hpc/stage1_gate.sbatch ${P}_500m_unet6000_s${S}
+hpc/submit.sh hpc/pp_variant.sbatch configs/${P}_500m_lora6000_s${S}.yaml --smoke
+hpc/submit.sh hpc/pp_variant.sbatch configs/${P}_500m_lora6000_s${S}.yaml
+# the gene shares of the two seeds (CPU, a minute each)
+hpc/submit.sh hpc/gene_shares.sbatch --seed 1
+hpc/submit.sh hpc/gene_shares.sbatch --seed 2
+```
+
+**How the result will be read** (written before the runs). The rule of 23 Dec, unchanged, on the
+means of the three seeds: for every chr2 gene the three seeds' hits are averaged (step 24 with
+`a+b+c` on both sides), paired over the 1,175 genes.
+
+```bash
+M100=i4_500m_lora6000+i4_500m_lora6000_s1+i4_500m_lora6000_s2
+M50=lc50_500m_lora6000+lc50_500m_lora6000_s1+lc50_500m_lora6000_s2
+M25=lc25_500m_lora6000+lc25_500m_lora6000_s1+lc25_500m_lora6000_s2
+python scripts/24_compare_runs.py --split val --base $M50 --runs $M100    # step A
+python scripts/24_compare_runs.py --split val --base $M25 --runs $M50     # step B
+```
+
+1. **More data still helps** if step A, on the seed means, is at least 0.005 (mean of donors and
+   acceptors) with both 95% intervals above 0. Otherwise **no sign that more data helps**; if it
+   is clear (both intervals above 0) but under 0.005, we say so in words.
+2. **The shape:** B is expected to be at least as large as A. If A is larger than B by more than
+   0.005, the curve is not smooth and nothing is concluded.
+3. **What a 10 times bigger set could give:** if step A helps, the range from A to 3.3 × A. No
+   more is claimed.
+4. **A point is a seed mean only when its three seeds are healthy runs.** A stage 1 that
+   collapses is run again with the same config under a new run name (rule 5), and the first
+   result stays.
+5. **Also reported, not judged:** each seed's own steps A and B; the three seeds of each point
+   with their mean and SD; stage 1; the train-sample top-k next to the validation top-k.
+6. **By-product, reported:** I4 with three seeds against the old recipe's three seeds on chr2
+   (`i12_s0_base+i12_s1_base+i12_s2_base`), read by the rule of the improvements round.
+
+**Limits, said in advance.** Three seeds are few: the SD over seeds is shown next to every point.
+The interval of a seed mean covers the choice of the chr2 genes; the mean over three seeds takes
+out a part of the seed noise, not all of it. For 25% and 50% a seed is also another draw of
+genes, so these means are over draws of genes as well. The genes left out are human genes of the
+same chromosomes. The test genes stay unscored.

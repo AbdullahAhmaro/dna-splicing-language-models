@@ -1,7 +1,7 @@
 # Learning-curve test, 50% of the train genes, stage 2: the I4 stage 2 (LoRA) from the
 # 50% stage-1 head, on the same 50% of the train genes. The same as
 # configs/i4_500m_lora6000.yaml except train_gene_fraction and init_head.
-# docs/EXPERIMENTS.md, "Learning-curve test". NOT RUN YET (23 Dec 2026).
+# docs/EXPERIMENTS.md, "Learning-curve test". Ran on 23-24 Dec 2026 (job 138514).
 # Run: hpc/submit.sh hpc/pp_variant.sbatch configs/lc50_500m_lora6000.yaml [--smoke]
 run: lc50_500m_lora6000
 model:
